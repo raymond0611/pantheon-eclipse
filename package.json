@@ -5,6 +5,7 @@
   "description": "Pantheon Eclipse: R'lyeh Reckoning — Data-Driven Playable Vertical Slice Prototype",
   "scripts": {
     "start": "node server.js",
-    "sim": "node tools/balance_sim.js"
+    "sim": "node tools/balance_sim.js",
+    "build:playtest": "node tools/build_playtest.js"
   }
 }

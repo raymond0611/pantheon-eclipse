@@ -1109,6 +1109,47 @@ html, body {
   color: #DFC9B8;
 }
 
+/* Task 004: Global JS Error Overlay */
+.crash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 8, 9, 0.92);
+  padding: 24px;
+}
+.crash-overlay.show { display: flex; }
+.crash-card {
+  width: 620px;
+  max-width: 92%;
+  background: #2E1B1A;
+  border: 4px solid #FA5252;
+  border-radius: 18px;
+  padding: 22px 26px;
+  text-align: center;
+  box-shadow: 0 12px 0 var(--ink), 0 0 30px rgba(250, 82, 82, 0.35);
+}
+.crash-eyebrow {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #FF8787;
+}
+.crash-card h2 { margin: 6px 0 8px; color: #FFD43B; font-size: 22px; }
+.crash-msg {
+  background: #1B1011;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-family: Consolas, Menlo, monospace;
+  font-size: 12.5px;
+  color: #FFA8A8;
+  text-align: left;
+  word-break: break-word;
+}
+
 .map-vessel-beacon {
   position: absolute;
   top: -26px;

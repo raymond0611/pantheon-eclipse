@@ -8,6 +8,7 @@
 
 import { GRID_SIZE, DIR_OFFSETS, getRotatedDirs, formatConduitDesc, isCellLocked, computeBoardState, BattleEngine } from './engine/combat.js';
 import { GAME_VERSION_TAG } from './engine/version.js';
+import { IS_PLAYTEST_BUILD, FEEDBACK_FORM_URL } from './engine/config.js';
 import { configureAltarLevels, getAltarConfig, rollStructuredShop } from './engine/shopPool.js';
 import { getPortraitUrl } from './assets/portraits.js';
 import { UI_ICONS, getDomainIcon } from './assets/icons.js';
@@ -121,7 +122,80 @@ const state = {
   tutUnlockHint: null, // { tag, text }
   tutAnnounced: new Set(),
   cellDeltas: {}, // "r,c" -> "+75血" temporary pop on rotate
+  // Task 004: Local-only Run Telemetry Export (Zero backend, zero PII)
+  runStartTime: Date.now(),
+  usedSpaceThisRun: false,
+  tutorialSkippedThisRun: false,
 };
+
+function isPlaytestMode() {
+  try {
+    return IS_PLAYTEST_BUILD || new URLSearchParams(window.location.search).get('playtest') === '1';
+  } catch {
+    return IS_PLAYTEST_BUILD;
+  }
+}
+function getFeedbackFormUrl() {
+  const url = String(FEEDBACK_FORM_URL || '').trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+function openFeedbackForm() {
+  const url = getFeedbackFormUrl();
+  if (!url) return;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+function buildRunExportData(outcome) {
+  const lineup = [];
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const s = state.grid[r][c];
+      if (!s) continue;
+      const def = DATA.unitsById[s.unitId];
+      lineup.push({ id: s.unitId, name: def?.name || s.unitId, star: s.star, pos: [r, c], rot: s.rot || 0 });
+    }
+  }
+  return {
+    version: GAME_VERSION_TAG,
+    playtestBuild: isPlaytestMode(),
+    avatar: state.avatarId,
+    waveReached: Math.min(DATA.waves.length || 4, state.waveIndex + 1),
+    outcome,
+    durationSec: Math.max(1, Math.round((Date.now() - state.runStartTime) / 1000)),
+    usedSpace: !!state.usedSpaceThisRun,
+    tutorialSkipped: !!state.tutorialSkippedThisRun,
+    corruption: state.corruption,
+    altarLevel: state.altarLevel,
+    finalLineup: lineup,
+  };
+}
+async function copyRunExportJson(outcome, btnEl = null) {
+  const jsonText = JSON.stringify(buildRunExportData(outcome), null, 2);
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(jsonText);
+      copied = true;
+    }
+  } catch {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = jsonText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {}
+  }
+  if (copied) {
+    if (btnEl) btnEl.textContent = '✓ 已複製本局數據 (JSON)';
+    showToast('★ 已複製本局數據 JSON 到剪貼簿（不含個人資料）！', true);
+  } else {
+    showToast('無法存取剪貼簿，請手動允許瀏覽器剪貼簿權限。');
+  }
+}
 
 let cellDeltaTimer = null;
 
@@ -140,8 +214,9 @@ function tutAllows(feature) {
   if (feature === 'duplicator') return w >= 2 || state.duplicators > 1;
   return true;
 }
-function markTutorialCompleted(announce = false) {
+function markTutorialCompleted(announce = false, skipped = false) {
   try { localStorage.setItem(TUT_STORAGE_KEY, '1'); } catch {}
+  if (skipped) state.tutorialSkippedThisRun = true;
   state.tutStep = 'done';
   state.tutUnlockHint = null;
   state.tutAutoDeployedCell = null;
@@ -348,6 +423,9 @@ function initNewRun(avatarId = state.avatarId) {
   state.tutUnlockHint = null;
   state.tutAnnounced = new Set();
   state.cellDeltas = {};
+  state.runStartTime = Date.now();
+  state.usedSpaceThisRun = false;
+  state.tutorialSkippedThisRun = false;
 
   rollShop(true);
   renderAll();
@@ -946,7 +1024,7 @@ function renderTutGuideBar() {
         renderAll();
       };
     }
-    document.getElementById('btnTutSkip').onclick = () => markTutorialCompleted(true);
+    document.getElementById('btnTutSkip').onclick = () => markTutorialCompleted(true, true);
     return;
   }
 
@@ -993,7 +1071,9 @@ function renderAll() {
   document.getElementById('btnCodex').innerHTML = `${UI_ICONS.codex(13)} 圖鑑`;
   document.getElementById('btnTitleMenu').innerHTML = `${UI_ICONS.home(13)}`;
   document.getElementById('btnAudio').innerHTML = sfx.muted ? UI_ICONS.soundOff(14) : UI_ICONS.soundOn(14);
-  document.getElementById('btnSandbox').innerHTML = UI_ICONS.gear(14);
+  const sbBtn = document.getElementById('btnSandbox');
+  sbBtn.style.display = isPlaytestMode() ? 'none' : 'inline-flex';
+  sbBtn.innerHTML = UI_ICONS.gear(14);
 
   const corrFill = document.getElementById('corrFill');
   const btnCorrDown = document.getElementById('btnCorrDown');
@@ -1587,6 +1667,8 @@ function showTitleScreen() {
   document.getElementById('btnTitleContinue').style.display = state.runStarted ? 'block' : 'none';
   const skipBtn = document.getElementById('btnTitleSkipTut');
   if (skipBtn) skipBtn.style.display = isTutRunActive() ? 'block' : 'none';
+  const fbBtn = document.getElementById('btnTitleFeedback');
+  if (fbBtn) fbBtn.style.display = getFeedbackFormUrl() ? 'block' : 'none';
   document.getElementById('titleScreen').classList.add('show');
   renderTutGuideBar();
 }
@@ -1642,7 +1724,7 @@ function showStoryPrologue() {
   const pSkip = document.getElementById('btnPrologueSkipTut');
   if (pSkip) {
     pSkip.onclick = () => {
-      markTutorialCompleted(true);
+      markTutorialCompleted(true, true);
       showStoryPrologue();
     };
   }
@@ -2203,6 +2285,7 @@ function triggerPlayerSnap() {
   const eng = state.battleEngine;
   if (!eng || eng.finished) return;
   if (eng.triggerVesselSnap()) {
+    state.usedSpaceThisRun = true;
     const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
     if (battleTutState?.active) {
       battleTutState.used = true;
@@ -2403,11 +2486,19 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
             <span style="color:#38D9A9">最終侵蝕：${state.corruption}%</span>
             <span style="color:#74C0FC">祭壇 Lv.${state.altarLevel}</span>
           </div>
-          <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 34px;font-size:17px;">開啟新輪迴（換化身挑戰新流派！）</button>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 30px;font-size:16px;">開啟新輪迴（換化身挑戰新流派！）</button>
+            <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 18px;font-size:13.5px;">複製本局數據 (JSON)</button>
+            ${getFeedbackFormUrl() ? '<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:10px 18px;font-size:13.5px;">✎ 提供意見</button>' : ''}
+          </div>
         </div>
       `;
       modal.classList.add('show');
       document.getElementById('btnOk').onclick = () => { modal.classList.remove('show'); showStoryPrologue(); };
+      const copyBtn = document.getElementById('btnCopyRunData');
+      if (copyBtn) copyBtn.onclick = () => copyRunExportJson('victory', copyBtn);
+      const fbBtn = document.getElementById('btnResultFeedback');
+      if (fbBtn) fbBtn.onclick = openFeedbackForm;
     } else {
       state.waveIndex++;
       showSpoilsChoiceModal(waveDef, goldBreakdown);
@@ -2443,7 +2534,11 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
         <p style="color:#FFF5EA;font-size:13.5px;line-height:1.6;">${taunt}</p>
         ${tutJustFinished ? '<p style="color:#38D9A9;font-weight:900;font-size:13px;">★ 全部系統已解鎖，下一局自由構築！</p>' : ''}
         <p style="color:#DFC9B8;font-size:12px;">${consolationNote} 你的跨局支線進度皆已永久保留。</p>
-        <button class="btn-chunky" id="btnOk" style="background:#E03131;padding:10px 30px;font-size:16px;">${dead ? '重燃火種（選擇新化身）' : '返回祭壇整軍'}</button>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn-chunky" id="btnOk" style="background:#E03131;padding:10px 28px;font-size:15.5px;">${dead ? '重燃火種（選擇新化身）' : '返回祭壇整軍'}</button>
+          <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:9px 16px;font-size:13px;">複製本局數據 (JSON)</button>
+          ${getFeedbackFormUrl() ? '<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:9px 16px;font-size:13px;">✎ 提供意見</button>' : ''}
+        </div>
       </div>
     `;
     modal.classList.add('show');
@@ -2451,6 +2546,10 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       modal.classList.remove('show');
       if (dead) showStoryPrologue();
     };
+    const copyBtn = document.getElementById('btnCopyRunData');
+    if (copyBtn) copyBtn.onclick = () => copyRunExportJson(dead ? 'defeat_run' : 'defeat_wave', copyBtn);
+    const fbBtn = document.getElementById('btnResultFeedback');
+    if (fbBtn) fbBtn.onclick = openFeedbackForm;
   }
 }
 
@@ -2534,7 +2633,8 @@ document.getElementById('modalOverlay').addEventListener('click', (e) => {
 document.getElementById('btnTitleStart').onclick = () => { sfx.ensure(); showStoryPrologue(); };
 document.getElementById('btnTitleContinue').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); renderTutGuideBar(); };
 document.getElementById('btnTitleCodex').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); showCodexModal('gods', true); };
-document.getElementById('btnTitleSkipTut').onclick = () => { sfx.ensure(); markTutorialCompleted(true); showStoryPrologue(); };
+document.getElementById('btnTitleSkipTut').onclick = () => { sfx.ensure(); markTutorialCompleted(true, true); showStoryPrologue(); };
+document.getElementById('btnTitleFeedback').onclick = openFeedbackForm;
 document.getElementById('btnCodex').onclick = () => showCodexModal('gods', false);
 document.getElementById('btnTitleMenu').onclick = showTitleScreen;
 document.getElementById('btnDuplicator').onclick = () => {
@@ -2554,7 +2654,10 @@ document.getElementById('btnCorrUp').onclick = () => adjustCorruption(15);
 document.getElementById('btnCorrDown').onclick = () => adjustCorruption(-15);
 document.getElementById('btnFight').onclick = () => startBattle();
 document.getElementById('btnMap').onclick = () => showCampaignMap();
-document.getElementById('btnSandbox').onclick = () => document.getElementById('sandboxBar').classList.toggle('show');
+document.getElementById('btnSandbox').onclick = () => {
+  if (isPlaytestMode()) return;
+  document.getElementById('sandboxBar').classList.toggle('show');
+};
 document.getElementById('btnAudio').onclick = () => { sfx.muted = !sfx.muted; renderAll(); };
 document.getElementById('btnSpeed').onclick = (e) => {
   state.battleSpeed = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
@@ -2628,11 +2731,21 @@ window.addEventListener('keydown', (e) => {
   else if (e.key >= '1' && e.key <= '5') buyShopSlot(Number(e.key) - 1);
 });
 
-document.title = `神蝕：逆弒拉萊耶 | PANTHEON ECLIPSE (${GAME_VERSION_TAG})`;
+const versionLabel = isPlaytestMode() ? `${GAME_VERSION_TAG} · 外部試玩版` : GAME_VERSION_TAG;
+document.title = `神蝕：逆弒拉萊耶 | PANTHEON ECLIPSE (${versionLabel})`;
 const versionTagEl = document.getElementById('titleVersionTag');
-if (versionTagEl) versionTagEl.textContent = GAME_VERSION_TAG;
+if (versionTagEl) versionTagEl.textContent = versionLabel;
+if (isPlaytestMode()) {
+  const sbBtn = document.getElementById('btnSandbox');
+  if (sbBtn) sbBtn.style.display = 'none';
+}
 
 loadData().then(() => {
   initNewRun('prometheus');
   showTitleScreen();
+}).catch((err) => {
+  const hint = window.location.protocol === 'file:'
+    ? '請勿直接雙擊 file:// 開啟，請雙擊「啟動遊戲_Windows.bat」或執行 node server.js 開啟 http://127.0.0.1:8080/'
+    : (err?.message || String(err));
+  if (window.__showCrashOverlay) window.__showCrashOverlay(hint);
 });

@@ -168,6 +168,7 @@
           <button class="btn-chunky title-btn-primary" id="btnTitleStart">✦ 開啟新遠征（選擇星使化身）</button>
           <button class="btn-chunky title-btn-secondary" id="btnTitleContinue" style="display:none;">▶ 繼續當前遠征</button>
           <button class="btn-chunky title-btn-secondary" id="btnTitleCodex">❖ 萬神圖鑑（神明 / 遺物 / 裝備 / 祭壇神器格）</button>
+          <button class="btn-chunky title-btn-secondary" id="btnTitleFeedback" style="border-color:#38D9A9;color:#38D9A9;padding:9px 22px;font-size:13.5px;display:none;">✎ 提供意見（試玩問卷）</button>
           <button class="btn-chunky title-btn-secondary" id="btnTitleSkipTut" style="border-color:#8A746E;color:#DFC9B8;padding:9px 22px;font-size:13.5px;display:none;">⏭ 跳過新手教學（老手直接全系統開放）</button>
         </div>
         <div class="title-footer-tags">
@@ -181,8 +182,50 @@
 
     <!-- HOVER TOOLTIP -->
     <div id="tooltip"></div>
+
+    <!-- GLOBAL JS ERROR VISIBILITY OVERLAY (Never silent white screen!) -->
+    <div class="crash-overlay" id="crashOverlay" role="alert">
+      <div class="crash-card">
+        <div class="crash-eyebrow">PANTHEON ECLIPSE · RUNTIME ERROR</div>
+        <h2>出了一些問題，請截圖給開發者</h2>
+        <p style="color:#DFC9B8;font-size:13px;margin:0 0 10px;">遊戲偵測到未預期的錯誤。請將下方錯誤訊息截圖回報，我們會立刻修復：</p>
+        <div class="crash-msg" id="crashMessage">Unknown error</div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;">
+          <button class="btn-chunky" id="btnCrashReload" style="background:#FFD43B;color:#140B0C;padding:8px 20px;font-size:13.5px;">重新整理遊戲</button>
+          <button class="btn-chunky" id="btnCrashDismiss" style="background:#5C3A33;padding:8px 18px;font-size:13px;">關閉提示</button>
+        </div>
+      </div>
+    </div>
   </div>
 
+  <script>
+    (function () {
+      function showCrash(raw) {
+        var el = document.getElementById('crashOverlay');
+        var msgEl = document.getElementById('crashMessage');
+        if (!el || !msgEl) return;
+        var text = String(raw || 'Unknown error').split('\n')[0].slice(0, 240);
+        msgEl.textContent = text;
+        el.classList.add('show');
+      }
+      window.__showCrashOverlay = showCrash;
+      window.addEventListener('error', function (e) {
+        var m = (e && e.error && e.error.message) || (e && e.message) || 'Script error';
+        showCrash(m);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e && e.reason;
+        var m = (r && r.message) ? r.message : String(r || 'Unhandled promise rejection');
+        showCrash(m);
+      });
+      document.addEventListener('DOMContentLoaded', function () {
+        var rel = document.getElementById('btnCrashReload');
+        var dis = document.getElementById('btnCrashDismiss');
+        if (rel) rel.onclick = function () { location.reload(); };
+        if (dis) dis.onclick = function () { document.getElementById('crashOverlay').classList.remove('show'); };
+      });
+    })();
+  </script>
   <script type="module" src="main.js"></script>
 </body>
 </html>
