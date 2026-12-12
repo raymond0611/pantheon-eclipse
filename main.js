@@ -1,4 +1,4 @@
-// Pantheon Eclipse — Vertical Slice v0.4 (6-Agent Roundtable Unanimous Consensus Build)
+// Pantheon Eclipse — Vertical Slice (Single-source version via engine/version.js)
 // Implements:
 // - 3-Choice Starting Avatars + Protagonist herald_vessel + Random 3 Altar Terrain Tiles + [R] 90° Rotation
 // - Strict Tier-Bucket ShopPool (T1-T5, Zero Leaks), Temple Interest (+2G/10G max +6G), Win Streak, Anti-Exploit Economy
@@ -6,7 +6,8 @@
 // - Bidirectional 5-Slot Bench Drag/Drop, Live Conduit Preview, Stat Breakdown, Full PC Hotkeys
 // - Realm-Locked 2-Node Side Branches (Greek/Norse/Egypt) + Cross-Run Hades Progress + 3-Branch Corruption Endings
 
-import { GRID_SIZE, DIR_OFFSETS, getRotatedDirs, isCellLocked, computeBoardState, BattleEngine } from './engine/combat.js';
+import { GRID_SIZE, DIR_OFFSETS, getRotatedDirs, formatConduitDesc, isCellLocked, computeBoardState, BattleEngine } from './engine/combat.js';
+import { GAME_VERSION_TAG } from './engine/version.js';
 import { configureAltarLevels, getAltarConfig, rollStructuredShop } from './engine/shopPool.js';
 import { getPortraitUrl } from './assets/portraits.js';
 import { UI_ICONS, getDomainIcon } from './assets/icons.js';
@@ -1108,7 +1109,7 @@ function renderAll() {
         ${renderDirCompassHtml(activeDirs, def.isRelicTile, true)}
         <div style="flex:1;">
           <div style="color:#FFD43B;font-weight:900;margin-bottom:2px;">空間導流（${activeDirs.map(d => DIR_LABELS[d]).join(' ')}）</div>
-          <div>${def.conduitDesc}</div>
+          <div>${formatConduitDesc(def, selSlot.rot || 0)}</div>
           ${sourcesHtml}${engraveHtml}${tileHtml}
         </div>
       </div>
@@ -1183,7 +1184,7 @@ function renderAll() {
     card.addEventListener('mousemove', (e) => showTooltip(
       `<div style="color:${tMeta.color};font-weight:900;">[${tMeta.label}] ${def.name} ${'★'.repeat(item.star || 1)} (${def.pantheonName})</div>
        <div style="margin-top:4px;color:#38D9A9;">${def.abilityDesc}</div>
-       <div style="margin-top:4px;"><b>導流：</b>${def.conduitDesc}</div>
+       <div style="margin-top:4px;"><b>導流：</b>${formatConduitDesc(def, 0)}</div>
        <div style="margin-top:4px;color:#DFC9B8;">攻 ${def.atk} · 血 ${def.hp} · 速 ${def.atkSpeed}</div>`, e
     ));
     card.addEventListener('mouseleave', hideTooltip);
@@ -1729,7 +1730,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
             </div>
             <div style="font-size:10.5px;color:${PANTHEON_COLORS[u.pantheon]};font-weight:800;margin:2px 0;">${u.pantheonName} ${dStr}</div>
             <div style="font-size:11px;color:#38D9A9;line-height:1.35;">${u.abilityDesc}</div>
-            <div style="font-size:10.5px;color:#DFC9B8;margin-top:3px;">導流：${u.conduitDesc}</div>
+            <div style="font-size:10.5px;color:#DFC9B8;margin-top:3px;">導流：${formatConduitDesc(u, 0)}</div>
           </div>
         </div>
       `;
@@ -2238,6 +2239,10 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Enter') startBattle();
   else if (e.key >= '1' && e.key <= '5') buyShopSlot(Number(e.key) - 1);
 });
+
+document.title = `神蝕：逆弒拉萊耶 | PANTHEON ECLIPSE (${GAME_VERSION_TAG})`;
+const versionTagEl = document.getElementById('titleVersionTag');
+if (versionTagEl) versionTagEl.textContent = GAME_VERSION_TAG;
 
 loadData().then(() => {
   initNewRun('prometheus');

@@ -1,11 +1,12 @@
-// Comprehensive v0.4 Regression, C# Schema Validator & Monte Carlo Balance Gate
-// Verifies ALL acceptance criteria from the 6-Agent Roundtable Meeting!
+// Comprehensive Regression, C# Schema Validator & Monte Carlo Balance Gate
+// Verifies ALL acceptance criteria from the 6-Agent Roundtable Meeting & Task 001+!
 
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { GRID_SIZE, rotateDir, computeBoardState, BattleEngine } from '../engine/combat.js';
+import { GRID_SIZE, rotateDir, formatConduitDesc, computeBoardState, BattleEngine } from '../engine/combat.js';
+import { GAME_VERSION, GAME_VERSION_TAG } from '../engine/version.js';
 import { configureAltarLevels, ALTAR_LEVELS, isCellUnlockedAtLevel, getMaxAllowedTier, rollStructuredShop } from '../engine/shopPool.js';
 import { PORTRAIT_FILES, getPortraitUrl } from '../assets/portraits.js';
 
@@ -42,6 +43,40 @@ for (const u of units) {
   assert.ok(u.ability && typeof u.ability === 'object', `Unit ${u.id} ability must be an object`);
   for (const d of u.domains) assert.ok(domainsById[d], `Unknown domain ${d} on unit ${u.id}`);
   assert.ok(fs.existsSync(path.join(rootDir, 'assets', 'portraits', `${u.id}.jpg`)), `Missing .jpg portrait for unit ${u.id}`);
+}
+
+// Verify Task 001: Single-source version sync across package.json, index.html, README.md, engine/version.js
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+const readmeMd = fs.readFileSync(path.join(rootDir, 'README.md'), 'utf8');
+assert.equal(pkg.version, GAME_VERSION, 'package.json version must match engine/version.js');
+assert.ok(indexHtml.includes(`(${GAME_VERSION_TAG})`), `index.html title must include (${GAME_VERSION_TAG})`);
+assert.ok(indexHtml.includes(`id="titleVersionTag">${GAME_VERSION_TAG}<`), `index.html titleVersionTag must match ${GAME_VERSION_TAG}`);
+assert.ok(readmeMd.includes(`(${GAME_VERSION_TAG})`), `README.md must match (${GAME_VERSION_TAG})`);
+
+// Verify Task 001: Dynamic directional conduit text across ALL 4 rotations!
+assert.equal(formatConduitDesc(unitsById.heracles, 0), '上方單位最大生命 +75');
+assert.equal(formatConduitDesc(unitsById.heracles, 1), '右方單位最大生命 +75');
+assert.equal(formatConduitDesc(unitsById.heracles, 2), '下方單位最大生命 +75');
+assert.equal(formatConduitDesc(unitsById.heracles, 3), '左方單位最大生命 +75');
+assert.equal(formatConduitDesc(unitsById.achilles, 0), '右方單位獲得 +15% 全能吸血');
+assert.equal(formatConduitDesc(unitsById.achilles, 1), '下方單位獲得 +15% 全能吸血');
+assert.equal(formatConduitDesc(unitsById.achilles, 2), '左方單位獲得 +15% 全能吸血');
+assert.equal(formatConduitDesc(unitsById.achilles, 3), '上方單位獲得 +15% 全能吸血');
+assert.ok(formatConduitDesc(unitsById.herald_vessel, 0).startsWith('上下相鄰單位'));
+assert.ok(formatConduitDesc(unitsById.herald_vessel, 1).startsWith('左右相鄰單位'));
+assert.ok(formatConduitDesc(unitsById.aphrodite, 0).startsWith('左右相鄰單位'));
+assert.ok(formatConduitDesc(unitsById.aphrodite, 1).startsWith('上下相鄰單位'));
+assert.ok(formatConduitDesc(unitsById.zeus, 0).startsWith('右方與下方單位'));
+assert.ok(formatConduitDesc(unitsById.zeus, 1).startsWith('下方與左方單位'));
+assert.ok(formatConduitDesc(unitsById.athena, 0).startsWith('上、右、下方單位'));
+assert.ok(formatConduitDesc(unitsById.athena, 1).startsWith('右、下、左方單位'));
+assert.ok(formatConduitDesc(unitsById.mjolnir_altar, 1).startsWith('【神器祭壇格】四周相鄰單位'));
+for (const u of units) {
+  for (let rot = 0; rot < 4; rot++) {
+    const text = formatConduitDesc(u, rot);
+    assert.ok(text.length > 4 && !text.includes('指向單位') && !text.includes('指向相鄰單位'), `Dynamic text failed on ${u.id} rot=${rot}: ${text}`);
+  }
 }
 
 // Verify ALL 18 domains are achievable at Tier 1+ within the 26-unit pool!

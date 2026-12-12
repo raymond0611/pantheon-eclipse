@@ -1,4 +1,4 @@
-// Pure Headless Spatial Synergy & Real-Time Autobattler Engine (v0.4 — All 18 Domains + Rotation + Terrain + Avatars!)
+// Pure Headless Spatial Synergy & Real-Time Autobattler Engine
 // Runs identically in Browser (60fps visual loop) and Node.js CLI (Monte Carlo balance simulator)
 
 import { isCellUnlockedAtLevel } from './shopPool.js';
@@ -22,6 +22,32 @@ export function rotateDir(dir, steps = 0) {
 
 export function getRotatedDirs(dirs = [], rot = 0) {
   return dirs.map(d => rotateDir(d, rot));
+}
+
+const DIR_SHORT_ZH = { up: '上', right: '右', down: '下', left: '左' };
+const DIR_SIDE_ZH = { up: '上方', right: '右方', down: '下方', left: '左方' };
+
+export function formatConduitTargetPhrase(dirs = []) {
+  const ordered = DIR_ORDER.filter(d => dirs.includes(d));
+  if (ordered.length === 0) return '相鄰單位';
+  if (ordered.length === 4) return '四周相鄰單位';
+  if (ordered.length === 1) return `${DIR_SIDE_ZH[ordered[0]]}單位`;
+  if (ordered.length === 2) {
+    if (ordered.includes('up') && ordered.includes('down')) return '上下相鄰單位';
+    if (ordered.includes('left') && ordered.includes('right')) return '左右相鄰單位';
+    return `${DIR_SIDE_ZH[ordered[0]]}與${DIR_SIDE_ZH[ordered[1]]}單位`;
+  }
+  return `${ordered.map(d => DIR_SHORT_ZH[d]).join('、')}方單位`;
+}
+
+export function formatConduitDesc(def, rot = 0) {
+  if (!def || !def.conduitDesc) return '';
+  const activeDirs = getRotatedDirs(def.conduitDirs || [], rot);
+  const phrase = formatConduitTargetPhrase(activeDirs);
+  return def.conduitDesc.replace(
+    /^(【[^】]+】)?(?:四周相鄰單位|上下相鄰單位|左右相鄰單位|[上下左右]方單位|指向相鄰單位|指向單位)/,
+    (_, prefix = '') => `${prefix}${phrase}`
+  );
 }
 
 export function isCellLocked(r, c, altarLevel = 5) {
@@ -131,7 +157,7 @@ export function computeBoardState(grid, {
       if (b.zodiacHaste) totalZodiacHaste += b.zodiacHaste * mult;
 
       if (!incomingSources.has(tKey)) incomingSources.set(tKey, []);
-      incomingSources.get(tKey).push({ fromName: p.def.name, desc: p.def.conduitDesc, isRelic: !!p.def.isRelicTile });
+      incomingSources.get(tKey).push({ fromName: p.def.name, desc: formatConduitDesc(p.def, p.slot.rot || 0), isRelic: !!p.def.isRelicTile });
 
       links.push({
         from: [p.r, p.c],

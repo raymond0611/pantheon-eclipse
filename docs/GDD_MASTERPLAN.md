@@ -130,7 +130,7 @@ flowchart LR
 
 ### 3.7 黃道十二星座輪盤 ＋ `[SPACE]` 星使干預與 Boss 斷招
 - **頂部黃道十二星座星象輪盤**：每 5 秒推進一宮，觸發全場環境規則（如白羊衝鋒、獅子必暴、天秤反傷、雙魚回春）。
-- **星使主動干預 `[SPACE]`**：隨戰鬥充能（約 10 秒就緒），依所選化身施放專屬主動技（普羅米修斯烈日新星 / 雅典娜星界神盾 / 深淵逆行者觸手虹吸）。
+- **星使主動干預 `[SPACE]`**：隨戰鬥充能，依所選化身施放專屬主動技（**盜火殘火**【烈日新星】／**雷霆行者**【奧林匹斯天罰】／**杜阿特秤心者**【真理天平】）。
 - **克蘇魯終戰斷招機制**：克蘇魯免疫常規暈眩，並週期性詠唱 **2.2 秒紅色預警大招【夢境坍縮】**；玩家保留 `[SPACE]` 在紅條期間施放即可**精準打斷大招並令克蘇魯陷入易傷**，創造自走棋罕見的關鍵高光操作！
 
 ### 3.8 跨神系宿命彩蛋（Mythic Fate Combos）
@@ -233,7 +233,7 @@ flowchart LR
 ### 9.1 正式版技術棧（由 Phase 0 Web 原型無痛遷移）
 - **引擎**：**Godot 4.3+ (.NET / C#)** — 輕量、2D UI Control 節點與 Shader 極強、完全零抽成、支援 Steam Deck 與未來全平台匯出。
 - **核心分離架構（Pure C# Headless Core）**：將 `CombatEngine`、`SpatialAltar`、`ShopPoolManager` 完全與畫面解耦，直接復用 Phase 0 已驗證的強型別 JSON 資料結構（`units.json`, `domains.json`, `fates.json`, `spoils.json`, `waves.json`, `sideBranches.json`, `altarLevels.json`, `zodiacs.json`），並內建 CLI 無頭蒙地卡羅模擬器（每分鐘跑 50,000 場自動抓超模與死循環）。
-- **原子效果引擎（~35 Effect Primitives）**：禁止為每個神明硬寫獨立腳本，90% 以上單位、遺物與未來資料片皆由「觸發器 × 目標選擇器 × 原子動作」JSON 組合驅動，搭配 `MaxChainDepth = 20` 防死循環熔斷器。
+- **原子效果引擎（~35 Effect Primitives）**：禁止為每個神明硬寫獨立腳本，90% 以上單位、遺物與未來資料片皆由「觸發器 × 目標選擇器 × 原子動作」JSON 組合驅動，搭配 `MAX_CHAIN_DEPTH = 12` 防死循環熔斷器（對齊 `engine/combat.js` 實作）。
 - **Steam 整合**：接入 Steam Cloud 雲端存檔、50+ 成就、每日挑戰排行榜、DLC 擁有權檢查與 Steam Workshop。
 
 ### 9.2 一人團隊 × 三大 AI 黃金分工
