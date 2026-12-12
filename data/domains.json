@@ -1,0 +1,20 @@
+[
+  { "id": "thunder",    "name": "雷霆", "en": "Thunder",    "color": "#FFD43B", "tiers": [2, 4, 6], "tierValues": [0.18, 0.48, 0.85], "bonusDesc": "【特化 2/4/6】雷霆單位攻速 +18% / +48% / +85%，連鎖閃電額外 +1/+2/+3 跳" },
+  { "id": "underworld", "name": "冥死", "en": "Underworld", "color": "#9775FA", "tiers": [3, 5, 7], "tierValues": [0.12, 0.22, 0.34], "bonusDesc": "【主幹 3/5/7】斬殺低血敵人 (12% / 22% / 34%) 並回復全隊 10% 血；對 Boss 每王限觸發一次 220% 處決真傷" },
+  { "id": "solar",      "name": "太陽", "en": "Solar",      "color": "#FF922B", "tiers": [3, 5, 7], "tierValues": [12, 26, 48],       "bonusDesc": "【主幹 3/5/7】太陽單位普攻疊加 12/26/48 層灼燒（隊友 35%）；達 60 層自動引爆範圍烈焰" },
+  { "id": "trickster",  "name": "詭計", "en": "Trickster",  "color": "#3BC9DB", "tiers": [2, 4, 6], "tierValues": [0.16, 0.35, 0.55], "bonusDesc": "【特化 2/4/6】詭計單位閃避率 +16% / +35% / +55%，成功閃避立刻反擊 110% 傷害" },
+  { "id": "behemoth",   "name": "巨獸", "en": "Behemoth",   "color": "#FA5252", "tiers": [2, 4, 6], "tierValues": [0.22, 0.55, 0.95], "bonusDesc": "【特化 2/4/6】巨獸最大生命 +22% / +55% / +95%，擊殺敵軍本場額外 +12% 血與攻" },
+  { "id": "forge",      "name": "鍛造", "en": "Forge",      "color": "#F76707", "tiers": [2, 4, 6], "tierValues": [0.35, 0.80, 1.40], "bonusDesc": "【特化 2/4/6】神器格與全隊刻印增幅倍率額外 +35% / +80% / +140%" },
+  { "id": "order",      "name": "秩序", "en": "Order",      "color": "#339AF0", "tiers": [3, 5, 7], "tierValues": [0.18, 0.42, 0.75], "bonusDesc": "【主幹 3/5/7】開戰賦予全隊 18% / 42% / 75% 最大生命護盾" },
+  { "id": "plague",     "name": "劇毒", "en": "Plague",     "color": "#51CF66", "tiers": [2, 4, 6], "tierValues": [10, 22, 40],       "bonusDesc": "【特化 2/4/6】普攻附加 10/22/40 層劇毒並使目標治療效果降低 50%" },
+  { "id": "tempest",    "name": "海洋", "en": "Tempest",    "color": "#228BE6", "tiers": [2, 4, 6], "tierValues": [0.55, 1.00, 1.65], "bonusDesc": "【特化 2/4/6】每 3 次攻擊釋放海浪衝擊全體敵人（55% / 100% / 165% 攻擊）" },
+  { "id": "eldritch",   "name": "混沌", "en": "Eldritch",   "color": "#20C997", "tiers": [2, 4, 6], "tierValues": [0.45, 0.90, 1.45], "bonusDesc": "【特化 2/4/6】依深淵侵蝕度大幅提升全隊攻擊（最高 +45/90/145%）與暴擊率（+12/24/38%）" },
+  { "id": "war",        "name": "戰爭", "en": "War",        "color": "#E03131", "tiers": [3, 5, 7], "tierValues": [0.07, 0.16, 0.28], "bonusDesc": "【主幹 3/5/7】每損失 10% 生命，攻擊與攻速同步提升 +7% / +16% / +28%" },
+  { "id": "lunar",      "name": "月影", "en": "Lunar",      "color": "#91A7FF", "tiers": [2, 4, 6], "tierValues": [0.18, 0.40, 0.70], "bonusDesc": "【特化 2/4/6】月影單位暴擊率 +18% / +40% / +70%，且自動優先狙擊最低血目標" },
+  { "id": "arcane",     "name": "智慧", "en": "Arcane",     "color": "#4DABF7", "tiers": [3, 5, 7], "tierValues": [0.28, 0.65, 1.20], "bonusDesc": "【主幹 3/5/7】星象輪盤與星使干預充能速度同步加速 +28% / +65% / +120%" },
+  { "id": "chronos",    "name": "時間", "en": "Chronos",    "color": "#FFE066", "tiers": [2, 4, 6], "tierValues": [0.14, 0.30, 0.55], "bonusDesc": "【特化 2/4/6】每過 5 秒全隊永久獲得 +14% / +30% / +55% 攻速疊層" },
+  { "id": "wild",       "name": "自然", "en": "Wild",       "color": "#40C057", "tiers": [3, 5, 7], "tierValues": [0.03, 0.06, 0.11], "bonusDesc": "【主幹 3/5/7】每秒回復全隊 3% / 6% / 11% 最大生命" },
+  { "id": "bastion",    "name": "大地", "en": "Bastion",    "color": "#D9480F", "tiers": [2, 4, 6], "tierValues": [0.15, 0.32, 0.50], "bonusDesc": "【特化 2/4/6】全隊減免所受傷害 15% / 32% / 50% 並反彈同等比例傷害" },
+  { "id": "charm",      "name": "魅惑", "en": "Charm",      "color": "#F06595", "tiers": [2, 4, 6], "tierValues": [0.15, 0.32, 0.50], "bonusDesc": "【特化 2/4/6】全隊獲得 15% / 32% / 50% 全能吸血" },
+  { "id": "frost",      "name": "霜寒", "en": "Frost",      "color": "#66D9E8", "tiers": [2, 4, 6], "tierValues": [0.20, 0.42, 0.65], "bonusDesc": "【特化 2/4/6】攻擊施加霜寒，降低敵方攻速 20% / 42% / 65%" }
+]

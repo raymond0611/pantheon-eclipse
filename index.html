@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>神蝕：逆弒拉萊耶 | PANTHEON ECLIPSE (v0.5)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="gameStage">
+    <!-- TOP HUD -->
+    <header class="top-bar">
+      <div class="hud-group">
+        <div class="pill pill-orange" id="waveBadge">Act I · Wave 1/4</div>
+        <div class="pill pill-red" id="hpBadge">生命 50/50</div>
+        <div class="pill pill-gold" id="goldBadge" style="cursor:help;">神幣 16G (息+2)</div>
+        <div class="corr-tuner" id="corrTuner">
+          <button class="corr-step-btn purify" id="btnCorrDown">淨化-</button>
+          <div class="corr-gauge-wrap" id="corrBadge">
+            <div class="corr-gauge-fill" id="corrFill"></div>
+            <div class="corr-tick" style="left:30%"></div>
+            <div class="corr-tick" style="left:70%"></div>
+            <span class="corr-gauge-text" id="corrText">侵蝕 20% · 清明</span>
+          </div>
+          <button class="corr-step-btn sacrifice" id="btnCorrUp">+獻祭</button>
+        </div>
+        <div class="hud-group" id="realmStrip" style="gap:4px;margin-left:2px;"></div>
+      </div>
+      <div class="hud-group">
+        <button class="btn-chunky pill-orange" id="btnEngraveBag" style="padding:5px 10px;font-size:12px;display:none;">待裝刻印 ×0</button>
+        <button class="btn-chunky pill-teal" id="btnDuplicator" style="padding:5px 10px;font-size:12px;" title="星界複製器（點擊後選擇祭壇或備戰席單位複製 1★ 分身）">複製器 ×1</button>
+        <button class="btn-chunky pill-blue" id="btnMap" style="padding:5px 10px;font-size:12px;" title="開啟遠征星圖（查看航線與進入各神域支線裂隙）">遠征星圖</button>
+        <button class="btn-chunky pill-gold" id="btnCodex" style="padding:5px 10px;font-size:12px;color:#140B0C;" title="萬神圖鑑">圖鑑</button>
+        <button class="btn-chunky pill-cocoa" id="btnTitleMenu" style="padding:5px 9px;font-size:11.5px;" title="返回主選單">主選單</button>
+        <button class="btn-chunky pill-cocoa" id="btnAudio" style="padding:5px 9px;font-size:11.5px;" title="切換音效開 / 關">音:開</button>
+        <button class="btn-chunky pill-cocoa" id="btnSandbox" style="padding:5px 8px;font-size:11px;opacity:0.75;" title="開發者測試工具">開發</button>
+      </div>
+    </header>
+
+    <!-- TARGETING MODE BANNER -->
+    <div class="targeting-banner" id="targetingBanner"></div>
+
+    <!-- DEV TEST SANDBOX DRAWER (Subtle, Below Overlays) -->
+    <div class="sandbox-bar" id="sandboxBar">
+      <div style="font-size:12px;font-weight:900;color:#FFD43B;">開發測試沙盒工具</div>
+      <button class="btn-chunky" id="sbGold" style="background:#F59F00;color:#140B0C;padding:6px;font-size:12px;">+50G 神幣</button>
+      <button class="btn-chunky" id="sbCorr" style="background:#0CA678;padding:6px;font-size:12px;">+25% 深淵侵蝕 (試狂化)</button>
+      <button class="btn-chunky" id="sbStar" style="background:#339AF0;padding:6px;font-size:12px;">選中單位直接升星 ★</button>
+      <button class="btn-chunky" id="sbWave2" style="background:#22B8CF;color:#140B0C;padding:6px;font-size:12px;">跳至 Wave 2 (北歐)</button>
+      <button class="btn-chunky" id="sbWave3" style="background:#E8590C;padding:6px;font-size:12px;">跳至 Wave 3 (埃及)</button>
+      <button class="btn-chunky" id="sbBoss" style="background:#C92A2A;padding:6px;font-size:12px;">直跳 Wave 4 克蘇魯終戰</button>
+      <button class="btn-chunky" id="sbReset" style="background:#5C3A33;padding:6px;font-size:12px;">重開新局</button>
+    </div>
+
+    <!-- MAIN 3-COLUMN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT: 18-DOMAIN SYNERGY, RELICS & MYTHIC FATES -->
+      <aside class="panel">
+        <div class="chevron-header orange">神職共鳴 (18權能) &raquo;</div>
+        <div class="scroll-list" id="synergyList"></div>
+        <div id="fateContainer"></div>
+      </aside>
+
+      <!-- CENTER: 5×5 ASTRAL ALTAR -->
+      <section class="panel altar-panel">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="altar-header-pill" id="altarCounter">星界祭壇 Lv.1 · 部署 3 / 4</div>
+          <div class="altar-header-pill" id="avatarTag" style="background:#2D1B1A;color:#38D9A9;cursor:help;">化身：盜火殘火</div>
+        </div>
+        <div class="altar-stage">
+          <div class="altar-grid" id="altarGrid"></div>
+          <svg class="conduit-svg" id="conduitSvg" viewBox="0 0 556 556"></svg>
+        </div>
+      </section>
+
+      <!-- RIGHT: PORTRAIT-FIRST UNIT INSPECTOR -->
+      <aside class="panel">
+        <div class="chevron-header">神格詳情 &raquo;</div>
+        <div id="inspectorBody" style="display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;"></div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM DOCK: CONTROLS + 4/5-SLOT SHOP + 5-SLOT BENCH + FIGHT CTA -->
+    <footer class="bottom-dock">
+      <div class="shop-controls">
+        <button class="btn-chunky" id="btnUpgradeAltar" style="background:linear-gradient(180deg,#FFD43B,#F08C00);color:#140B0C;padding:9px 5px;font-size:12px;">升級 Lv.1→2 (6G) [U]</button>
+        <div style="display:flex;gap:5px;">
+          <button class="btn-chunky" id="btnRefresh" style="flex:1;background:#228BE6;padding:8px 3px;font-size:11.5px;">刷新 2G [D]</button>
+          <button class="btn-chunky" id="btnFreeze" style="flex:1;background:#15AABF;padding:8px 3px;font-size:11.5px;">凍結:關 [F]</button>
+        </div>
+        <div style="font-size:11px;color:#FFD43B;font-weight:800;display:flex;justify-content:space-between;padding-top:2px;">
+          <span id="banishBadge">封印：3/3</span>
+          <span id="streakBadge" style="color:#38D9A9;">連勝 0</span>
+        </div>
+        <div id="nextEnemyPreview" style="font-size:11px;color:#FF8787;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      </div>
+
+      <div class="shop-cards" id="shopCards"></div>
+
+      <div class="bench-wrap">
+        <div style="font-size:11px;font-weight:900;color:#DFC9B8;display:flex;justify-content:space-between;">
+          <span>備戰席 (可雙向拖曳)</span><span id="benchCount">0/5</span>
+        </div>
+        <div class="bench-grid" id="benchGrid"></div>
+      </div>
+
+      <button class="fight-cta" id="btnFight">
+        開啟激戰！
+        <span>BATTLE [ENTER]</span>
+      </button>
+    </footer>
+
+    <!-- TOAST FEEDBACK BANNER -->
+    <div class="toast-banner" id="toastBanner"></div>
+
+    <!-- REAL-TIME BATTLE OVERLAY -->
+    <div class="stage-overlay" id="battleOverlay">
+      <div class="zodiac-ribbon" id="zodiacRibbon"></div>
+      <div id="bossBanterBar" style="font-weight:900;color:#38D9A9;font-size:14px;min-height:20px;"></div>
+      <div class="battle-stage-row">
+        <canvas id="battleCanvas" width="1160" height="580"></canvas>
+        <div class="dps-box">
+          <div class="chevron-header orange" style="font-size:13px;">即時輸出 &raquo;</div>
+          <div id="dpsList" style="display:flex;flex-direction:column;gap:8px;flex:1;"></div>
+          <div style="border-top:2px solid #2D1B1A;padding-top:8px;">
+            <div style="font-size:11px;font-weight:900;color:#FFD43B;margin-bottom:4px;">戰場紀錄</div>
+            <div id="battleLog" style="font-size:11px;color:#DFC9B8;height:185px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="battle-controls">
+        <button class="btn-chunky" id="btnSpeed" style="background:#452C28;padding:9px 16px;">倍速：1x [X]</button>
+        <button class="snap-btn" id="btnSnap">
+          <div class="snap-fill" id="snapFill"></div>
+          <span id="snapLabel" style="position:relative;z-index:2;">星使干預 [SPACE] (0%)</span>
+        </button>
+        <div style="font-size:14px;font-weight:900;color:#FFD43B;" id="battleTimer">00.0s</div>
+      </div>
+    </div>
+
+    <!-- STORY / AVATAR / MAP / SIDE BRANCH / SPOILS / CODEX / RESULT MODAL -->
+    <div class="stage-overlay" id="modalOverlay">
+      <div class="modal-card" id="modalCard"></div>
+    </div>
+
+    <!-- FULL-STAGE TITLE SCREEN (Figma Screen 01!) -->
+    <div class="title-screen show" id="titleScreen">
+      <img class="title-bg-img" src="./assets/bg/title_bg.jpg" alt="Pantheon Eclipse Key Art" />
+      <div class="title-scrim"></div>
+      <svg class="title-zodiac-ring" viewBox="0 0 600 600">
+        <circle cx="300" cy="300" r="265" fill="none" stroke="rgba(255,212,59,0.28)" stroke-width="3" stroke-dasharray="12 10"/>
+        <circle cx="300" cy="300" r="235" fill="none" stroke="rgba(56,217,169,0.22)" stroke-width="2"/>
+        <circle cx="300" cy="300" r="195" fill="none" stroke="rgba(255,212,59,0.18)" stroke-width="2" stroke-dasharray="4 14"/>
+      </svg>
+      <div class="title-content">
+        <div class="title-eyebrow">PANTHEON ECLIPSE : R'LYEH RECKONING</div>
+        <h1 class="title-main">神蝕：逆弒拉萊耶</h1>
+        <p class="title-sub">
+          身為被普羅米修斯殘火喚醒的克蘇魯叛逃容器，踏過奧林匹斯、阿斯加德與杜阿特——<br/>
+          在可旋轉的 5×5 星界祭壇上嫁接諸神與神器，親手逆弒你的造物主！
+        </p>
+        <div class="title-menu">
+          <button class="btn-chunky title-btn-primary" id="btnTitleStart">✦ 開啟新遠征（選擇星使化身）</button>
+          <button class="btn-chunky title-btn-secondary" id="btnTitleContinue" style="display:none;">▶ 繼續當前遠征</button>
+          <button class="btn-chunky title-btn-secondary" id="btnTitleCodex">❖ 萬神圖鑑（神明 / 遺物 / 裝備 / 祭壇神器格）</button>
+        </div>
+        <div class="title-footer-tags">
+          <span>古典三神域：希臘 · 北歐 · 埃及</span>
+          <span>18 大神職權能</span>
+          <span>100% 本體無鎖完整架構</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOVER TOOLTIP -->
+    <div id="tooltip"></div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

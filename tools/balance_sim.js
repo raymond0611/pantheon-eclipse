@@ -1,0 +1,293 @@
+// Comprehensive v0.4 Regression, C# Schema Validator & Monte Carlo Balance Gate
+// Verifies ALL acceptance criteria from the 6-Agent Roundtable Meeting!
+
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { GRID_SIZE, rotateDir, computeBoardState, BattleEngine } from '../engine/combat.js';
+import { configureAltarLevels, ALTAR_LEVELS, isCellUnlockedAtLevel, getMaxAllowedTier, rollStructuredShop } from '../engine/shopPool.js';
+import { PORTRAIT_FILES, getPortraitUrl } from '../assets/portraits.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.join(__dirname, '..');
+const load = (f) => JSON.parse(fs.readFileSync(path.join(rootDir, 'data', f), 'utf8'));
+
+const units = load('units.json');
+const domains = load('domains.json');
+const fates = load('fates.json');
+const zodiacs = load('zodiacs.json');
+const waves = load('waves.json');
+const spoils = load('spoils.json');
+const sideBranches = load('sideBranches.json');
+const altarLevels = load('altarLevels.json');
+configureAltarLevels(altarLevels);
+
+const unitsById = Object.fromEntries(units.map(u => [u.id, u]));
+const domainsById = Object.fromEntries(domains.map(d => [d.id, d]));
+
+// ============================================================================
+// 1. GODOT 4 C# STRONGLY-TYPED JSON SCHEMA & PORTRAIT COMPLETENESS GATE
+// ============================================================================
+assert.equal(domains.length, 18, 'Must have all 18 Divine Domains');
+assert.ok(units.length >= 26, 'Must have 26 base-slice units covering all 18 domains');
+assert.equal(waves.length, 4, 'Must have 4 campaign waves');
+assert.equal(sideBranches.length, 3, 'Must have 3 realm side branches (Greek/Norse/Egypt)');
+
+const TIER_COST_MAP = { 1: 3, 2: 4, 3: 5, 4: 6, 5: 7 };
+for (const u of units) {
+  assert.equal(u.cost, TIER_COST_MAP[u.tier], `Unit ${u.id} tier ${u.tier} must cost ${TIER_COST_MAP[u.tier]}G`);
+  if (u.tier === 1) assert.equal(u.domains.length, 1, `Tier 1 unit ${u.id} must have strictly 1 domain`);
+  assert.ok(typeof u.abilityDesc === 'string' && u.abilityDesc.length > 4, `Unit ${u.id} missing abilityDesc`);
+  assert.ok(u.ability && typeof u.ability === 'object', `Unit ${u.id} ability must be an object`);
+  for (const d of u.domains) assert.ok(domainsById[d], `Unknown domain ${d} on unit ${u.id}`);
+  assert.ok(fs.existsSync(path.join(rootDir, 'assets', 'portraits', `${u.id}.jpg`)), `Missing .jpg portrait for unit ${u.id}`);
+}
+
+// Verify ALL 18 domains are achievable at Tier 1+ within the 26-unit pool!
+for (const d of domains) {
+  assert.equal(d.tierValues.length, d.tiers.length, `Domain ${d.id} tierValues must match tiers length`);
+  const count = units.filter(u => u.domains.includes(d.id)).length;
+  assert.ok(count >= d.tiers[0], `Domain ${d.id} needs ${d.tiers[0]} units to activate T1, but only has ${count}!`);
+}
+
+// Verify Fates, Spoils, Waves, SideBranches C# strict typing + enemy portraits
+for (const f of fates) {
+  assert.ok(Array.isArray(f.statMods), `Fate ${f.id} must use typed statMods array`);
+  assert.ok(f.targetUnitId === null || typeof f.targetUnitId === 'string', `Fate ${f.id} targetUnitId must be string|null`);
+}
+for (const sp of spoils) {
+  assert.ok(Array.isArray(sp.statMods), `Spoil ${sp.id} must use typed statMods array`);
+  assert.equal(typeof sp.grantGold, 'number', `Spoil ${sp.id} missing numeric grantGold`);
+}
+for (const w of waves) {
+  for (const e of w.enemies) {
+    assert.ok(e.ability === null || typeof e.ability === 'object', `Enemy ${e.id} ability must be object|null`);
+    assert.ok(fs.existsSync(path.join(rootDir, 'assets', 'portraits', `${e.sprite}.jpg`)), `Missing .jpg portrait for enemy ${e.sprite}`);
+  }
+}
+for (const br of sideBranches) {
+  assert.ok(Array.isArray(br.choices) && br.choices.length >= 1, `SideBranch ${br.id} must define choices`);
+  assert.ok(br.eliteWave && Array.isArray(br.eliteWave.enemies), `SideBranch ${br.id} must define eliteWave`);
+  assert.ok(br.rewardRelic && Array.isArray(br.rewardRelic.statMods), `SideBranch ${br.id} rewardRelic must use SpoilDef schema`);
+}
+
+// Altar Lv.1->5 Tile Counts
+const expectedTiles = [9, 13, 17, 21, 25];
+ALTAR_LEVELS.forEach((cfg, idx) => {
+  let unlocked = 0;
+  for (let r = 0; r < GRID_SIZE; r++)
+    for (let c = 0; c < GRID_SIZE; c++)
+      if (isCellUnlockedAtLevel(r, c, cfg.level)) unlocked++;
+  assert.equal(unlocked, expectedTiles[idx], `Altar Lv.${cfg.level} must unlock ${expectedTiles[idx]} tiles`);
+});
+
+// ============================================================================
+// 2. 1,000-ROLL SHOPPOOL ANTI-EXPLOIT & ZERO-LEAK STRESS TEST
+// ============================================================================
+for (let i = 0; i < 400; i++) {
+  // Test A: Lv.1 Act I with topDomains matching T5 Zeus/T3 Athena -> MUST NEVER leak T3-T5!
+  const act1Shop = rollStructuredShop({
+    allUnits: units,
+    unlockedRealms: new Set(['greek']),
+    currentRealm: 'greek',
+    banishedIds: new Set(['heracles']),
+    altarLevel: 1,
+    topDomains: ['thunder', 'order'],
+    ownedCounts: { zeus: { 1: 2, 2: 0 }, athena: { 1: 2, 2: 0 } },
+    waveIndex: 0,
+  });
+  assert.equal(act1Shop.length, 4);
+  for (const o of act1Shop) {
+    const def = unitsById[o.unitId];
+    assert.ok(def.pantheon === 'greek' || def.pantheon === 'vessel', `Act I leaked locked realm ${def.pantheon}`);
+    assert.ok(def.tier <= 2, `Lv.1 shop leaked T${def.tier} unit ${def.id}!`);
+    assert.notEqual(def.id, 'heracles', 'Banished unit leaked!');
+  }
+
+  // Test B: Lv.2 Act II Norse when player BANISHES all low-tier Norse (einherjar + loki) -> MUST NOT force T4/T5!
+  const banishExploitShop = rollStructuredShop({
+    allUnits: units,
+    unlockedRealms: new Set(['greek', 'norse']),
+    currentRealm: 'norse',
+    banishedIds: new Set(['einherjar', 'loki']),
+    altarLevel: 2,
+    topDomains: ['thunder'],
+    ownedCounts: {},
+    waveIndex: 1,
+  });
+  for (const o of banishExploitShop) {
+    const def = unitsById[o.unitId];
+    assert.ok(def.tier <= getMaxAllowedTier(2), `Banish exploit bypassed Lv.2 cap and leaked T${def.tier} ${def.id}!`);
+  }
+
+  // Test C: Lv.5 3★ exclusion
+  const lv5Shop = rollStructuredShop({
+    allUnits: units,
+    unlockedRealms: new Set(['greek', 'norse', 'egypt']),
+    currentRealm: 'egypt',
+    maxedUnitIds: new Set(['ra']),
+    altarLevel: 5,
+    topDomains: ['solar'],
+    ownedCounts: { zeus: { 1: 0, 2: 2 } },
+    waveIndex: 3,
+  });
+  assert.equal(lv5Shop.length, 5);
+  for (const o of lv5Shop) assert.notEqual(o.unitId, 'ra', '3★ maxed Ra must be excluded from shop!');
+}
+
+// ============================================================================
+// 3. COMBAT ENGINE P0 BUG REGRESSION ASSERTIONS
+// ============================================================================
+// 3A. Rotation check
+assert.equal(rotateDir('up', 1), 'right');
+assert.equal(rotateDir('right', 1), 'down');
+
+// 3B. bonusChain MUST NOT overwrite Athena ShieldAllies or Ra ApplyBurn!
+{
+  const g = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+  g[1][1] = { unitId: 'zeus', star: 1, rot: 0, engravings: [] };
+  g[2][1] = { unitId: 'athena', star: 1, rot: 0, engravings: [] };
+  g[1][2] = { unitId: 'ra', star: 1, rot: 0, engravings: [] };
+  const bs = computeBoardState(g, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 20 });
+  const eng = new BattleEngine({ boardState: bs, waveDef: waves[3], zodiacsDef: zodiacs, corruption: 20 });
+  for (let t = 0; t < 120; t++) eng.step(0.05);
+  const maxBurnOnEnemies = Math.max(...eng.enemies.map(e => e.burnStacks));
+  assert.ok(maxBurnOnEnemies > 0, 'Ra linked to Zeus bonusChain MUST still apply burn!');
+  const athenaUnit = eng.allies.find(a => a.def.id === 'athena');
+  assert.ok(athenaUnit.hitCount >= 4, 'Athena should attack at least 4 times in 6s');
+}
+
+// 3C. Ammit/HydraRegen MUST NOT resurrect from 0 HP on lethal hit!
+{
+  const g = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+  g[2][2] = { unitId: 'zeus', star: 3, rot: 0, engravings: [] };
+  const bs = computeBoardState(g, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 20 });
+  const eng = new BattleEngine({ boardState: bs, waveDef: waves[2], zodiacsDef: zodiacs, corruption: 20 });
+  const ammit = eng.enemies.find(e => e.ability?.type === 'HydraRegen');
+  eng.applyDamage(eng.allies[0], ammit, 99999, { isCrit: true });
+  assert.equal(ammit.alive, false, 'Lethal damage MUST kill HydraRegen boss cleanly without resurrecting!');
+  assert.equal(ammit.hp, 0);
+}
+
+// 3D. Left Tentacle permanent vulnerable MUST NOT be shortened by Spacebar Interrupt!
+{
+  const g = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+  g[2][2] = { unitId: 'zeus', star: 2, rot: 0, engravings: [] };
+  const bs = computeBoardState(g, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 20 });
+  const eng = new BattleEngine({ boardState: bs, waveDef: waves[3], zodiacsDef: zodiacs, corruption: 20, avatarId: 'thunder' });
+  const leftT = eng.enemies.find(e => e.id === 'tentacle_left');
+  const boss = eng.enemies.find(e => e.isBossUnit);
+  eng.applyDamage(eng.allies[0], leftT, 99999);
+  assert.equal(boss.vulnerableTimer, 99);
+  eng.snapEnergy = 100; eng.snapReady = true; eng.bossTelegraphTimer = 1.5;
+  eng.triggerVesselSnap();
+  assert.equal(boss.vulnerableTimer, 99, 'Spacebar interrupt must preserve Left Tentacle permanent vulnerable!');
+  assert.ok(Object.keys(PORTRAIT_FILES).length >= 34 && getPortraitUrl('zeus').endsWith('.jpg'));
+  for (const bg of ['title_bg.jpg', 'world_map.jpg', 'arena_greek.jpg', 'arena_norse.jpg', 'arena_egypt.jpg', 'arena_rlyeh.jpg']) {
+    assert.ok(fs.existsSync(path.join(rootDir, 'assets', 'bg', bg)), `Missing 16:9 backdrop ${bg}`);
+  }
+}
+
+console.log('✅ ALL Schema, 34 Portraits, 18 Domains, 1200-Roll ShopPool & P0 Bug Regression Tests PASSED!');
+
+// ============================================================================
+// 4. REALISTIC MONTE CARLO BALANCE MATRIX (ALL 6-AGENT TARGET BANDS!)
+// ============================================================================
+function makeGrid(entries) {
+  const g = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
+  for (const [r, c, unitId, star = 1, rot = 0, engravings = []] of entries) {
+    g[r][c] = { unitId, star, rot, engravings };
+  }
+  return g;
+}
+
+const goldenFleece = spoils.find(s => s.id === 'golden_fleece');
+const zeusBolt = spoils.find(s => s.id === 'zeus_bolt_equip');
+const scarab = spoils.find(s => s.id === 'scarab_cartouche');
+const bookDead = spoils.find(s => s.id === 'book_of_dead');
+
+const starter3 = computeBoardState(makeGrid([
+  [2, 1, 'herald_vessel', 1], [1, 2, 'achilles', 1], [2, 2, 'heracles', 1],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 18 });
+
+const naked4 = computeBoardState(makeGrid([
+  [2, 1, 'herald_vessel', 1], [1, 2, 'achilles', 1], [2, 2, 'heracles', 1], [1, 1, 'artemis', 1],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 20 });
+
+const mid5 = computeBoardState(makeGrid([
+  [2, 1, 'herald_vessel', 1], [1, 2, 'athena', 1], [2, 2, 'achilles', 1], [1, 1, 'artemis', 1], [2, 3, 'einherjar', 1],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25, globalRelics: [goldenFleece] });
+
+const w3Pure1 = computeBoardState(makeGrid([
+  [2, 1, 'herald_vessel', 1], [1, 2, 'athena', 1], [2, 2, 'achilles', 1], [1, 1, 'artemis', 1], [2, 3, 'einherjar', 1], [3, 2, 'heracles', 1],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25 });
+
+const w3Mixed2 = computeBoardState(makeGrid([
+  [1, 1, 'zeus', 1], [1, 2, 'thor', 2], [2, 1, 'athena', 2], [2, 2, 'mjolnir_altar', 1], [2, 3, 'achilles', 2], [3, 2, 'einherjar', 2],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 30, globalRelics: [goldenFleece] });
+
+const thunderEnd = computeBoardState(makeGrid([
+  [1, 1, 'zeus', 2, 0, [zeusBolt]], [1, 2, 'thor', 2], [2, 1, 'athena', 2], [2, 2, 'mjolnir_altar', 1],
+  [2, 3, 'odin', 2], [1, 3, 'ra', 2], [3, 2, 'anubis', 2],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25, globalRelics: [goldenFleece, bookDead] });
+
+const solarEnd = computeBoardState(makeGrid([
+  [1, 2, 'ra', 2], [2, 2, 'sekhmet', 2, 0, [scarab]], [2, 1, 'hephaestus', 2], [1, 1, 'apollo', 2],
+  [2, 3, 'athena', 2], [3, 2, 'isis', 2], [3, 1, 'mummy_guard', 2],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 22, globalRelics: [goldenFleece] });
+
+const underworldEnd = computeBoardState(makeGrid([
+  [1, 1, 'hades', 2], [1, 2, 'anubis', 2], [2, 1, 'hela', 2], [2, 2, 'fenrir', 2],
+  [2, 3, 'athena', 2], [1, 3, 'isis', 2], [3, 2, 'herald_vessel', 2],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 35, globalRelics: [goldenFleece, bookDead] });
+
+const madnessEnd = computeBoardState(makeGrid([
+  [1, 1, 'herald_vessel', 3], [1, 2, 'hades', 2], [2, 1, 'zeus', 2], [2, 2, 'thor', 2],
+  [2, 3, 'sekhmet', 2], [1, 3, 'anubis', 2], [3, 2, 'poseidon', 2],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 78, globalRelics: [bookDead] });
+
+const scenarios = [
+  { label: 'W1 開局 3×1★ 盜火起手', wave: waves[0], board: starter3, corr: 18, avatar: 'prometheus', minWR: 85, maxWR: 100 },
+  { label: 'W2 5×1★ 過渡陣容', wave: waves[1], board: mid5, corr: 25, avatar: 'thunder', minWR: 45, maxWR: 90 },
+  { label: 'W3 埃及菁英 vs 6×純1★ (負面驗收)', wave: waves[2], board: w3Pure1, corr: 25, avatar: 'prometheus', minWR: 0, maxWR: 25 },
+  { label: 'W3 埃及菁英 vs 6×混2★', wave: waves[2], board: w3Mixed2, corr: 30, avatar: 'thunder', minWR: 60, maxWR: 100 },
+  { label: 'W4 克蘇魯 vs 4×1★裸裝 (反碾壓負面驗收!)', wave: waves[3], board: naked4, corr: 20, avatar: 'thunder', minWR: 0, maxWR: 5 },
+  { label: 'W4 克蘇魯 vs 雷霆成型流 [斷招]', wave: waves[3], board: thunderEnd, corr: 25, avatar: 'thunder', minWR: 70, maxWR: 100 },
+  { label: 'W4 克蘇魯 vs 太陽引爆流 [斷招]', wave: waves[3], board: solarEnd, corr: 22, avatar: 'prometheus', minWR: 65, maxWR: 100 },
+  { label: 'W4 克蘇魯 vs 冥死霜寒流 [斷招]', wave: waves[3], board: underworldEnd, corr: 35, avatar: 'maat', minWR: 65, maxWR: 100 },
+  { label: 'W4 克蘇魯 vs 78%瘋狂深淵流 [斷招]', wave: waves[3], board: madnessEnd, corr: 78, avatar: 'maat', minWR: 60, maxWR: 100 },
+];
+
+console.log('\n⚔️ Running 900 Headless Monte Carlo Battles across 4 Archetypes & Negative Gates...');
+let failedGates = [];
+for (const sc of scenarios) {
+  let wins = 0, totalTime = 0, totalAlive = 0;
+  const runs = 100;
+  for (let i = 0; i < runs; i++) {
+    const eng = new BattleEngine({ boardState: sc.board, waveDef: sc.wave, zodiacsDef: zodiacs, corruption: sc.corr, avatarId: sc.avatar });
+    let ticks = 0;
+    while (!eng.finished && ticks < 2500) {
+      // Smart player uses Spacebar to interrupt Boss Telegraph or when ready on normal waves!
+      if (eng.snapReady) {
+        if (!sc.wave.isBoss || eng.bossTelegraphTimer > 0 || eng.time > 9) eng.triggerVesselSnap();
+      }
+      eng.step(0.05);
+      ticks++;
+    }
+    assert.ok(eng.finished, `Battle [${sc.label}] must terminate cleanly`);
+    if (eng.winner === 'player') wins++;
+    totalTime += eng.time;
+    totalAlive += eng.allies.filter(a => a.alive && !a.def.isRelicTile).length;
+  }
+  const ok = wins >= sc.minWR && wins <= sc.maxWR;
+  const mark = ok ? '✅' : '⚠️';
+  console.log(`   ${mark} ${sc.label}: WR=${wins}% (目標 ${sc.minWR}-${sc.maxWR}%) | Avg=${(totalTime / runs).toFixed(1)}s | Surv=${(totalAlive / runs).toFixed(1)}`);
+  if (!ok) failedGates.push(`${sc.label}: WR=${wins}% not in [${sc.minWR}, ${sc.maxWR}]`);
+}
+
+if (failedGates.length > 0) {
+  console.error('\n❌ Balance gates need tuning:\n - ' + failedGates.join('\n - '));
+  process.exit(1);
+}
+console.log('\n🎉 ALL 900 battles & ALL 6-Agent acceptance balance gates PASSED!');

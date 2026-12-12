@@ -1,0 +1,136 @@
+[
+  {
+    "id": "twin_thunder",
+    "name": "雙雷震世",
+    "require": ["zeus", "thor"],
+    "requireAdjacent": true,
+    "targetUnitId": null,
+    "quote": "「奧林匹斯的閃電與阿斯加德的雷鎚共鳴——拉萊耶的雲層被瞬間撕裂！」",
+    "desc": "宙斯與索爾相鄰：雷霆單位攻速 +25%，連鎖閃電暴擊傷害 +50%！",
+    "statMods": [
+      { "stat": "thunderAtkSpeedPct", "value": 0.25 },
+      { "stat": "thunderCritDmgAdd", "value": 0.50 }
+    ]
+  },
+  {
+    "id": "ragnarok_wolf",
+    "name": "諸神黃昏・吞神之狼",
+    "require": ["odin", "fenrir"],
+    "requireAdjacent": false,
+    "targetUnitId": "fenrir",
+    "quote": "「縛狼鎖已碎！芬里爾迎著眾神之父的長槍狂嘯，釋放貫穿末日的霜牙！」",
+    "desc": "奧丁與芬里爾同場：芬里爾攻擊 +70%、血量 +45%，並繼承永恆之槍貫穿全敵！",
+    "statMods": [
+      { "stat": "targetAtkPct", "value": 0.70 },
+      { "stat": "targetHpPct", "value": 0.45 },
+      { "stat": "targetPierceBonus", "value": 36 }
+    ]
+  },
+  {
+    "id": "dual_underworld",
+    "name": "冥界雙王",
+    "require": ["hades", "anubis"],
+    "requireAdjacent": false,
+    "targetUnitId": null,
+    "quote": "「冥河與杜阿特合流——凡低於真理天平之魂，無一倖免。」",
+    "desc": "哈迪斯與阿努比斯同場：冥死單位斬殺門檻 +10%，全隊獲得 +15% 全能吸血！",
+    "statMods": [
+      { "stat": "underworldExecuteAdd", "value": 0.10 },
+      { "stat": "teamLifesteal", "value": 0.15 }
+    ]
+  },
+  {
+    "id": "forge_of_thunder",
+    "name": "神匠歸鎚・雷霆永動",
+    "require": ["hephaestus", "mjolnir_altar"],
+    "requireAdjacent": true,
+    "targetUnitId": null,
+    "quote": "「矮人與奧林匹斯神匠聯手重鍛——雷神之鎚迸發出雙倍烈焰與雷光！」",
+    "desc": "赫菲斯托斯與妙爾尼爾相鄰：全隊開戰 +90 護盾、攻擊 +22% 並附加 +10 灼燒！",
+    "statMods": [
+      { "stat": "teamShield", "value": 90 },
+      { "stat": "teamAtkPct", "value": 0.22 },
+      { "stat": "teamBonusBurn", "value": 10 }
+    ]
+  },
+  {
+    "id": "solar_eclipse_wolf",
+    "name": "噬日魔狼・日蝕降臨",
+    "require": ["fenrir", "ra"],
+    "requireAdjacent": false,
+    "targetUnitId": null,
+    "quote": "「魔狼吞噬烈日之影，焦灼與極寒同時吞沒戰場！」",
+    "desc": "芬里爾與拉神同場：全隊攻擊附加 +14 灼燒與 25% 霜寒緩速！",
+    "statMods": [
+      { "stat": "teamBonusBurn", "value": 14 },
+      { "stat": "teamFrostSlow", "value": 0.25 }
+    ]
+  },
+  {
+    "id": "sun_and_moon",
+    "name": "日月雙蝕",
+    "require": ["artemis", "ra"],
+    "requireAdjacent": false,
+    "targetUnitId": null,
+    "quote": "「銀月長弓對準烈日之眼，每一箭都化作貫穿黑暗的流星！」",
+    "desc": "阿爾忒彌斯與拉神同場：全隊暴擊率 +20%、暴擊傷害 +35%！",
+    "statMods": [
+      { "stat": "teamCritChance", "value": 0.20 },
+      { "stat": "teamCritDmgAdd", "value": 0.35 }
+    ]
+  },
+  {
+    "id": "prometheus_spark",
+    "name": "盜火逆神",
+    "require": ["herald_vessel", "hephaestus"],
+    "requireAdjacent": true,
+    "targetUnitId": "herald_vessel",
+    "quote": "「這縷從奧林匹斯盜來的殘火，足以燒穿克蘇魯的深海枷鎖！」",
+    "desc": "斷裂星使與赫菲斯托斯相鄰：星使攻血 +45%，全隊開戰獲得 +110 聖火護盾！",
+    "statMods": [
+      { "stat": "targetAtkPct", "value": 0.45 },
+      { "stat": "targetHpPct", "value": 0.45 },
+      { "stat": "teamShield", "value": 110 }
+    ]
+  },
+  {
+    "id": "all_seeing_matrix",
+    "name": "全知雙眼・神諭矩陣",
+    "require": ["athena", "odin"],
+    "requireAdjacent": false,
+    "targetUnitId": null,
+    "quote": "「戰略女神與獨眼智神聯手推演——外神的一舉一動早已寫在星軌之中。」",
+    "desc": "雅典娜與奧丁同場：全隊攻速 +18%，開戰星使干預立即獲得 50% 初始充能！",
+    "statMods": [
+      { "stat": "teamAtkSpeedPct", "value": 0.18 },
+      { "stat": "initialSnapEnergy", "value": 50 }
+    ]
+  },
+  {
+    "id": "greek_trinity",
+    "name": "奧林匹斯三柱",
+    "require": ["zeus", "poseidon", "hades"],
+    "requireAdjacent": false,
+    "targetUnitId": null,
+    "quote": "「天空、海洋與冥界三王並立——即便拉萊耶再深，也將為之震顫！」",
+    "desc": "宙斯、波塞冬、哈迪斯齊聚：全隊全屬性 +30%，開戰全隊獲得 +150 護盾！",
+    "statMods": [
+      { "stat": "teamAtkPct", "value": 0.30 },
+      { "stat": "teamHpPct", "value": 0.30 },
+      { "stat": "teamShield", "value": 150 }
+    ]
+  },
+  {
+    "id": "egypt_sun_fury",
+    "name": "赫利奧波利斯焚風",
+    "require": ["ra", "sekhmet"],
+    "requireAdjacent": true,
+    "targetUnitId": null,
+    "quote": "「太陽神之女塞赫邁特甦醒，沙漠的血火將把深淵蒸發殆盡！」",
+    "desc": "拉神與塞赫邁特相鄰：全隊攻擊 +25%，灼燒引爆傷害大幅強化！",
+    "statMods": [
+      { "stat": "teamAtkPct", "value": 0.25 },
+      { "stat": "teamBonusBurn", "value": 18 }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "levels": [
+    { "level": 1, "upgradeCost": 6,  "deployCap": 4, "shopSlots": 4, "tileCount": 9,  "tierOdds": [0.70, 0.30, 0.00, 0.00, 0.00], "twoStarChance": 0.00, "label": "中心 3×3 (9格)" },
+    { "level": 2, "upgradeCost": 10, "deployCap": 5, "shopSlots": 4, "tileCount": 13, "tierOdds": [0.40, 0.40, 0.20, 0.00, 0.00], "twoStarChance": 0.05, "label": "十字外環 (13格)" },
+    { "level": 3, "upgradeCost": 12, "deployCap": 6, "shopSlots": 4, "tileCount": 17, "tierOdds": [0.20, 0.35, 0.30, 0.15, 0.00], "twoStarChance": 0.15, "label": "星界外環 (17格)" },
+    { "level": 4, "upgradeCost": 16, "deployCap": 7, "shopSlots": 5, "tileCount": 21, "tierOdds": [0.10, 0.20, 0.30, 0.30, 0.10], "twoStarChance": 0.25, "label": "21格＋5商店槽" },
+    { "level": 5, "upgradeCost": 0,  "deployCap": 8, "shopSlots": 5, "tileCount": 25, "tierOdds": [0.05, 0.15, 0.25, 0.30, 0.25], "twoStarChance": 0.38, "label": "全25格・T5傳說降臨" }
+  ],
+  "unlockRings": {
+    "2": [[0, 2], [2, 0], [2, 4], [4, 2]],
+    "3": [[0, 1], [0, 3], [1, 0], [1, 4]],
+    "4": [[3, 0], [3, 4], [4, 1], [4, 3]],
+    "5": [[0, 0], [0, 4], [4, 0], [4, 4]]
+  }
+}

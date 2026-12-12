@@ -1,0 +1,62 @@
+[
+  {
+    "wave": 1,
+    "realm": "greek",
+    "act": "Act I · 奧林匹斯廢墟",
+    "title": "深海先鋒突襲",
+    "rewardGold": 18,
+    "isBoss": false,
+    "isElite": false,
+    "banter": "深潛者先鋒舉起鏽蝕三叉戟嘶吼：「叛逃的星之容器！拉萊耶正在召回殘次品！」",
+    "enemies": [
+      { "id": "deep_one_1", "name": "深潛者先鋒", "sprite": "deep_one", "hp": 1150, "atk": 24, "atkSpeed": 0.88, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "deep_one_2", "name": "深潛者斥候", "sprite": "deep_one", "hp": 1050, "atk": 22, "atkSpeed": 0.95, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_1",  "name": "拉萊耶邪教徒", "sprite": "cultist",  "hp": 920,  "atk": 28, "atkSpeed": 0.85, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+    ]
+  },
+  {
+    "wave": 2,
+    "realm": "norse",
+    "act": "Act II · 崩毀彩虹橋",
+    "title": "阿斯加德霜巨軍團",
+    "rewardGold": 24,
+    "isBoss": false,
+    "isElite": false,
+    "banter": "霜巨統領揮動冰晶重鎚震碎彩虹橋：「連阿薩神族都倒下了，憑你這具空殼也想北上？」",
+    "enemies": [
+      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "hp": 2920, "atk": 56, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "hp": 2740, "atk": 53, "atkSpeed": 0.89, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "hp": 2080, "atk": 49, "atkSpeed": 0.93, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+    ]
+  },
+  {
+    "wave": 3,
+    "realm": "egypt",
+    "act": "Act III · 杜阿特砂岩前哨",
+    "title": "吞心魔獸・阿米特與冥河死士",
+    "rewardGold": 30,
+    "isBoss": false,
+    "isElite": true,
+    "banter": "吞心魔獸・阿米特發出巨顎咬合聲：「心臟沉重如深淵鉛塊——讓我連你的神明一併吞噬！」",
+    "enemies": [
+      { "id": "ammit_elite", "name": "吞心魔獸・阿米特", "sprite": "ammit", "hp": 6800, "atk": 68, "atkSpeed": 0.96, "pos": [1, 0], "isBossUnit": true, "ability": { "type": "HydraRegen", "healPct": 0.22, "atkBuff": 20, "spdBuff": 0.25 }, "onDeath": null },
+      { "id": "cultist_3",   "name": "墮落冥河大祭司", "sprite": "cultist", "hp": 3200, "atk": 52, "atkSpeed": 0.92, "pos": [0, 1], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "deep_one_3",  "name": "砂海深潛護衛",   "sprite": "deep_one","hp": 3400, "atk": 50, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+    ]
+  },
+  {
+    "wave": 4,
+    "realm": "cthulhu",
+    "act": "Act III · 沉沒拉萊耶 (宿命終戰)",
+    "title": "拉萊耶沉睡者・克蘇魯",
+    "rewardGold": 50,
+    "isBoss": true,
+    "isElite": false,
+    "banter": "「我賦予你吞噬眾神的空殼，你卻點燃凡世的盜火反噬造物主……回來吧，叛徒！」",
+    "enemies": [
+      { "id": "cthulhu_main",  "name": "拉萊耶沉睡者・克蘇魯", "sprite": "cthulhu",  "hp": 26500, "atk": 108, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": true,  "ability": { "type": "DreamCollapse", "interval": 6.5, "telegraph": 2.2, "baseDmg": 110, "hpPctDmg": 0.14 }, "onDeath": null },
+      { "id": "tentacle_left", "name": "左深淵觸手",           "sprite": "tentacle", "hp": 6200,  "atk": 68,  "atkSpeed": 1.00, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": "WeakenBoss" },
+      { "id": "tentacle_right","name": "右深淵觸手",           "sprite": "tentacle", "hp": 6200,  "atk": 68,  "atkSpeed": 1.00, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": "RefillSnap" }
+    ]
+  }
+]

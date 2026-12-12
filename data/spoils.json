@@ -1,0 +1,138 @@
+[
+  {
+    "id": "golden_fleece",
+    "kind": "global_relic",
+    "name": "金羊毛",
+    "tag": "希臘遺物",
+    "color": "#FFD43B",
+    "desc": "全隊開戰獲得 +75 護盾，並提升星使最大生命 +10。",
+    "extraDomain": null,
+    "grantGold": 0,
+    "grantDuplicators": 0,
+    "healPlayer": 10,
+    "addCorruption": 0,
+    "goldPerWin": 0,
+    "statMods": [{ "stat": "teamShield", "value": 75 }]
+  },
+  {
+    "id": "cornucopia",
+    "kind": "global_relic",
+    "name": "豐饒之角",
+    "tag": "經濟遺物",
+    "color": "#FAB005",
+    "desc": "立即獲得 +6G，此後每場主線勝利額外產出 +5G 神幣！",
+    "extraDomain": null,
+    "grantGold": 6,
+    "grantDuplicators": 0,
+    "healPlayer": 0,
+    "addCorruption": 0,
+    "goldPerWin": 5,
+    "statMods": []
+  },
+  {
+    "id": "pandora_box",
+    "kind": "global_relic",
+    "name": "潘朵拉魔盒",
+    "tag": "禁忌遺物",
+    "color": "#9775FA",
+    "desc": "全隊攻擊力 +22%、攻速 +15%，但深淵侵蝕 +15%。",
+    "extraDomain": null,
+    "grantGold": 0,
+    "grantDuplicators": 0,
+    "healPlayer": 0,
+    "addCorruption": 15,
+    "goldPerWin": 0,
+    "statMods": [
+      { "stat": "teamAtkPct", "value": 0.22 },
+      { "stat": "teamAtkSpeedPct", "value": 0.15 }
+    ]
+  },
+  {
+    "id": "book_of_dead",
+    "kind": "global_relic",
+    "name": "埃及死者之書",
+    "tag": "埃及遺物",
+    "color": "#F59F00",
+    "desc": "全隊獲得 +15% 全能吸血，斬殺門檻提升至 16%。",
+    "extraDomain": null,
+    "grantGold": 0,
+    "grantDuplicators": 0,
+    "healPlayer": 0,
+    "addCorruption": 0,
+    "goldPerWin": 0,
+    "statMods": [
+      { "stat": "teamLifesteal", "value": 0.15 },
+      { "stat": "teamExecute", "value": 0.16 }
+    ]
+  },
+  {
+    "id": "zeus_bolt_equip",
+    "kind": "engrave",
+    "name": "神器：宙斯閃電矛",
+    "tag": "可指派裝備",
+    "color": "#339AF0",
+    "desc": "入袋後點選任一戰鬥單位裝備：攻擊 +35% 並額外 +2 次連鎖閃電（售出自動歸還）！",
+    "extraDomain": null,
+    "grantGold": 0,
+    "grantDuplicators": 0,
+    "healPlayer": 0,
+    "addCorruption": 0,
+    "goldPerWin": 0,
+    "statMods": [
+      { "stat": "atkPct", "value": 0.35 },
+      { "stat": "bonusChain", "value": 2 }
+    ]
+  },
+  {
+    "id": "scarab_cartouche",
+    "kind": "engrave",
+    "name": "王名圈：太陽聖甲蟲",
+    "tag": "埃及轉職刻印",
+    "color": "#FF922B",
+    "desc": "入袋後點選任一戰鬥單位裝備：賦予額外 [太陽] 神職、+16 灼燒與 +100 生命！",
+    "extraDomain": "solar",
+    "grantGold": 0,
+    "grantDuplicators": 0,
+    "healPlayer": 0,
+    "addCorruption": 0,
+    "goldPerWin": 0,
+    "statMods": [
+      { "stat": "bonusBurn", "value": 16 },
+      { "stat": "flatHp", "value": 100 }
+    ]
+  },
+  {
+    "id": "norse_rune_fury",
+    "kind": "engrave",
+    "name": "北歐盧恩：狂戰雷印",
+    "tag": "北歐格子刻印",
+    "color": "#22B8CF",
+    "desc": "入袋後點選任一戰鬥單位裝備：攻速 +40%、吸血 +20% 並附加霜寒緩速！",
+    "extraDomain": null,
+    "grantGold": 0,
+    "grantDuplicators": 0,
+    "healPlayer": 0,
+    "addCorruption": 0,
+    "goldPerWin": 0,
+    "statMods": [
+      { "stat": "atkSpeedPct", "value": 0.40 },
+      { "stat": "lifesteal", "value": 0.20 },
+      { "stat": "frostSlow", "value": 0.25 }
+    ]
+  },
+  {
+    "id": "astral_duplicator",
+    "kind": "consumable",
+    "name": "星界萬用複製器 ×1",
+    "tag": "防卡星保底",
+    "color": "#38D9A9",
+    "desc": "獲得 1 枚星界複製器（可複製任一單位 1★ 分身助升星）＋ 3G！",
+    "extraDomain": null,
+    "grantGold": 3,
+    "grantDuplicators": 1,
+    "healPlayer": 0,
+    "addCorruption": 0,
+    "goldPerWin": 0,
+    "statMods": []
+  }
+]

@@ -1,0 +1,8 @@
+[
+  { "id": "aries", "symbol": "白羊", "name": "白羊座", "effect": "全隊攻速 +30%", "type": "atkSpeed", "val": 0.30, "color": "#FA5252" },
+  { "id": "taurus", "symbol": "金牛", "name": "金牛座", "effect": "全隊獲得 +14% 護盾", "type": "shield", "val": 0.14, "color": "#40C057" },
+  { "id": "leo", "symbol": "獅子", "name": "獅子座", "effect": "全體暴擊率 100%！", "type": "guaranteedCrit", "val": 1.0, "color": "#FFD43B" },
+  { "id": "scorpio", "symbol": "天蠍", "name": "天蠍座", "effect": "普攻附帶劇毒＋降療 50%", "type": "poisonAll", "val": 12, "color": "#9775FA" },
+  { "id": "libra", "symbol": "天秤", "name": "天秤座", "effect": "全隊回復 10% 生命", "type": "healAll", "val": 0.10, "color": "#339AF0" },
+  { "id": "aquarius", "symbol": "水瓶", "name": "水瓶座", "effect": "星使干預充能 +35%！", "type": "fillSnap", "val": 35, "color": "#22B8CF" }
+]

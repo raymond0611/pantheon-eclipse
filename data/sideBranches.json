@@ -1,0 +1,186 @@
+[
+  {
+    "id": "greek_underworld",
+    "realm": "greek",
+    "name": "塔耳塔洛斯冥界裂隙",
+    "tag": "Act I 希臘支線 · 2 格分岔",
+    "portrait": "hades",
+    "color": "#9775FA",
+    "unlockUnitId": "hades",
+    "rewardUnitStar": 2,
+    "rewardRelic": {
+      "id": "hades_helm",
+      "kind": "global_relic",
+      "name": "冥王隱身頭盔",
+      "tag": "支線遺物",
+      "color": "#9775FA",
+      "desc": "全隊開戰獲得 +85 護盾與 +15% 暴擊率。",
+      "extraDomain": null,
+      "grantGold": 0,
+      "grantDuplicators": 0,
+      "healPlayer": 0,
+      "addCorruption": 0,
+      "goldPerWin": 0,
+      "statMods": [
+        { "stat": "teamShield", "value": 85 },
+        { "stat": "teamCrit", "value": 0.15 }
+      ]
+    },
+    "eliteWave": {
+      "wave": 91,
+      "realm": "greek",
+      "act": "希臘支線 · 塔耳塔洛斯冥河",
+      "title": "污染三頭犬・刻耳柏洛斯",
+      "rewardGold": 16,
+      "isBoss": false,
+      "isElite": true,
+      "banter": "冥王哈迪斯冷聲道：「想借走我的隱身頭盔與冥界權能？先替我壓制這頭被深淵弄瘋的看門犬！」",
+      "enemies": [
+        { "id": "cerb_elite", "name": "深淵三頭犬・刻耳柏洛斯", "sprite": "cerberus", "hp": 2950, "atk": 44, "atkSpeed": 1.0, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+        { "id": "cultist_u1", "name": "冥河失控亡靈",           "sprite": "cultist",  "hp": 1450, "atk": 32, "atkSpeed": 0.9, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      ]
+    },
+    "chapters": [
+      {
+        "step": 1,
+        "title": "冥河岸邊的失控看門犬（跨局進度 1/3）",
+        "dialogue": "「斷裂的星使，我是哈迪斯。俄耳甫斯那把破琴已經安撫不了被深淵污染的刻耳柏洛斯了。替我鎮壓牠，我便把【冥王隱身頭盔】與冥界主權借你一程！」"
+      },
+      {
+        "step": 2,
+        "title": "再會冥王殿・亡魂盟約（跨局進度 2/3）",
+        "dialogue": "「你又回到了塔耳塔洛斯。我的亡魂告訴我，你在上一場輪迴已逼近拉萊耶。再一次壓制三頭犬，這份冥界血契將銘刻進你的星界容器！」"
+      },
+      {
+        "step": 3,
+        "title": "冥界終章・永恆冥契（跨局進度 3/3 完結！）",
+        "dialogue": "「這是最後一次試煉。擊潰狂化的三頭犬後，冥王之名將永遠回應你的召喚——去把克蘇魯的殘魂拖進塔耳塔洛斯吧！」"
+      }
+    ],
+    "choices": [
+      { "id": "fight_cerb", "label": "[格 2] 討伐菁英：污染三頭犬・刻耳柏洛斯", "sub": "勝利必得【冥王隱身頭盔】＋ ★★ 哈迪斯 ＋ 16G ＋ 推進跨局進度！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 0 }
+    ]
+  },
+  {
+    "id": "norse_gleipnir",
+    "realm": "norse",
+    "name": "崩毀彩虹橋・縛狼鎖裂隙",
+    "tag": "Act II 北歐支線 · 2 格分岔",
+    "portrait": "odin",
+    "color": "#22B8CF",
+    "unlockUnitId": "mjolnir_altar",
+    "rewardUnitStar": 1,
+    "rewardRelic": {
+      "id": "draupnir_ring",
+      "kind": "global_relic",
+      "name": "德羅普尼爾黃金指環",
+      "tag": "支線遺物",
+      "color": "#22B8CF",
+      "desc": "每場主線勝利額外產出 +5G，全隊攻速 +12%。",
+      "extraDomain": null,
+      "grantGold": 0,
+      "grantDuplicators": 0,
+      "healPlayer": 0,
+      "addCorruption": 0,
+      "goldPerWin": 5,
+      "statMods": [{ "stat": "teamAtkSpeedPct", "value": 0.12 }]
+    },
+    "eliteWave": {
+      "wave": 92,
+      "realm": "norse",
+      "act": "北歐支線 · 尼達維勒暗鍛",
+      "title": "失控霜巨統領與狂化護衛",
+      "rewardGold": 20,
+      "isBoss": false,
+      "isElite": true,
+      "banter": "奧丁獨眼凝視戰場：「若連約頓海姆的霜霧都劈不開，你根本見不到拉萊耶的門扉！」",
+      "enemies": [
+        { "id": "jotunn_el1", "name": "霜巨統領・赫朗格尼爾影", "sprite": "jotunn",  "hp": 4400, "atk": 56, "atkSpeed": 0.88, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+        { "id": "jotunn_el2", "name": "縛狼鎖破壞者",           "sprite": "cultist", "hp": 2200, "atk": 45, "atkSpeed": 0.95, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      ]
+    },
+    "chapters": [
+      {
+        "step": 1,
+        "title": "彩虹橋斷層的獨眼密約（跨局進度 1/3）",
+        "dialogue": "「普羅米修斯的殘火造物，我是奧丁。深淵腐蝕了矮人鍛造的縛狼鎖，約頓霜巨正趁亂襲擊暗鍛爐。替我掃平這支先遣隊，我便將【妙爾尼爾祭壇】與黃金指環託付於你！」"
+      },
+      {
+        "step": 2,
+        "title": "雙鴉的預言・諸神黃昏前夕（跨局進度 2/3）",
+        "dialogue": "「福金與霧尼記得你的氣息。你在上一場輪迴裡反抗了舊日支配者——這一次，讓北歐的雷與霜在你的祭壇上徹底失控吧！」"
+      },
+      {
+        "step": 3,
+        "title": "北歐終章・世界樹之誓（跨局進度 3/3 完結！）",
+        "dialogue": "「命運三女神的絲線裡原本沒有你的名字。擊潰這群霜巨，整個阿斯加德的殘餘神力都將化為你反攻拉萊耶的長槍！」"
+      }
+    ],
+    "choices": [
+      { "id": "fight_jotunn", "label": "[格 2] 鎮壓菁英：霜巨統領與縛狼鎖破壞者", "sub": "勝利必得【德羅普尼爾黃金指環】＋【妙爾尼爾神器格】＋ 20G！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 0 }
+    ]
+  },
+  {
+    "id": "egypt_duat",
+    "realm": "egypt",
+    "name": "杜阿特真理審判庭",
+    "tag": "Act III 埃及支線 · 2 格試煉",
+    "portrait": "anubis",
+    "color": "#F59F00",
+    "unlockUnitId": "anubis",
+    "rewardUnitStar": 2,
+    "rewardRelic": {
+      "id": "maat_scales",
+      "kind": "global_relic",
+      "name": "阿努比斯真理天平",
+      "tag": "支線遺物",
+      "color": "#F59F00",
+      "desc": "全隊開戰獲得 +95 護盾，並永久賦予 +10% 暴擊率。",
+      "extraDomain": null,
+      "grantGold": 0,
+      "grantDuplicators": 0,
+      "healPlayer": 0,
+      "addCorruption": 0,
+      "goldPerWin": 0,
+      "statMods": [
+        { "stat": "teamShield", "value": 95 },
+        { "stat": "teamCrit", "value": 0.10 }
+      ]
+    },
+    "eliteWave": {
+      "wave": 93,
+      "realm": "egypt",
+      "act": "埃及支線 · 杜阿特真理試煉",
+      "title": "天平試煉：吞心魔獸・阿米特",
+      "rewardGold": 22,
+      "isBoss": false,
+      "isElite": true,
+      "banter": "阿努比斯舉起真理天平：「你敢傾倒天平？那就先從吞心魔獸阿米特的巨口中活下來！」",
+      "enemies": [
+        { "id": "ammit_duat", "name": "吞心魔獸・阿米特", "sprite": "ammit",   "hp": 5800, "atk": 64, "atkSpeed": 0.96, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+        { "id": "duat_guard", "name": "杜阿特審判祭司",   "sprite": "cultist", "hp": 2600, "atk": 48, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      ]
+    },
+    "chapters": [
+      {
+        "step": 1,
+        "title": "初次稱心・瑪特之羽（跨局進度 1/3）",
+        "dialogue": "「斷裂的深淵容器，將你的心臟放上真理天平。支付黃金淨化深淵可借走真理天平；若敢傾倒天平，就先擊敗我的吞心魔獸阿米特！」"
+      },
+      {
+        "step": 2,
+        "title": "再次審判・雙重靈魂（跨局進度 2/3）",
+        "dialogue": "「你的心臟依然殘留著拉萊耶的餘震，卻點燃了諸神的火種。阿努比斯記住了你上一次的抉擇——這次你將走向秩序還是深淵？」"
+      },
+      {
+        "step": 3,
+        "title": "真理終章・冥神之誓（跨局進度 3/3 完結！）",
+        "dialogue": "「天平已不再晃動。無論秩序或混沌，你都證明了自己是反抗外神的唯一變數——杜阿特的太陽與冥死之力皆為你敞開！」"
+      }
+    ],
+    "choices": [
+      { "id": "purify_pay",  "label": "[1] 獻金秤心淨化（支付 8G・秩序線）", "sub": "侵蝕歸零；立刻獲得【阿努比斯真理天平】(全隊 +95 盾/+10% 暴擊) 並推進進度！", "action": "purify_relic", "goldCost": 8, "corruptionDelta": -100 },
+      { "id": "flip_trial",  "label": "[2] 傾倒天平・迎戰吞心魔獸阿米特（侵蝕 +20%）", "sub": "進入格 2 菁英試煉！勝利必得 ★★ 阿努比斯 ＋【真理天平】＋ 22G！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 20 }
+    ]
+  }
+]
