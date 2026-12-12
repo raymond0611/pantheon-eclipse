@@ -2,6 +2,13 @@
 
 > **Phase 0 Playable Vertical Slice (v0.5.3)** — Dark-Mythic 5×5 Spatial Altar Autobattler & Engine-Builder Roguelike for Steam (Solo Dev + AI Pipeline).
 
+## 完整企劃與長遠規劃文件（Documentation）
+| 文件 | 說明 |
+| :--- | :--- |
+| [**Master GDD v2.0 完整遊戲設計聖經**](./docs/GDD_MASTERPLAN.md) | 核心定位、世界觀與多結局、十大系統、6 專家平衡紅線、美術與 9 大畫面規範、留存飛輪、3 年商業與資料片規劃、Godot 4 C# 架構與版權合規 |
+| [**本體 62 單位星階分佈與 18 大神職總表**](./docs/BASE_ROSTER_AND_TIERS.md) | 祭壇 Lv.1–5 嚴格分桶機率、希臘／北歐／埃及／深淵 62 單位清單、33 遺物刻印與 100% Lovecraft 公版稽核 |
+| [**全週期開發與長線營運路線圖 (Phase 0–6)**](./docs/PRODUCTION_ROADMAP.md) | 從 Phase 0 原型驗證 → Godot 4 .NET 遷移 → Steam Next Fest 新品節 → v1.0 發售 → v1.1 創意工坊與兩部史詩資料片執行藍圖 |
+
 ## 專案特色
 - **Q 版厚線條賽璐璐暗萌風格**：內建 **34 張 1:1 全幅地台立繪**（26 位可招募神明與神器＋8 位深淵／神話敵人）、**6 張 16:9 場景與星圖插畫**，以及全套自製賽璐璐 SVG UI 與 18 神職權能圖示（零系統 Emoji）。
 - **星圖驅動戰役迴圈**：`標題畫面` → `3 種星使化身選擇` → `手繪立體遠征星圖（單擊進入主線神殿或闖入各域支線裂隙）` → `5×5 星界祭壇備戰` → `即時自動激戰` → `戰利品三選一` → `星圖推進新神域`。
