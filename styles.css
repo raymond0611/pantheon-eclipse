@@ -691,7 +691,7 @@ html, body {
 .spoil-card:hover { border-color: var(--gold); transform: translateY(-4px); }
 
 .toast-banner {
-  position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: 108px; left: 50%; transform: translateX(-50%);
   background: #C92A2A; color: #FFF5EA; border: 3px solid var(--ink); border-radius: 999px;
   padding: 6px 20px; font-weight: 900; font-size: 13.5px; box-shadow: 0 6px 18px rgba(0,0,0,0.6);
   z-index: 250; opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
@@ -992,7 +992,7 @@ html, body {
    ============================================================================ */
 .tut-guide-bar {
   position: absolute;
-  top: 58px;
+  bottom: 194px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 42;
@@ -1002,10 +1002,29 @@ html, body {
   background: linear-gradient(180deg, #35211F, #231414);
   border: 3px solid #FFD43B;
   border-radius: 999px;
-  padding: 6px 14px;
+  padding: 5px 14px;
   box-shadow: 0 6px 20px rgba(0,0,0,0.72), 0 0 14px rgba(255, 212, 59, 0.35);
   max-width: 920px;
   white-space: nowrap;
+}
+.battle-tut-pill {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #35211F, #231414);
+  border: 3px solid #FFD43B;
+  border-radius: 999px;
+  padding: 5px 18px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #FFF5EA;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.65), 0 0 14px rgba(255, 212, 59, 0.45);
+}
+.battle-tut-pill.show { display: inline-flex; }
+.battle-tut-pill.hit {
+  background: linear-gradient(180deg, #2B8A3E, #1B5E20);
+  border-color: #38D9A9;
+  color: #FFF;
 }
 .tut-guide-bar.show { display: flex; }
 .tut-step-pill {

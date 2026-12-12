@@ -270,6 +270,8 @@ function stopBattle() {
   if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
   if (state.battleFinishTimer) { clearTimeout(state.battleFinishTimer); state.battleFinishTimer = null; }
   state.battleEngine = null;
+  battleTutState = null;
+  setBattleTutPill('');
   renderer.reset();
   document.getElementById('battleOverlay').classList.remove('show');
 }
@@ -2183,6 +2185,33 @@ function buildReactiveBanter(waveDef, boardState) {
   return waveDef.banter;
 }
 
+let battleTutState = null;
+
+function setBattleTutPill(text, mode = '') {
+  const pill = document.getElementById('battleTutPill');
+  if (!pill) return;
+  if (!text) {
+    pill.className = 'battle-tut-pill';
+    pill.textContent = '';
+    return;
+  }
+  pill.textContent = text;
+  pill.className = `battle-tut-pill show ${mode}`;
+}
+
+function triggerPlayerSnap() {
+  const eng = state.battleEngine;
+  if (!eng || eng.finished) return;
+  if (eng.triggerVesselSnap()) {
+    const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
+    if (battleTutState?.active) {
+      battleTutState.used = true;
+      battleTutState.hitHideAt = eng.time + 2.6;
+      setBattleTutPill(`★ 星使干預命中！【${av.snapName}】爆發生效！`, 'hit');
+    }
+  }
+}
+
 function startBattle(customWave = null, onCustomWin = null, isSideBranch = false) {
   if (state.battleEngine || state.battleFinishTimer) return; // Strict re-entry guard!
   const boardState = getCurrentBoardState();
@@ -2193,7 +2222,18 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
   }
 
   state.targeting = null;
-  if (isTutRunActive() && state.waveIndex === 0) state.tutStep = 'wave1_done';
+  const isTutorialWave1 = isTutRunActive() && state.waveIndex === 0 && !isSideBranch;
+  if (isTutorialWave1) {
+    state.tutStep = 'wave1_done';
+    // Spec C: Tutorial Wave 1 defaults strictly to 1x speed (no auto speedup)
+    state.battleSpeed = 1;
+    document.getElementById('btnSpeed').textContent = '倍速：1x [X]';
+  }
+  battleTutState = isTutorialWave1
+    ? { active: true, prompted: false, reminded: false, readyAt: -1, used: false, hitHideAt: -1 }
+    : null;
+  setBattleTutPill('');
+
   document.getElementById('tutGuideBar').classList.remove('show');
   document.getElementById('sandboxBar').classList.remove('show');
   const waveDef = customWave || DATA.waves[state.waveIndex];
@@ -2205,6 +2245,7 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
     corruption: state.corruption,
     avatarId: state.avatarId,
     banterOverride: banterLine,
+    tutorialSnapBoost: isTutorialWave1,
   });
 
   state.battleEngine = engine;
@@ -2287,8 +2328,25 @@ function updateBattleHud(engine, force = false) {
   const snapLabel = document.getElementById('snapLabel');
   snapFill.style.width = `${Math.floor(engine.snapEnergy)}%`;
 
+  const tutSnapPromptActive = !!(battleTutState?.active && engine.snapReady && !battleTutState.used);
+  if (battleTutState?.active) {
+    if (engine.snapReady && !battleTutState.used) {
+      if (!battleTutState.prompted) {
+        battleTutState.prompted = true;
+        battleTutState.readyAt = engine.time;
+        setBattleTutPill('★ 充能完畢！按 [SPACE] 施放星使干預！');
+      } else if (!battleTutState.reminded && engine.time - battleTutState.readyAt >= 6.0) {
+        battleTutState.reminded = true;
+        setBattleTutPill('提醒：按鍵盤 [SPACE] 或點下方發光按鈕，立刻釋放星使干預！');
+      }
+    } else if (battleTutState.used && battleTutState.hitHideAt > 0 && engine.time >= battleTutState.hitHideAt) {
+      battleTutState.hitHideAt = -1;
+      setBattleTutPill('');
+    }
+  }
+
   if (engine.snapReady) {
-    snapBtn.className = 'snap-btn ready';
+    snapBtn.className = `snap-btn ready ${tutSnapPromptActive ? 'tut-highlight' : ''}`;
     snapLabel.textContent = engine.bossTelegraphTimer > 0
       ? `★ 立刻按 [SPACE] 打斷克蘇魯大招！`
       : `★ 星使干預：【${av.snapName}】 [SPACE · 就緒!]`;
@@ -2502,7 +2560,7 @@ document.getElementById('btnSpeed').onclick = (e) => {
   state.battleSpeed = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
   e.target.textContent = `倍速：${state.battleSpeed}x [X]`;
 };
-document.getElementById('btnSnap').onclick = () => state.battleEngine?.triggerVesselSnap();
+document.getElementById('btnSnap').onclick = triggerPlayerSnap;
 
 // Sandbox Tools (Wave Jumps Safely Contained Here!)
 document.getElementById('sbGold').onclick = () => { state.gold += 50; sfx.playCoin(); renderAll(); };
@@ -2543,7 +2601,7 @@ window.addEventListener('keydown', (e) => {
   if (titleOpen) return;
 
   if (inBattle) {
-    if (e.code === 'Space' && !state.battleEngine.finished) { e.preventDefault(); state.battleEngine.triggerVesselSnap(); }
+    if (e.code === 'Space' && !state.battleEngine.finished) { e.preventDefault(); triggerPlayerSnap(); }
     else if (e.code === 'KeyX') {
       state.battleSpeed = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
       document.getElementById('btnSpeed').textContent = `倍速：${state.battleSpeed}x [X]`;

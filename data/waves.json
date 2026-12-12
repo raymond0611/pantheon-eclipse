@@ -9,9 +9,9 @@
     "isElite": false,
     "banter": "深潛者先鋒舉起鏽蝕三叉戟嘶吼：「叛逃的星之容器！拉萊耶正在召回殘次品！」",
     "enemies": [
-      { "id": "deep_one_1", "name": "深潛者先鋒", "sprite": "deep_one", "hp": 1150, "atk": 24, "atkSpeed": 0.88, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "deep_one_2", "name": "深潛者斥候", "sprite": "deep_one", "hp": 1050, "atk": 22, "atkSpeed": 0.95, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "cultist_1",  "name": "拉萊耶邪教徒", "sprite": "cultist",  "hp": 920,  "atk": 28, "atkSpeed": 0.85, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "deep_one_1", "name": "深潛者先鋒", "sprite": "deep_one", "hp": 5300, "atk": 8,  "atkSpeed": 0.85, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "deep_one_2", "name": "深潛者斥候", "sprite": "deep_one", "hp": 4950, "atk": 8,  "atkSpeed": 0.90, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_1",  "name": "拉萊耶邪教徒", "sprite": "cultist",  "hp": 4450, "atk": 10, "atkSpeed": 0.82, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
     ]
   },
   {

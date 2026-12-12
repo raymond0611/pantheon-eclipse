@@ -387,7 +387,7 @@ export function computeBoardState(grid, {
  * Deterministic-ready 60fps / headless real-time autobattler engine (v0.4)
  */
 export class BattleEngine {
-  constructor({ boardState, waveDef, zodiacsDef, corruption = 20, avatarId = 'prometheus', banterOverride = null }) {
+  constructor({ boardState, waveDef, zodiacsDef, corruption = 20, avatarId = 'prometheus', banterOverride = null, tutorialSnapBoost = false }) {
     this.boardState = boardState;
     this.waveDef = waveDef;
     this.zodiacsDef = zodiacsDef;
@@ -407,7 +407,8 @@ export class BattleEngine {
     this.chronosTimer = 0;
     const arcaneSpeed = 1 + (boardState.domainValMap?.arcane || 0);
     this.zodiacInterval = Math.max(2.0, 5.0 / (arcaneSpeed + (boardState.totalZodiacHaste || 0)));
-    this.snapChargeMult = arcaneSpeed;
+    // Task 003: Tutorial Wave 1 ONLY charges SPACE in 7–9s; Run 2+ & Wave 2+ remain normal (~10s)!
+    this.snapChargeMult = arcaneSpeed * (tutorialSnapBoost ? 1.15 : 1.0);
 
     // Active Vessel Intervention (Spacebar) — balanced ~10s recharge
     this.snapEnergy = Math.min(100, boardState.initialSnapEnergy || 0);

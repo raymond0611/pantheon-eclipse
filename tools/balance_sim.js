@@ -283,7 +283,9 @@ const madnessEnd = computeBoardState(makeGrid([
 ]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 78, globalRelics: [bookDead] });
 
 const scenarios = [
+  // Task 003: W1 tutorial 4x1★ (3 starter + 1 shop unit) targets 25–35s & 85–100% WR without SPACE; W2–W4 untouched!
   { label: 'W1 開局 3×1★ 盜火起手', wave: waves[0], board: starter3, corr: 18, avatar: 'prometheus', minWR: 85, maxWR: 100 },
+  { label: 'W1 教學 4×1★ (買1單位・不按SPACE)', wave: waves[0], board: naked4, corr: 18, avatar: 'prometheus', minWR: 90, maxWR: 100, minAvgT: 25, maxAvgT: 35, tutSnapCheck: true },
   { label: 'W2 5×1★ 過渡陣容', wave: waves[1], board: mid5, corr: 25, avatar: 'thunder', minWR: 45, maxWR: 90 },
   { label: 'W3 埃及菁英 vs 6×純1★ (負面驗收)', wave: waves[2], board: w3Pure1, corr: 25, avatar: 'prometheus', minWR: 0, maxWR: 25 },
   { label: 'W3 埃及菁英 vs 6×混2★', wave: waves[2], board: w3Mixed2, corr: 30, avatar: 'thunder', minWR: 60, maxWR: 100 },
@@ -294,17 +296,26 @@ const scenarios = [
   { label: 'W4 克蘇魯 vs 78%瘋狂深淵流 [斷招]', wave: waves[3], board: madnessEnd, corr: 78, avatar: 'maat', minWR: 60, maxWR: 100 },
 ];
 
-console.log('\n⚔️ Running 900 Headless Monte Carlo Battles across 4 Archetypes & Negative Gates...');
+console.log('\n⚔️ Running 1,000 Headless Monte Carlo Battles across 4 Archetypes, Task 003 W1 Pacing & Negative Gates...');
 let failedGates = [];
 for (const sc of scenarios) {
-  let wins = 0, totalTime = 0, totalAlive = 0;
+  let wins = 0, totalTime = 0, totalAlive = 0, totalSnapAt = 0;
   const runs = 100;
   for (let i = 0; i < runs; i++) {
-    const eng = new BattleEngine({ boardState: sc.board, waveDef: sc.wave, zodiacsDef: zodiacs, corruption: sc.corr, avatarId: sc.avatar });
+    const eng = new BattleEngine({
+      boardState: sc.board,
+      waveDef: sc.wave,
+      zodiacsDef: zodiacs,
+      corruption: sc.corr,
+      avatarId: sc.avatar,
+      tutorialSnapBoost: !!sc.tutSnapCheck,
+    });
     let ticks = 0;
+    let firstSnapAt = -1;
     while (!eng.finished && ticks < 2500) {
-      // Smart player uses Spacebar to interrupt Boss Telegraph or when ready on normal waves!
-      if (eng.snapReady) {
+      if (firstSnapAt < 0 && eng.snapReady) firstSnapAt = eng.time;
+      // Smart player uses Spacebar to interrupt Boss Telegraph or when ready on normal waves (unless sc.tutSnapCheck tests no-SPACE win!)
+      if (!sc.tutSnapCheck && eng.snapReady) {
         if (!sc.wave.isBoss || eng.bossTelegraphTimer > 0 || eng.time > 9) eng.triggerVesselSnap();
       }
       eng.step(0.05);
@@ -314,15 +325,31 @@ for (const sc of scenarios) {
     if (eng.winner === 'player') wins++;
     totalTime += eng.time;
     totalAlive += eng.allies.filter(a => a.alive && !a.def.isRelicTile).length;
+    totalSnapAt += firstSnapAt > 0 ? firstSnapAt : eng.time;
   }
-  const ok = wins >= sc.minWR && wins <= sc.maxWR;
+  const avgT = totalTime / runs;
+  const avgSnap = totalSnapAt / runs;
+  const wrOk = wins >= sc.minWR && wins <= sc.maxWR;
+  const timeOk = (sc.minAvgT == null || avgT >= sc.minAvgT) && (sc.maxAvgT == null || avgT <= sc.maxAvgT);
+  const snapOk = !sc.tutSnapCheck || (avgSnap >= 7.0 && avgSnap <= 9.0);
+  const ok = wrOk && timeOk && snapOk;
   const mark = ok ? '✅' : '⚠️';
-  console.log(`   ${mark} ${sc.label}: WR=${wins}% (目標 ${sc.minWR}-${sc.maxWR}%) | Avg=${(totalTime / runs).toFixed(1)}s | Surv=${(totalAlive / runs).toFixed(1)}`);
-  if (!ok) failedGates.push(`${sc.label}: WR=${wins}% not in [${sc.minWR}, ${sc.maxWR}]`);
+  const snapNote = sc.tutSnapCheck ? ` | SnapAt=${avgSnap.toFixed(1)}s (目標 7-9s)` : '';
+  console.log(`   ${mark} ${sc.label}: WR=${wins}% (目標 ${sc.minWR}-${sc.maxWR}%) | Avg=${avgT.toFixed(1)}s | Surv=${(totalAlive / runs).toFixed(1)}${snapNote}`);
+  if (!wrOk) failedGates.push(`${sc.label}: WR=${wins}% not in [${sc.minWR}, ${sc.maxWR}]`);
+  if (!timeOk) failedGates.push(`${sc.label}: Avg=${avgT.toFixed(1)}s not in [${sc.minAvgT}, ${sc.maxAvgT}]`);
+  if (!snapOk) failedGates.push(`${sc.label}: SnapAt=${avgSnap.toFixed(1)}s not in [7.0, 9.0]`);
+}
+
+// Verify Run 2 (tutorialSnapBoost=false) returns to normal (~9-11s) SPACE charge rate!
+{
+  const engTut = new BattleEngine({ boardState: naked4, waveDef: waves[0], zodiacsDef: zodiacs, corruption: 18, avatarId: 'prometheus', tutorialSnapBoost: true });
+  const engNorm = new BattleEngine({ boardState: naked4, waveDef: waves[0], zodiacsDef: zodiacs, corruption: 18, avatarId: 'prometheus', tutorialSnapBoost: false });
+  assert.ok(engTut.snapChargeMult > engNorm.snapChargeMult, 'Tutorial Wave 1 snapChargeMult must exceed normal Run 2 rate');
 }
 
 if (failedGates.length > 0) {
   console.error('\n❌ Balance gates need tuning:\n - ' + failedGates.join('\n - '));
   process.exit(1);
 }
-console.log('\n🎉 ALL 900 battles & ALL 6-Agent acceptance balance gates PASSED!');
+console.log('\n🎉 ALL 1,000 battles & ALL Task 001–003 + 6-Agent acceptance balance gates PASSED!');
