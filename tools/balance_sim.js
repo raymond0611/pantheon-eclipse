@@ -406,7 +406,14 @@ for (const sc of scenarios) {
   for (const b of sideBranches) {
     assert.ok(i18nEn.sideBranches[b.id]?.name && i18nEn.sideBranches[b.id]?.chapters?.length === 3, `i18n_en missing sideBranch ${b.id}`);
   }
-  console.log('✅ Task 010B (100% EN i18n coverage: 26 units, 18 domains, 6 zodiacs, 8 spoils, 10 fates, 4 waves + all enemies, 3 branches) PASSED!');
+  const shopPoolSrc = fs.readFileSync(path.join(rootDir, 'engine', 'shopPool.js'), 'utf8');
+  const badgeLines = shopPoolSrc.split('\n').filter(l => /badge\s*=/.test(l));
+  const dynamicBadges = badgeLines.flatMap(l => [...l.matchAll(/'([^']*[\u4e00-\u9fff][^']*)'/g)].map(m => m[1]));
+  assert.ok(dynamicBadges.length >= 4, `Expected >=4 dynamic shopPool badges (found ${dynamicBadges.length})`);
+  for (const bTxt of new Set(dynamicBadges)) {
+    assert.ok(i18nEn.shopBadges?.[bTxt] && !hasCjk(i18nEn.shopBadges[bTxt]), `i18n_en.shopBadges missing EN translation for dynamic shopPool badge: ${bTxt}`);
+  }
+  console.log(`✅ Task 010B (100% EN i18n coverage + ${Object.keys(i18nEn.shopBadges || {}).length} dynamic shopPool badges) PASSED!`);
 }
 
 if (failedGates.length > 0) {

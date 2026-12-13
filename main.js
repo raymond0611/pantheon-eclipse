@@ -18,7 +18,7 @@ import {
   getLang, setLang, isEn, loadI18n, t, pick,
   locUnitName, locUnitPantheon, locUnitAbility, locUnitLore,
   locDomainName, locDomainDesc, locZodiac, locSpoil, locFate,
-  locWave, locEnemyName, locAltarLabel, locTierLabel, locTerrain, locAvatar, locBranch,
+  locWave, locEnemyName, locAltarLabel, locTierLabel, locTerrain, locAvatar, locBranch, locShopBadge,
 } from './engine/i18n.js';
 
 const DIR_LABELS = { up: '↑上', down: '↓下', left: '←左', right: '→右' };
@@ -1761,10 +1761,7 @@ function renderAll() {
       : altarFull ? pick(`入備戰 ${price}G`, `Bench ${price}G`)
       : `${price}G [${idx + 1}]`;
 
-    const badgeLoc = item.badge === '共鳴推薦' ? pick('共鳴推薦', 'Synergy!')
-      : item.badge === '新域援軍' ? pick('新域援軍', 'New Realm')
-      : item.badge === '主線新域' ? pick('主線新域', 'New Realm')
-      : item.badge;
+    const badgeLoc = locShopBadge(item.badge);
     const topBadgeHtml = isMergeReady
       ? `<div class="offer-tag merge-ready">${pick(`★ 買即升${'★'.repeat((item.star || 1) + 1)}!`, `★ Merge ${'★'.repeat((item.star || 1) + 1)}!`)}</div>`
       : (isNearSynergy
@@ -1780,16 +1777,25 @@ function renderAll() {
            <span style="color:#FF8787">${UI_ICONS.hp(12)} ${def.hp}</span>
          </div>`;
 
+    const hasBanishBtn = showBanish && !item.sold && !item.banished && state.banishLeft > 0;
+    const nameFontPx = isEn() ? (uName.length >= 11 ? 11.5 : 12.5) : 14;
+    const headerRowHtml = isEn()
+      ? `<div style="padding-right:${hasBanishBtn ? 24 : 0}px;">
+           <div style="font-size:${nameFontPx}px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}${item.star >= 2 ? '★★' : ''}</div>
+           <div style="font-size:9.5px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};margin-top:1px;">${uPan}</div>
+         </div>`
+      : `<div style="display:flex;align-items:center;gap:5px;padding-right:${hasBanishBtn ? 22 : 0}px;">
+           <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}${item.star >= 2 ? '★★' : ''}</span>
+           <span style="font-size:10px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${uPan}</span>
+         </div>`;
+
     card.innerHTML = `
       ${topBadgeHtml}
-      ${showBanish && !item.sold && !item.banished && state.banishLeft > 0 ? `<button class="banish-btn" title="${pick('封印驅逐：本局不再出現（不補發新卡）', 'Banish: Remove this unit from the shop pool for this run')}">${pick('封', 'Ban')}</button>` : ''}
+      ${hasBanishBtn ? `<button class="banish-btn" title="${pick('封印驅逐：本局不再出現（不補發新卡）', 'Banish: Remove this unit from the shop pool for this run')}">${pick('封', 'Ban')}</button>` : ''}
       <div class="shop-thumb"><img src="${getPortraitUrl(def.id)}" alt="${uName}" /><span class="tier-pill" style="background:${tMeta.color}">${tLbl}</span></div>
       <div class="shop-meta">
         <div>
-          <div style="display:flex;align-items:center;gap:5px;padding-right:22px;">
-            <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}${item.star >= 2 ? '★★' : ''}</span>
-            <span style="font-size:10px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${uPan}</span>
-          </div>
+          ${headerRowHtml}
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${dTags}</div>
         </div>
         ${statRowHtml}

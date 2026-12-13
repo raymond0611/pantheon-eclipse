@@ -424,6 +424,12 @@
       ]
     }
   },
+  "shopBadges": {
+    "本域精選": "Realm Pick",
+    "新域援軍": "New Realm",
+    "精選補強": "Featured",
+    "共鳴推薦": "Synergy!"
+  },
   "ui": {
     "titleMain": "PANTHEON ECLIPSE",
     "titleSub": "Awakened by Prometheus's stolen ember as Cthulhu's rogue vessel, march across Olympus, Asgard, and Duat—<br/>rotate gods and relics on a 5×5 Astral Altar to slay your own creator!",

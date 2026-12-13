@@ -179,6 +179,11 @@ export function locAvatar(av) {
   return ov ? { ...av, ...ov } : av;
 }
 
+export function locShopBadge(badge) {
+  if (!badge || !isEn()) return badge;
+  return enPack?.shopBadges?.[badge] || badge;
+}
+
 export function locBranch(br) {
   if (!br) return br;
   if (!isEn()) return br;
