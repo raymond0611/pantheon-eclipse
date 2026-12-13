@@ -5,6 +5,7 @@
 // - Density-Capped, Sleek Translucent Elemental Effects (NO giant wireframe ellipses, NO screen-covering SVG web!)
 
 import { getPortraitImage } from '../assets/portraits.js';
+import { pick, locUnitName } from '../engine/i18n.js';
 
 const ARENA_BG_PATHS = {
   greek: './assets/bg/arena_greek.jpg',
@@ -207,8 +208,8 @@ export class BattleCanvasRenderer {
         this.screenFlash = 0.20;
         this.screenFlashColor = '#FF6B6B';
         this.zodiacBanner = {
-          name: '增援來襲',
-          effect: fx.banner || '敵方增援登陸戰場！',
+          name: pick('增援來襲', 'REINFORCEMENTS'),
+          effect: fx.banner || pick('敵方增援登陸戰場！', 'Enemy reinforcements have arrived!'),
           color: '#FF6B6B',
           life: 2.1,
           maxLife: 2.1,
@@ -226,7 +227,7 @@ export class BattleCanvasRenderer {
         this.screenFlash = 0.16;
         this.screenFlashColor = col;
         this.zodiacBanner = {
-          name: fx.zodiac?.name || '星象輪轉',
+          name: fx.zodiac?.name || pick('星象輪轉', 'Zodiac Shift'),
           effect: fx.zodiac?.effect || '',
           color: col,
           life: 1.75,
@@ -314,8 +315,8 @@ export class BattleCanvasRenderer {
         if (p) {
           if (fx.isExecute) this.triggerCameraFocus(p.x, p.y, 1.07, 0.30, 0.16);
           if (!fx.isDot && fx.amount > 0) this.spawnLocalImpact(p, fx.element || 'war', fx.isCrit);
-          const text = fx.isDodge ? '閃避!'
-            : fx.isExecute ? (fx.amount > 0 ? `處決 ${fx.amount}!` : '處決!')
+          const text = fx.isDodge ? pick('閃避!', 'DODGE!')
+            : fx.isExecute ? (fx.amount > 0 ? pick(`處決 ${fx.amount}!`, `EXEC ${fx.amount}!`) : pick('處決!', 'EXECUTE!'))
             : (fx.isCrit ? `${fx.amount}!` : `${fx.amount}`);
           const color = fx.isDodge ? '#66D9E8'
             : fx.isExecute ? '#CC5DE8'
@@ -605,7 +606,10 @@ export class BattleCanvasRenderer {
         ctx.font = '900 10px "Noto Sans TC", sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#FFF5EA';
-        ctx.fillText(`夢境坍縮 ${engine.bossTelegraphTimer.toFixed(1)}s [SPACE斷招!]`, x, ty + th / 2);
+        ctx.fillText(pick(
+          `夢境坍縮 ${engine.bossTelegraphTimer.toFixed(1)}s [SPACE斷招!]`,
+          `Dream Collapse ${engine.bossTelegraphTimer.toFixed(1)}s [SPACE!]`
+        ), x, ty + th / 2);
         ctx.textBaseline = 'alphabetic';
       }
 
@@ -618,10 +622,10 @@ export class BattleCanvasRenderer {
       }
 
       const badges = [];
-      if (u.burnStacks > 0) badges.push({ txt: `灼${u.burnStacks}`, bg: '#E8590C' });
-      if (u.poisonStacks > 0) badges.push({ txt: `毒${u.poisonStacks}`, bg: '#2F9E44' });
-      if (u.slowTimer > 0) badges.push({ txt: '霜', bg: '#15AABF' });
-      if (u.vulnerable > 1.05) badges.push({ txt: '易傷', bg: '#C92A2A' });
+      if (u.burnStacks > 0) badges.push({ txt: pick(`灼${u.burnStacks}`, `B${u.burnStacks}`), bg: '#E8590C' });
+      if (u.poisonStacks > 0) badges.push({ txt: pick(`毒${u.poisonStacks}`, `P${u.poisonStacks}`), bg: '#2F9E44' });
+      if (u.slowTimer > 0) badges.push({ txt: pick('霜', 'ICE'), bg: '#15AABF' });
+      if (u.vulnerable > 1.05) badges.push({ txt: pick('易傷', 'VUL'), bg: '#C92A2A' });
       if (badges.length > 0) {
         let bxOff = x - size / 2 + 2;
         const byTop = y - size / 2 + 3;
@@ -696,7 +700,7 @@ export class BattleCanvasRenderer {
       ctx.font = '900 11px "Noto Sans TC", sans-serif';
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3.5;
       const starTxt = (u.side === 'player' && u.star > 1) ? ` ${'★'.repeat(u.star)}` : '';
-      const label = u.side === 'player' ? `${u.def.name}${starTxt}` : u.name;
+      const label = u.side === 'player' ? `${locUnitName(u.def)}${starTxt}` : u.name;
       ctx.strokeText(label, x, by + bh + 12);
       ctx.fillStyle = u.side === 'player' ? '#FFF3BF' : '#FFC9C9';
       ctx.fillText(label, x, by + bh + 12);
@@ -849,7 +853,7 @@ export class BattleCanvasRenderer {
         const fadeOut = Math.min(1, zb.life / 0.32);
         const alpha = Math.min(fadeIn, fadeOut);
         const slideY = 14 - (1 - fadeIn) * 18;
-        const label = `✦ ${zb.name}發動 · ${zb.effect}`;
+        const label = pick(`✦ ${zb.name}發動 · ${zb.effect}`, `✦ ${zb.name} · ${zb.effect}`);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.font = '900 14.5px "Noto Sans TC", sans-serif';

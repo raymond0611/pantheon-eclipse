@@ -1,0 +1,532 @@
+{
+  "altarLabels": {
+    "1": "Center 3×3 (9 Tiles)",
+    "2": "Cross Ring (13 Tiles)",
+    "3": "Astral Ring (17 Tiles)",
+    "4": "21 Tiles + 5 Shop Slots",
+    "5": "Full 25 Tiles · T5 Legendaries"
+  },
+  "tiers": {
+    "1": "T1 Mortal",
+    "2": "T2 Blessed",
+    "3": "T3 Deity",
+    "4": "T4 Epic",
+    "5": "T5 Mythic"
+  },
+  "pantheons": {
+    "vessel": "Astral Renegade",
+    "greek": "Greek",
+    "norse": "Norse",
+    "egypt": "Egyptian",
+    "cthulhu": "R'lyeh",
+    "norse_relic": "Norse Relic"
+  },
+  "terrain": {
+    "nexus": { "label": "Nexus", "desc": "Astral Nexus Tile: Unit's Spatial Conduit bonuses are multiplied by ×1.5!" },
+    "abyss": { "label": "Abyss", "desc": "Abyssal Offering Tile: Unit gains +35% Attack Speed, but +12% Corruption at battle start!" },
+    "bastion": { "label": "Bastion", "desc": "Aegis Bastion Tile: Taunts frontline enemies and grants +140 starting Shield!" }
+  },
+  "avatars": {
+    "prometheus": {
+      "name": "Ember of Prometheus",
+      "title": "Stolen-Fire Herald Vessel",
+      "snapName": "Solar Supernova",
+      "snapDesc": "Detonates all enemy Burn for heavy True Damage, grants a team Solar Shield, and interrupts Boss casts!"
+    },
+    "thunder": {
+      "name": "Stormbreaker",
+      "title": "Rift-Thunder Herald Vessel",
+      "snapName": "Thunder Volley",
+      "snapDesc": "Unleashes lightning scaled by team ATK, resets carry attack cooldowns, and interrupts Boss casts!"
+    },
+    "maat": {
+      "name": "Scales of Duat",
+      "title": "Order & Abyss Arbiter Vessel",
+      "snapName": "Scales of Truth",
+      "snapDesc": "Low Corruption (<50%): Heals team 22% + Shield. High Corruption (≥50%): Deals 14% Max HP True Damage!"
+    }
+  },
+  "domains": {
+    "thunder": { "name": "Thunder", "bonusDesc": "[Spec 2/4/6] Thunder units gain +18% / +48% / +85% Attack Speed and +1/+2/+3 Chain Lightning bounces." },
+    "underworld": { "name": "Underworld", "bonusDesc": "[Core 3/5/7] Executes enemies below 12% / 22% / 34% HP and heals team 10% (220% True DMG burst once per Boss)." },
+    "solar": { "name": "Solar", "bonusDesc": "[Core 3/5/7] Solar attacks apply 12/26/48 Burn stacks (allies 35%); at 60 stacks, detonates AoE Solar Flame." },
+    "trickster": { "name": "Trickster", "bonusDesc": "[Spec 2/4/6] Trickster units gain +16% / +35% / +55% Dodge and counterattack for 110% damage on dodge." },
+    "behemoth": { "name": "Behemoth", "bonusDesc": "[Spec 2/4/6] Behemoths gain +22% / +55% / +95% Max HP, and +12% HP & ATK per kill this battle." },
+    "forge": { "name": "Forge", "bonusDesc": "[Spec 2/4/6] Amplifies Relic Tiles & Engraving bonuses by +35% / +80% / +140%." },
+    "order": { "name": "Order", "bonusDesc": "[Core 3/5/7] Grants the entire team a Shield equal to 18% / 42% / 75% Max HP at battle start." },
+    "plague": { "name": "Plague", "bonusDesc": "[Spec 2/4/6] Attacks apply 10/22/40 Poison stacks and reduce enemy healing by 50%." },
+    "tempest": { "name": "Tempest", "bonusDesc": "[Spec 2/4/6] Every 3 attacks unleashes a Tidal Wave hitting all enemies for 55% / 100% / 165% ATK." },
+    "eldritch": { "name": "Eldritch", "bonusDesc": "[Spec 2/4/6] Scales team ATK (up to +45/90/145%) and Crit Chance (+12/24/38%) with Abyssal Corruption." },
+    "war": { "name": "War", "bonusDesc": "[Core 3/5/7] Gains +7% / +16% / +28% ATK & Attack Speed for every 10% HP missing." },
+    "lunar": { "name": "Lunar", "bonusDesc": "[Spec 2/4/6] Lunar units gain +18% / +40% / +70% Crit Chance and automatically snipe the lowest-HP enemy." },
+    "arcane": { "name": "Arcane", "bonusDesc": "[Core 3/5/7] Accelerates Zodiac Wheel rotation and Herald Snap charge speed by +28% / +65% / +120%." },
+    "chronos": { "name": "Chronos", "bonusDesc": "[Spec 2/4/6] Every 5s, the whole team permanently gains +14% / +30% / +55% Attack Speed." },
+    "wild": { "name": "Wild", "bonusDesc": "[Core 3/5/7] Regenerates 3% / 6% / 11% Max HP per second for the entire team." },
+    "bastion": { "name": "Bastion", "bonusDesc": "[Spec 2/4/6] Team takes 15% / 32% / 50% less damage and reflects that percentage back." },
+    "charm": { "name": "Charm", "bonusDesc": "[Spec 2/4/6] Grants the entire team 15% / 32% / 50% Omnivamp." },
+    "frost": { "name": "Frost", "bonusDesc": "[Spec 2/4/6] Attacks apply Frost, slowing enemy Attack Speed by 20% / 42% / 65%." }
+  },
+  "zodiacs": {
+    "aries": { "symbol": "Aries", "name": "Aries", "effect": "Team Attack Speed +30%" },
+    "taurus": { "symbol": "Taurus", "name": "Taurus", "effect": "Team Shield +14% Max HP" },
+    "leo": { "symbol": "Leo", "name": "Leo", "effect": "100% Guaranteed Crits!" },
+    "scorpio": { "symbol": "Scorpio", "name": "Scorpio", "effect": "Attacks inflict Poison & -50% Heal" },
+    "libra": { "symbol": "Libra", "name": "Libra", "effect": "Team Heals 10% Max HP" },
+    "aquarius": { "symbol": "Aquarius", "name": "Aquarius", "effect": "Herald Snap Energy +35%!" }
+  },
+  "units": {
+    "herald_vessel": {
+      "name": "Severed Herald",
+      "pantheonName": "Renegade",
+      "conduitBody": "gain up to +45% ATK scaling with Corruption",
+      "abilityDesc": "[Abyssal Pulse] Each attack adds +3% in-battle Corruption, amplifying Madness bonuses.",
+      "lore": "I was forged as Cthulhu's empty vessel to devour gods—until a stolen ember of Olympus burned off my chains."
+    },
+    "achilles": {
+      "name": "Achilles",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +15% Omnivamp",
+      "abilityDesc": "[Bloodied Spear] Innate +22% Omnivamp for relentless frontline sustain.",
+      "lore": "Herald's Note: He doesn't care if the foe is an Outer God—only that his final thrust is legendary."
+    },
+    "heracles": {
+      "name": "Heracles",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +75 Max HP",
+      "abilityDesc": "[Nemean Cleave] Attacks cleave nearby enemies for 55% ATK AoE damage.",
+      "lore": "Herald's Note: The Twelve Labors never covered strangling abyssal tentacles, yet he swings anyway."
+    },
+    "artemis": {
+      "name": "Artemis",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +25% Crit Chance",
+      "abilityDesc": "[Silver Snipe] Automatically targets the lowest-HP enemy with 2.05× Crit Damage.",
+      "lore": "Herald's Note: She marks Cthulhu's eyes like quarry; her arrows never miss under moonlight."
+    },
+    "aphrodite": {
+      "name": "Aphrodite",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +20% Attack Speed & +12% Omnivamp",
+      "abilityDesc": "[Foam Charm] Every 3rd attack heals the lowest-HP ally for 55 HP and ripples across foes.",
+      "lore": "Herald's Note: Born of sea foam, she laughs that abyssal tentacles are more honest than Olympus."
+    },
+    "medusa": {
+      "name": "Medusa",
+      "pantheonName": "Greek",
+      "conduitBody": "apply +10 Poison stacks (-50% enemy heal)",
+      "abilityDesc": "[Venom Gaze] Attacks inflict 12 Poison stacks and cut enemy healing by 50%.",
+      "lore": "Herald's Note: If Outer Gods cannot be looked upon, she'll turn their Deep Ones to seafloor stone."
+    },
+    "athena": {
+      "name": "Athena",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +80 starting Shield",
+      "abilityDesc": "[Aegis Bulwark] Every 4th attack grants all allies +32 Shield.",
+      "lore": "Herald's Note: She calculated every timeline—and still placed the Aegis in this traitor's hands."
+    },
+    "apollo": {
+      "name": "Apollo",
+      "pantheonName": "Greek",
+      "conduitBody": "apply +12 Burn stacks & +10% Zodiac Haste",
+      "abilityDesc": "[Sunbow] Attacks apply 12 Solar Burn stacks; Crits detonate flames around the target.",
+      "lore": "Herald's Note: His lyre rings clear over R'lyeh's surf, every golden shaft piercing the fog."
+    },
+    "hephaestus": {
+      "name": "Hephaestus",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +24% ATK & [Chain Forge]: Crits grant +18 Team Shield & +6 Burn!",
+      "abilityDesc": "[Sacred Forge] Attacks apply 10 Burn and supercharge surrounding crit & relic synergies.",
+      "lore": "Herald's Note: Welding thunder and fire into an Outer God's husk? He called it his finest work."
+    },
+    "poseidon": {
+      "name": "Poseidon",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +22% ATK & +60 Max HP",
+      "abilityDesc": "[Wrath Trident] Every 3rd attack unleashes a full-screen Tsunami (85% ATK AoE + Slow).",
+      "lore": "Herald's Note: R'lyeh sank into his ocean. The Sea King intends to evict the trespassers."
+    },
+    "hades": {
+      "name": "Hades",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +20% ATK & +14 ATK per kill this battle",
+      "abilityDesc": "[Stygian Harvest] Each kill heals self for 45 HP and harvests souls for power.",
+      "lore": "Herald's Note: He lent his Helm with a cold smirk—anything to drag the soul-thief Cthulhu to Tartarus."
+    },
+    "zeus": {
+      "name": "Zeus",
+      "pantheonName": "Greek",
+      "conduitBody": "gain +35% Attack Speed & +1 Chain Lightning bounce",
+      "abilityDesc": "[Skyfather Bolt] Every attack fires 3-bounce Chain Lightning for 70% ATK.",
+      "lore": "Herald's Note: The King of Olympus never bows—until I wired his lightning into Mjolnir and he laughed."
+    },
+    "einherjar": {
+      "name": "Einherjar",
+      "pantheonName": "Norse",
+      "conduitBody": "gain +20% ATK",
+      "abilityDesc": "[Valhalla Fury] Cleaves enemies (45% ATK) and thrives in brutal frontline brawls.",
+      "lore": "Herald's Note: Warriors who died a thousand times saw Cthulhu and asked if squid tastes good grilled."
+    },
+    "loki": {
+      "name": "Loki",
+      "pantheonName": "Norse",
+      "conduitBody": "gain +20% Crit Chance & +10 Poison stacks",
+      "abilityDesc": "[Trickster Fang] Applies 12 Poison stacks and counters viciously after dodging.",
+      "lore": "Herald's Note: Never turn your back on him—but his poisoned daggers work wonders on Old Ones."
+    },
+    "thor": {
+      "name": "Thor",
+      "pantheonName": "Norse",
+      "conduitBody": "gain +28% ATK",
+      "abilityDesc": "[Storm Hammer] Attacks unleash 2-bounce heavy Chain Lightning (75% ATK).",
+      "lore": "Herald's Note: It took Thor three seconds to grasp the plan—'smash the giant sea monster' needed no footnotes."
+    },
+    "fenrir": {
+      "name": "Fenrir",
+      "pantheonName": "Norse",
+      "conduitBody": "inflict 25% Frost Slow on hit",
+      "abilityDesc": "[Doom Fang] Bites inflict 28% Frost Slow and grow stronger with every devoured foe.",
+      "lore": "Herald's Note: Freed from Gleipnir, the doom wolf found tastier prey than the sun—an Outer God."
+    },
+    "hela": {
+      "name": "Hela",
+      "pantheonName": "Norse",
+      "conduitBody": "deal +25% DMG to enemies under 50% HP & inflict Frost",
+      "abilityDesc": "[Helheim Frost] Chills foes and executes enemies below 16% HP.",
+      "lore": "Herald's Note: Half frost, half silence—even abyssal tentacles shatter brittle against her staff."
+    },
+    "mjolnir_altar": {
+      "name": "Mjolnir",
+      "pantheonName": "Norse Relic",
+      "conduitPrefix": "[Relic Tile] ",
+      "conduitBody": "gain +35% ATK, +30% Attack Speed & +1 Chain Lightning (scales with Forge!)",
+      "abilityDesc": "[Perpetual Hammer] Pure Relic Conduit Tile amplifying all 4 adjacent allies (cannot hold Engravings).",
+      "lore": "Herald's Note: Dwarven perfection. Drop it in the altar's center and turn four gods into a storm engine."
+    },
+    "odin": {
+      "name": "Odin",
+      "pantheonName": "Norse",
+      "conduitBody": "gain +20% ATK & Speed, plus +12% Zodiac Haste",
+      "abilityDesc": "[Gungnir] Attacks never miss, pierce all enemies, and add 34 True Damage!",
+      "lore": "Herald's Note: He traded an eye for Nine Realms' wisdom and foresaw R'lyeh's end—with me as the wildcard."
+    },
+    "mummy_guard": {
+      "name": "Pharaoh Guard",
+      "pantheonName": "Egyptian",
+      "conduitBody": "gain +75 Shield & +50 Max HP",
+      "abilityDesc": "[Scarab Wall] High durability frontline tank; grants +24 Team Shield every 4 attacks.",
+      "lore": "Herald's Note: Three thousand years asleep, yet his bandages still burn with unyielding duty."
+    },
+    "bastet": {
+      "name": "Bastet",
+      "pantheonName": "Egyptian",
+      "conduitBody": "gain +22% Attack Speed & +14% Omnivamp",
+      "abilityDesc": "[Moonbell Dance] Every 3rd attack heals the most injured ally for 50 HP.",
+      "lore": "Herald's Note: The cat goddess despises fish stench—her golden bells shred Deep Ones on sight."
+    },
+    "anubis": {
+      "name": "Anubis",
+      "pantheonName": "Egyptian",
+      "conduitBody": "deal +30% DMG under 50% HP & [Chain Verdict]: kills reset attack cooldown!",
+      "abilityDesc": "[Scales Verdict] Executes enemies under 18% HP (220% True DMG burst once per Boss).",
+      "lore": "Herald's Note: He weighed my heart; both pans shook violently—divine fire tearing at abyssal ink."
+    },
+    "thoth": {
+      "name": "Thoth",
+      "pantheonName": "Egyptian",
+      "conduitBody": "gain +24% Attack Speed & +15% Zodiac Haste",
+      "abilityDesc": "[Emerald Tablet] Every 3rd attack adds +10% Herald Snap energy and speeds up the Zodiacs.",
+      "lore": "Herald's Note: The ibis scribe erased my death date on condition I write Cthulhu's final chapter."
+    },
+    "isis": {
+      "name": "Isis",
+      "pantheonName": "Egyptian",
+      "conduitBody": "gain +75 Shield & +65 Max HP",
+      "abilityDesc": "[Ankh Wings] Every 3rd attack heals all allies for 35 HP and grants +25 Shield.",
+      "lore": "Herald's Note: She pieced Osiris back together; mending my cracked herald vessel was effortless."
+    },
+    "sekhmet": {
+      "name": "Sekhmet",
+      "pantheonName": "Egyptian",
+      "conduitBody": "gain +25% ATK & +12 Solar Burn stacks",
+      "abilityDesc": "[Bloodsun Flame] Attacks stack 16 Burn; detonating 60 Burn unleashes devastating AoE True DMG!",
+      "lore": "Herald's Note: The Sun God's lioness of war—just point toward Cthulhu and step ten paces back."
+    },
+    "ra": {
+      "name": "Ra",
+      "pantheonName": "Egyptian",
+      "conduitBody": "apply +16 Solar Burn stacks & +20% ATK",
+      "abilityDesc": "[Solar Barque] Every attack applies 16 Burn to ALL enemies, triggering chain detonations at 60!",
+      "lore": "Herald's Note: He sails the darkest underworld every night; to him, R'lyeh is just a loud mud pit."
+    }
+  },
+  "spoils": {
+    "golden_fleece": { "name": "Golden Fleece", "tag": "Greek Relic", "desc": "Allies start battle with +75 Shield; Herald Max HP +10." },
+    "cornucopia": { "name": "Cornucopia", "tag": "Economy Relic", "desc": "Gain +6G immediately, plus +5G after every main wave win!" },
+    "pandora_box": { "name": "Pandora's Box", "tag": "Forbidden Relic", "desc": "Team ATK +22% & Attack Speed +15%, but Abyssal Corruption +15%." },
+    "book_of_dead": { "name": "Book of the Dead", "tag": "Egyptian Relic", "desc": "Team gains +15% Omnivamp and executes enemies under 16% HP." },
+    "zeus_bolt_equip": { "name": "Equip: Thunderbolt", "tag": "Unit Engraving", "desc": "Click any combat unit to equip: +35% ATK & +2 Chain Lightning bounces (refunded on sell)!" },
+    "scarab_cartouche": { "name": "Cartouche: Solar Scarab", "tag": "Domain Engraving", "desc": "Click any combat unit to equip: adds [Solar] Domain, +16 Burn & +100 Max HP!" },
+    "norse_rune_fury": { "name": "Norse Rune: Stormfury", "tag": "Norse Engraving", "desc": "Click any combat unit to equip: +40% Attack Speed, +20% Omnivamp & Frost Slow!" },
+    "astral_duplicator": { "name": "Astral Duplicator ×1", "tag": "Merge Helper", "desc": "Gain 1 Astral Duplicator (clones any unit into a 1★ copy for 3-of-a-kind merges) + 3G!" },
+    "hades_helm": { "name": "Helm of Darkness", "tag": "Rift Relic", "desc": "Allies start battle with +85 Shield and +15% Crit Chance." },
+    "draupnir_ring": { "name": "Draupnir Gold Ring", "tag": "Rift Relic", "desc": "+5G after every main wave win and +12% Team Attack Speed." },
+    "maat_scales": { "name": "Scales of Ma'at", "tag": "Rift Relic", "desc": "Allies start battle with +95 Shield and +10% Crit Chance." }
+  },
+  "fates": {
+    "twin_thunder": {
+      "name": "Twin Thunder",
+      "quote": "\"Olympus lightning meets Asgard's hammer—tearing R'lyeh's storm clouds wide open!\"",
+      "desc": "Zeus adjacent to Thor: Thunder units gain +25% Attack Speed & +50% Crit Damage!"
+    },
+    "ragnarok_wolf": {
+      "name": "Ragnarok Wolf",
+      "quote": "\"Gleipnir shatters! Fenrir howls beside the Allfather's spear with doom-piercing fangs!\"",
+      "desc": "Odin + Fenrir deployed: Fenrir gains +70% ATK, +45% HP & piercing Gungnir strikes!"
+    },
+    "dual_underworld": {
+      "name": "Twin Lords of Death",
+      "quote": "\"Styx flows into Duat—no soul below the Scales escapes.\"",
+      "desc": "Hades + Anubis deployed: Underworld Execute threshold +10%, Team +15% Omnivamp!"
+    },
+    "forge_of_thunder": {
+      "name": "Reforged Thunder",
+      "quote": "\"Dwarf and Olympian smith unite—Mjolnir erupts in double flame and lightning!\"",
+      "desc": "Hephaestus adjacent to Mjolnir: Team +90 Shield, +22% ATK & +10 Burn!"
+    },
+    "solar_eclipse_wolf": {
+      "name": "Sun-Eater Eclipse",
+      "quote": "\"The wolf swallows the sun—scorching flame and glacial frost engulf the battlefield!\"",
+      "desc": "Fenrir + Ra deployed: Team attacks inflict +14 Burn & 25% Frost Slow!"
+    },
+    "sun_and_moon": {
+      "name": "Solar & Lunar Eclipse",
+      "quote": "\"The silver bow aligns with the blazing eye—every arrow strikes like a meteor!\"",
+      "desc": "Artemis + Ra deployed: Team +20% Crit Chance & +35% Crit Damage!"
+    },
+    "prometheus_spark": {
+      "name": "Stolen-Fire Rebellion",
+      "quote": "\"This ember stolen from Olympus is enough to burn through Cthulhu's chains!\"",
+      "desc": "Severed Herald adjacent to Hephaestus: Herald +45% ATK & HP, Team +110 Shield!"
+    },
+    "all_seeing_matrix": {
+      "name": "All-Seeing Matrix",
+      "quote": "\"Strategy and wisdom align—every move of the Outer God is written in the stars.\"",
+      "desc": "Athena + Odin deployed: Team +18% Attack Speed & +50% starting Herald Snap energy!"
+    },
+    "greek_trinity": {
+      "name": "Pillars of Olympus",
+      "quote": "\"Sky, Sea, and Underworld stand united—even deep R'lyeh trembles!\"",
+      "desc": "Zeus + Poseidon + Hades deployed: Team +30% ATK & HP and +150 starting Shield!"
+    },
+    "egypt_sun_fury": {
+      "name": "Heliopolis Firestorm",
+      "quote": "\"Sekhmet awakens—desert bloodfire shall boil the abyss dry!\"",
+      "desc": "Ra adjacent to Sekhmet: Team +25% ATK & +18 Solar Burn stacks!"
+    }
+  },
+  "waves": {
+    "1": {
+      "act": "Act I · Ruins of Olympus",
+      "title": "Deep One Vanguard",
+      "banter": "Deep One Vanguard hisses: \"Traitor vessel! R'lyeh calls back its defective spawn!\"",
+      "reinforceBanner": "Abyssal Reinforcements! The Deep Captain charges in!"
+    },
+    "2": {
+      "act": "Act II · Shattered Bifrost",
+      "title": "Asgard Frost Legion",
+      "banter": "Jotunn Commander smashes the ice: \"Even the Aesir fell—what hope has an empty husk?\""
+    },
+    "3": {
+      "act": "Act III · Duat Sandstone Outpost",
+      "title": "Ammit & Stygian Zealots",
+      "banter": "Ammit snaps her jaws: \"Your heart is heavy with abyssal lead—I shall devour you and your gods alike!\""
+    },
+    "4": {
+      "act": "Act III · Sunken R'lyeh (Final Boss)",
+      "title": "Cthulhu, Dreamer of R'lyeh",
+      "banter": "\"I shaped your husk to devour gods, yet you lit mortal fire against your maker... Return to the deep, traitor!\""
+    },
+    "91": {
+      "act": "Greek Rift · River Styx",
+      "title": "Corrupted Cerberus",
+      "banter": "Hades speaks coldly: \"Want my Helm and underworld might? Subdue my abyss-maddened hound first!\""
+    },
+    "92": {
+      "act": "Norse Rift · Nidavellir Forge",
+      "title": "Rampaging Frost Chieftain",
+      "banter": "Odin narrows his lone eye: \"If you cannot cleave Jotunheim's frost, you will never reach R'lyeh's gate!\""
+    },
+    "93": {
+      "act": "Egyptian Rift · Hall of Ma'at",
+      "title": "Trial of Scales: Ammit",
+      "banter": "Anubis raises the Scales: \"You dare tip Truth itself? Survive Ammit's jaws first!\""
+    }
+  },
+  "enemies": {
+    "deep_one_1": "Deep One Vanguard",
+    "deep_one_2": "Deep One Scout",
+    "cultist_1": "R'lyeh Cultist",
+    "deep_one_cap": "Deep One Captain",
+    "deep_one_r2": "Tidal Raider",
+    "cultist_r2": "Abyss Tidecaller",
+    "jotunn_1": "Frost Giant Vanguard",
+    "jotunn_2": "Jotunn Icebreaker",
+    "cultist_2": "Frostmist Acolyte",
+    "ammit_elite": "Ammit, Soul Devourer",
+    "cultist_3": "Fallen Stygian Priest",
+    "deep_one_3": "Dune Deep Guard",
+    "cthulhu_main": "Cthulhu, Dreamer of R'lyeh",
+    "tentacle_left": "Left Abyssal Tentacle",
+    "tentacle_right": "Right Abyssal Tentacle",
+    "cerb_elite": "Corrupted Cerberus",
+    "cultist_u1": "Restless Stygian Shade",
+    "jotunn_el1": "Frost Chieftain Shade",
+    "jotunn_el2": "Gleipnir Breaker",
+    "ammit_duat": "Ammit, Soul Devourer",
+    "duat_guard": "Duat Arbiter Priest"
+  },
+  "sideBranches": {
+    "greek_underworld": {
+      "name": "Tartarus Underworld Rift",
+      "tag": "Act I Greek Rift · 2-Step Branch",
+      "chapters": [
+        { "title": "Mad Hound by the Styx (Meta 1/3)", "dialogue": "\"Severed Herald, I am Hades. Orpheus's lyre can no longer calm Cerberus. Subdue the beast, and I'll lend you my Helm of Darkness!\"" },
+        { "title": "Return to Tartarus · Blood Pact (Meta 2/3)", "dialogue": "\"Back again. My shades say you neared R'lyeh in your last cycle. Subdue Cerberus once more to etch this pact into your vessel!\"" },
+        { "title": "Underworld Finale · Eternal Pact (Meta 3/3)", "dialogue": "\"The final trial. Break the corrupted hound and the Lord of the Dead shall answer your call forever!\"" }
+      ],
+      "choices": [
+        { "label": "[Step 2] Slay Elite: Corrupted Cerberus", "sub": "Win for [Helm of Darkness] + ★★ Hades + 16G + Meta Progress!" }
+      ]
+    },
+    "norse_gleipnir": {
+      "name": "Bifrost · Gleipnir Rift",
+      "tag": "Act II Norse Rift · 2-Step Branch",
+      "chapters": [
+        { "title": "One-Eyed Pact at Bifrost (Meta 1/3)", "dialogue": "\"Spark of Prometheus, I am Odin. The abyss corrodes Gleipnir while giants raid the forge. Clear them and claim Mjolnir's Relic Tile & Draupnir!\"" },
+        { "title": "Ravens' Prophecy · Eve of Ragnarok (Meta 2/3)", "dialogue": "\"Huginn and Muninn remember you. Let Norse thunder and frost run wild across your altar!\"" },
+        { "title": "Norse Finale · Oath of Yggdrasil (Meta 3/3)", "dialogue": "\"The Norns never wove your name. Crush these giants and all of Asgard's fury becomes your spear!\"" }
+      ],
+      "choices": [
+        { "label": "[Step 2] Crush Elite: Frost Chieftain & Breakers", "sub": "Win for [Draupnir Ring] + [Mjolnir Relic Tile] + 20G!" }
+      ]
+    },
+    "egypt_duat": {
+      "name": "Hall of Ma'at · Duat Trial",
+      "tag": "Act III Egyptian Rift · 2-Step Trial",
+      "chapters": [
+        { "title": "Weighing of the Heart (Meta 1/3)", "dialogue": "\"Vessel of the deep, place your heart on the Scales. Pay gold to purify and borrow the Scales—or tip them and face Ammit!\"" },
+        { "title": "Second Judgment · Twin Souls (Meta 2/3)", "dialogue": "\"R'lyeh's tremor lingers in your chest, yet divine flame burns bright. Order or Abyss—choose again.\"" },
+        { "title": "Finale of Truth · Jackal's Oath (Meta 3/3)", "dialogue": "\"The Scales stand still. You are the sole variable defying the Outer Gods—Duat opens to you!\"" }
+      ],
+      "choices": [
+        { "label": "[1] Purify Heart with Gold (Pay 8G · Order)", "sub": "Reset Corruption to 0%; gain [Scales of Ma'at] (+95 Shield / +10% Crit) + Meta Progress!" },
+        { "label": "[2] Tip the Scales · Fight Ammit (+20% Corruption)", "sub": "Enter Elite Trial! Win for ★★ Anubis + [Scales of Ma'at] + 22G!" }
+      ]
+    }
+  },
+  "ui": {
+    "titleMain": "PANTHEON ECLIPSE",
+    "titleSub": "Awakened by Prometheus's stolen ember as Cthulhu's rogue vessel, march across Olympus, Asgard, and Duat—<br/>rotate gods and relics on a 5×5 Astral Altar to slay your own creator!",
+    "btnTitleStart": "✦ New Expedition (Choose Vessel)",
+    "btnTitleContinue": "▶ Continue Run (Wave {wave}/{max} · {avatar})",
+    "btnTitleCodex": "❖ Pantheon Codex (Gods / Relics / Engravings)",
+    "btnTitleSettings": "⚙ Audio, BGM & Settings",
+    "btnTitleFeedback": "✎ Give Feedback (Playtest Survey)",
+    "btnTitleSkipTut": "⏭ Skip Tutorial (Unlock All Systems)",
+    "titleTagRealms": "3 Realms: Greek · Norse · Egypt",
+    "titleTagDomains": "18 Mythic Domains",
+    "titleTagFull": "5×5 Rotatable Conduit Altar",
+    "playtestTag": "External Playtest",
+    "hpBadge": "HP {hp}/{maxHp}",
+    "goldBadge": "Gold {gold}G (Int +{interest})",
+    "goldBadgeNoInt": "Gold {gold}G",
+    "corrClear": "Clarity",
+    "corrRes": "Resonance",
+    "corrMad": "Madness",
+    "corrBadge": "Corr {val}% · {state}",
+    "btnPurify": "Purify-",
+    "btnSacrifice": "+Sacrifice",
+    "engraveBag": "Engravings ×{n}",
+    "duplicator": "Clone ×{n}",
+    "btnMap": "World Map",
+    "btnMapRift": "Map (Rift!)",
+    "btnCodex": "Codex",
+    "btnMenu": "Menu",
+    "btnAudioOn": "SFX:On",
+    "btnAudioOff": "SFX:Off",
+    "btnSettings": "Settings",
+    "synHeader": "Mythic Domains (18) »",
+    "inspectorHeader": "Unit Details »",
+    "dpsHeader": "Live DPS »",
+    "battleLogHeader": "Battle Log",
+    "altarCounter": "Astral Altar Lv.{lv} ({label}) · Deployed {dep}/{cap}",
+    "avatarTag": "Vessel: {name} [{snap}]",
+    "upgradeMax": "★ Altar Max Lv.5",
+    "upgradeBtn": "Upgrade Lv.{lv}→{next} ({cost}G) [U]",
+    "refreshBtn": "Roll 2G [D]",
+    "freezeOn": "Freeze:ON [F]",
+    "freezeOff": "Freeze:OFF [F]",
+    "banishBadge": "Banish: {n}",
+    "streakBadge": "Streak {n}",
+    "nextEnemy": "Next: {title}",
+    "benchTitle": "Bench (Drag to Swap)",
+    "benchUpgradeTitle": "Bench · ▲ Stronger unit ready!",
+    "benchSwapTag": "▲ SWAP",
+    "fightCta": "COMMENCE BATTLE!",
+    "fightCtaSub": "BATTLE [ENTER]",
+    "speedBtn": "Speed: {spd}x [X]",
+    "snapReadyBoss": "★ PRESS [SPACE] TO INTERRUPT CTHULHU!",
+    "snapReady": "★ HERALD SNAP: [{name}] [SPACE · READY!]",
+    "snapCharging": "Herald Snap: [{name}] [SPACE] ({pct}%)",
+    "cancel": "Cancel [ESC]",
+    "closeEsc": "Close [ESC]",
+    "synNear1": "-1!",
+    "shopBuy": "Buy {cost}G",
+    "shopSold": "Recruited",
+    "shopNoGold": "Need {cost}G",
+    "shopBanish": "Ban",
+    "shopTagSynergy": "Synergy!",
+    "shopTagNear": "1 Away!",
+    "shopTagMerge": "Merge ★!",
+    "shopTagRealm": "New Realm",
+    "rotateBtn": "Rotate Conduit [R]",
+    "sellBtn": "Sell (+{val}G) [S]",
+    "conduitHeader": "Spatial Conduit ({dirs})",
+    "conduitReceiving": "Receiving buff: {srcs}",
+    "abilityHeader": "Innate Ability",
+    "engraveHeader": "Equipped Engravings ({n})",
+    "relicNoEngrave": "Pure Relic Tile · Amplifies adjacent allies (cannot equip Engravings)",
+    "statAtk": "ATK",
+    "statHp": "HP",
+    "statSpd": "SPD",
+    "statShd": "SHD",
+    "lockedCell": "Upgrade",
+    "placeBoost": "★ Buffed",
+    "relicsOwned": "Global Relics ({n})",
+    "fateActive": "★ Fate Active: {name}",
+    "fateHint": "Fate Hint: Deploy [{names}] for \"{name}\"",
+    "targetDup": "★ Clone Mode: Click any unit on Altar or Bench to clone a 1★ copy",
+    "targetEngrave": "✦ Engrave Mode: Click any combat unit to equip [{name}] (Relic tiles excluded)",
+    "settingsTitle": "Audio, Ambient BGM & Settings",
+    "settingsLangTitle": "Language / 顯示語言",
+    "settingsLangDesc": "Switch instantly between English and Traditional Chinese",
+    "settingsBgmTitle": "Dark-Mythic Ambient BGM",
+    "settingsBgmDesc": "Zero-KB procedural WebAudio soundscape",
+    "settingsSfxTitle": "Combat & UI Sound Effects (SFX)",
+    "settingsSfxDesc": "Clicks, conduit rotation, merges, crits & zodiac chimes",
+    "settingsTest": "Test",
+    "settingsOn": "ON",
+    "settingsOff": "OFF",
+    "settingsSpeedTitle": "Default Battle Speed (Non-Tutorial)",
+    "settingsSpeedDesc": "Run 1 Wave 1 stays at 1x for clarity",
+    "settingsTutTitle": "Run 1 Guided Tutorial",
+    "settingsTutDone": "Completed (All systems unlocked)",
+    "settingsTutActive": "Active (Progressive 4-step onboarding)",
+    "settingsTutReset": "Restart Tutorial",
+    "settingsTutSkip": "Skip Tutorial",
+    "crashTitle": "Something went wrong — please screenshot",
+    "crashDesc": "An unexpected runtime error occurred. Please share a screenshot with the developer:",
+    "crashReload": "Reload Game",
+    "crashDismiss": "Dismiss"
+  }
+}

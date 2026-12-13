@@ -375,8 +375,42 @@ for (const sc of scenarios) {
   console.log(`✅ Task 006 (Wave 1 2-Phase Reinforcements: 3+3 enemies) & Task 007/009B (Conduit Telemetry: +${rep.bonusDmg} dmg (${rep.dmgSharePct}%), +${rep.bonusShield} shield (+${rep.shieldBoostPct}%), MVP=${rep.topHubName} [${rep.topHubSummary}]) PASSED!`);
 }
 
+// Verify Task 010B (Complete English i18n Coverage: 26 units, 18 domains, 6 zodiacs, 8 spoils, 10 fates, 4 waves + enemies, 3 side branches)
+{
+  const i18nEn = JSON.parse(fs.readFileSync(path.join(rootDir, 'data', 'i18n_en.json'), 'utf8'));
+  const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ''));
+  for (const u of units) {
+    const enU = i18nEn.units[u.id];
+    assert.ok(enU && enU.name && enU.conduitBody && enU.abilityDesc && enU.lore, `i18n_en missing unit fields for ${u.id}`);
+    assert.ok(!hasCjk(enU.name) && !hasCjk(enU.conduitBody) && !hasCjk(enU.abilityDesc), `i18n_en unit ${u.id} leaked CJK`);
+  }
+  for (const d of domains) {
+    assert.ok(i18nEn.domains[d.id]?.name && i18nEn.domains[d.id]?.bonusDesc, `i18n_en missing domain ${d.id}`);
+  }
+  for (const z of zodiacs) {
+    assert.ok(i18nEn.zodiacs[z.id]?.name && i18nEn.zodiacs[z.id]?.effect, `i18n_en missing zodiac ${z.id}`);
+  }
+  for (const s of spoils) {
+    assert.ok(i18nEn.spoils[s.id]?.name && i18nEn.spoils[s.id]?.desc, `i18n_en missing spoil ${s.id}`);
+  }
+  for (const f of fates) {
+    assert.ok(i18nEn.fates[f.id]?.name && i18nEn.fates[f.id]?.desc, `i18n_en missing fate ${f.id}`);
+  }
+  for (const w of waves) {
+    assert.ok(i18nEn.waves[String(w.wave)]?.title && i18nEn.waves[String(w.wave)]?.act, `i18n_en missing wave ${w.wave}`);
+    for (const e of w.enemies) assert.ok(i18nEn.enemies[e.id], `i18n_en missing enemy ${e.id}`);
+    for (const r of (w.reinforcements || [])) {
+      for (const e of r.enemies) assert.ok(i18nEn.enemies[e.id], `i18n_en missing reinforcement enemy ${e.id}`);
+    }
+  }
+  for (const b of sideBranches) {
+    assert.ok(i18nEn.sideBranches[b.id]?.name && i18nEn.sideBranches[b.id]?.chapters?.length === 3, `i18n_en missing sideBranch ${b.id}`);
+  }
+  console.log('✅ Task 010B (100% EN i18n coverage: 26 units, 18 domains, 6 zodiacs, 8 spoils, 10 fates, 4 waves + all enemies, 3 branches) PASSED!');
+}
+
 if (failedGates.length > 0) {
   console.error('\n❌ Balance gates need tuning:\n - ' + failedGates.join('\n - '));
   process.exit(1);
 }
-console.log('\n🎉 ALL 1,000 battles & ALL Task 001–009B + 6-Agent acceptance balance gates PASSED!');
+console.log('\n🎉 ALL 1,000 battles & ALL Task 001–010 + 6-Agent acceptance balance gates PASSED!');

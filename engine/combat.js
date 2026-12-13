@@ -2,6 +2,7 @@
 // Runs identically in Browser (60fps visual loop) and Node.js CLI (Monte Carlo balance simulator)
 
 import { isCellUnlockedAtLevel } from './shopPool.js';
+import { isEn, pick, locUnitName, locUnitConduitBody, locEnemyName, locZodiac, locReinforceBanner } from './i18n.js';
 
 export const GRID_SIZE = 5;
 export const MAX_CHAIN_DEPTH = 12;
@@ -26,9 +27,18 @@ export function getRotatedDirs(dirs = [], rot = 0) {
 
 const DIR_SHORT_ZH = { up: '上', right: '右', down: '下', left: '左' };
 const DIR_SIDE_ZH = { up: '上方', right: '右方', down: '下方', left: '左方' };
+const DIR_SIDE_EN = { up: 'Up', right: 'Right', down: 'Down', left: 'Left' };
 
-export function formatConduitTargetPhrase(dirs = []) {
+export function formatConduitTargetPhrase(dirs = [], lang = null) {
+  const useEn = lang ? lang === 'en' : isEn();
   const ordered = DIR_ORDER.filter(d => dirs.includes(d));
+  if (useEn) {
+    if (ordered.length === 0) return 'Adjacent units';
+    if (ordered.length === 4) return 'All 4 adjacent units';
+    if (ordered.length === 1) return `${DIR_SIDE_EN[ordered[0]]} unit`;
+    if (ordered.length === 2) return `${DIR_SIDE_EN[ordered[0]]} & ${DIR_SIDE_EN[ordered[1]]} units`;
+    return `${ordered.map(d => DIR_SIDE_EN[d]).join(', ')} units`;
+  }
   if (ordered.length === 0) return '相鄰單位';
   if (ordered.length === 4) return '四周相鄰單位';
   if (ordered.length === 1) return `${DIR_SIDE_ZH[ordered[0]]}單位`;
@@ -40,10 +50,22 @@ export function formatConduitTargetPhrase(dirs = []) {
   return `${ordered.map(d => DIR_SHORT_ZH[d]).join('、')}方單位`;
 }
 
-export function formatConduitDesc(def, rot = 0) {
+export function formatConduitDesc(def, rot = 0, lang = null) {
   if (!def || !def.conduitDesc) return '';
+  const useEn = lang ? lang === 'en' : isEn();
   const activeDirs = getRotatedDirs(def.conduitDirs || [], rot);
-  const phrase = formatConduitTargetPhrase(activeDirs);
+  const phrase = formatConduitTargetPhrase(activeDirs, useEn ? 'en' : 'zh-TW');
+  if (useEn) {
+    const enMeta = locUnitConduitBody(def);
+    if (enMeta?.conduitBody) {
+      const prefix = enMeta.conduitPrefix || '';
+      const singular = activeDirs.length === 1;
+      const body = singular
+        ? enMeta.conduitBody.replace(/^gain /, 'gains ').replace(/^apply /, 'applies ').replace(/^inflict /, 'inflicts ').replace(/^deal /, 'deals ')
+        : enMeta.conduitBody;
+      return `${prefix}${phrase}: ${body}`;
+    }
+  }
   return def.conduitDesc.replace(
     /^(【[^】]+】)?(?:四周相鄰單位|上下相鄰單位|左右相鄰單位|[上下左右]方單位|指向相鄰單位|指向單位)/,
     (_, prefix = '') => `${prefix}${phrase}`
@@ -157,13 +179,13 @@ export function computeBoardState(grid, {
       if (b.zodiacHaste) totalZodiacHaste += b.zodiacHaste * mult;
 
       if (!incomingSources.has(tKey)) incomingSources.set(tKey, []);
-      incomingSources.get(tKey).push({ fromName: p.def.name, desc: formatConduitDesc(p.def, p.slot.rot || 0), isRelic: !!p.def.isRelicTile });
+      incomingSources.get(tKey).push({ fromName: locUnitName(p.def), desc: formatConduitDesc(p.def, p.slot.rot || 0), isRelic: !!p.def.isRelicTile });
 
       links.push({
         from: [p.r, p.c],
         to: [nr, nc],
         color: p.def.isRelicTile ? '#38D9A9' : '#FFD43B',
-        sourceName: p.def.name,
+        sourceName: locUnitName(p.def),
       });
     }
   }
@@ -466,7 +488,7 @@ export class BattleEngine {
     this.createEnemyRuntime = (e) => ({
       uid: `E_${e.id}`,
       id: e.id,
-      name: e.name,
+      name: locEnemyName(e),
       sprite: e.sprite,
       side: 'enemy',
       r: e.pos[0],
@@ -591,7 +613,10 @@ export class BattleEngine {
         e.vulnerable = Math.max(e.vulnerable, 1.35);
         e.vulnerableTimer = Math.max(e.vulnerableTimer, 4.0);
       }
-      this.log.unshift('星使瞬斷成功打斷克蘇魯【夢境坍縮】！Boss 陷入 4 秒易傷 (+35%)！');
+      this.log.unshift(pick(
+        '星使瞬斷成功打斷克蘇魯【夢境坍縮】！Boss 陷入 4 秒易傷 (+35%)！',
+        'Herald Snap INTERRUPTED Cthulhu\'s [Dream Collapse]! Boss is Vulnerable (+35% DMG) for 4s!'
+      ));
     }
 
     if (this.avatarId === 'prometheus') {
@@ -608,7 +633,10 @@ export class BattleEngine {
       }
       const sh = Math.min(95, Math.round(totalDetonated * 0.08) + 30);
       for (const a of liveAllies) this.addShield(a, sh);
-      this.log.unshift(`星使瞬斷【烈日超新星】！引爆全場灼燒造成 ${totalDetonated} 傷害並賦予 ${sh} 聖火盾！`);
+      this.log.unshift(pick(
+        `星使瞬斷【烈日超新星】！引爆全場灼燒造成 ${totalDetonated} 傷害並賦予 ${sh} 聖火盾！`,
+        `Herald Snap [Solar Supernova]! Detonated Burn for ${totalDetonated} DMG & granted +${sh} Team Shield!`
+      ));
       this.fxEvents.push({ type: 'snapBurst', style: 'solar', interrupted });
     } else if (this.avatarId === 'maat') {
       // Avatar 3: Scales of Maat — Low Corruption Heals/Shields, High Corruption Abyssal True Nuke!
@@ -623,7 +651,10 @@ export class BattleEngine {
           else { e.slowTimer = 2.0; e.slowPct = 0.35; }
           this.applyDamage(null, e, dmg, { isCrit: false, element: 'order' });
         }
-        this.log.unshift('星使瞬斷【真理天平・秩序】！全隊回復 22% 生命與聖盾！');
+        this.log.unshift(pick(
+          '星使瞬斷【真理天平・秩序】！全隊回復 22% 生命與聖盾！',
+          'Herald Snap [Scales of Order]! Restored 22% Team HP + Shield!'
+        ));
         this.fxEvents.push({ type: 'snapBurst', style: 'order', interrupted });
       } else {
         this.corruption = Math.min(100, this.corruption + 10);
@@ -633,7 +664,10 @@ export class BattleEngine {
           else { e.slowTimer = 2.0; e.slowPct = 0.35; }
           this.applyDamage(null, e, nuke, { isCrit: true, element: 'eldritch' });
         }
-        this.log.unshift('星使瞬斷【真理天平・深淵傾倒】！降下 14% 最大生命真實審判！');
+        this.log.unshift(pick(
+          '星使瞬斷【真理天平・深淵傾倒】！降下 14% 最大生命真實審判！',
+          'Herald Snap [Abyssal Verdict]! Unleashed 14% Max HP True Damage!'
+        ));
         this.fxEvents.push({ type: 'snapBurst', style: 'eldritch', interrupted });
       }
     } else {
@@ -646,7 +680,10 @@ export class BattleEngine {
       }
       const fastAllies = [...liveAllies].sort((a, b) => b.atk - a.atk).slice(0, 2);
       for (const a of fastAllies) { a.cd = 0; this.addShield(a, 35); }
-      this.log.unshift(`星使瞬斷【雷霆齊射】！轟出 ${volleyDmg} 範圍雷傷並重置主力冷卻！`);
+      this.log.unshift(pick(
+        `星使瞬斷【雷霆齊射】！轟出 ${volleyDmg} 範圍雷傷並重置主力冷卻！`,
+        `Herald Snap [Thunder Volley]! Dealt ${volleyDmg} AoE Lightning & reset carry cooldowns!`
+      ));
       this.fxEvents.push({ type: 'snapBurst', style: 'thunder', interrupted });
     }
 
@@ -660,7 +697,7 @@ export class BattleEngine {
     if (this.time >= 90) {
       this.finished = true;
       this.winner = 'enemy';
-      this.log.unshift('戰鬥逾時（90s）——深淵潮汐吞沒了星界祭壇！');
+      this.log.unshift(pick('戰鬥逾時（90s）——深淵潮汐吞沒了星界祭壇！', 'Time expired (90s)—the abyssal tide swallowed the altar!'));
       return;
     }
 
@@ -668,15 +705,16 @@ export class BattleEngine {
     if (!this.openingZodiacAnnounced && this.time >= 0.9) {
       this.openingZodiacAnnounced = true;
       const z0 = this.getActiveZodiac();
-      if (z0) this.fxEvents.push({ type: 'zodiacShift', zodiac: z0 });
+      if (z0) this.fxEvents.push({ type: 'zodiacShift', zodiac: locZodiac(z0) });
     }
     this.zodiacTimer += dt;
     if (this.zodiacTimer >= this.zodiacInterval) {
       this.zodiacTimer -= this.zodiacInterval;
       this.zodiacIndex = (this.zodiacIndex + 1) % this.zodiacsDef.length;
       const z = this.getActiveZodiac();
-      this.fxEvents.push({ type: 'zodiacShift', zodiac: z });
-      this.log.unshift(`星象輪轉【${z.name}】：${z.effect}`);
+      const lz = locZodiac(z);
+      this.fxEvents.push({ type: 'zodiacShift', zodiac: lz });
+      this.log.unshift(pick(`星象輪轉【${lz.name}】：${lz.effect}`, `Zodiac Shift [${lz.name}]: ${lz.effect}`));
       if (z.id === 'taurus') {
         for (const a of this.allies) {
           if (a.alive && !a.def.isRelicTile) this.addShield(a, Math.round(a.maxHp * 0.14));
@@ -700,7 +738,10 @@ export class BattleEngine {
         for (const a of this.allies) {
           if (a.alive && !a.def.isRelicTile) a.chronosSpdBonus += inc;
         }
-        this.log.unshift(`時間神職共鳴：全隊攻速永久 +${Math.round(inc * 100)}%！`);
+        this.log.unshift(pick(
+          `時間神職共鳴：全隊攻速永久 +${Math.round(inc * 100)}%！`,
+          `Chronos Domain: Team Attack Speed permanently +${Math.round(inc * 100)}%!`
+        ));
       }
     }
 
@@ -721,7 +762,10 @@ export class BattleEngine {
           this.bossAbilityTimer = boss.ability.interval || 7.5;
           const baseDmg = boss.ability.baseDmg || 95;
           const pctDmg = boss.ability.hpPctDmg || 0.12;
-          this.log.unshift('克蘇魯發動【夢境坍縮】！全場承受高額破盾深淵衝擊！');
+          this.log.unshift(pick(
+            '克蘇魯發動【夢境坍縮】！全場承受高額破盾深淵衝擊！',
+            'Cthulhu unleashed [Dream Collapse]! Heavy shield-breaking abyssal shockwave!'
+          ));
           this.fxEvents.push({ type: 'bossWave', from: boss.uid });
           this.fxEvents.push({ type: 'screenShake', power: 14 });
           for (const a of this.allies.filter(x => x.alive && !x.def.isRelicTile)) {
@@ -735,7 +779,10 @@ export class BattleEngine {
           this.bossTelegraphMax = boss.ability.telegraph || 2.2;
           this.bossTelegraphTimer = this.bossTelegraphMax;
           this.bossWarned = true;
-          this.log.unshift('警告！克蘇魯正在蓄力【夢境坍縮】(2.2s) — 按 [SPACE] 立刻打斷！');
+          this.log.unshift(pick(
+            '警告！克蘇魯正在蓄力【夢境坍縮】(2.2s) — 按 [SPACE] 立刻打斷！',
+            'WARNING! Cthulhu is charging [Dream Collapse] (2.2s) — Press [SPACE] to interrupt!'
+          ));
           this.fxEvents.push({ type: 'bossWarn', from: boss.uid });
         }
       }
@@ -818,7 +865,7 @@ export class BattleEngine {
           this.enemies.push(rt);
           newUids.push(rt.uid);
         }
-        const msg = reinf.banner || '敵方增援部隊投入戰場！';
+        const msg = locReinforceBanner(this.waveDef.wave, reinf.banner || '敵方增援部隊投入戰場！');
         this.log.unshift(`⚠ ${msg}`);
         this.fxEvents.push({ type: 'reinforce', banner: msg, uids: newUids });
       }
@@ -1083,7 +1130,10 @@ export class BattleEngine {
       target.burnDetonateCd = 2.0;
       this.fxEvents.push({ type: 'solarDetonate', targetUid: target.uid });
       this.fxEvents.push({ type: 'screenShake', power: 7 });
-      this.log.unshift(`烈日引爆！${target.name} 周圍爆發 ${nuke} 點烈焰真傷！`);
+      this.log.unshift(pick(
+        `烈日引爆！${target.name} 周圍爆發 ${nuke} 點烈焰真傷！`,
+        `Solar Detonation! ${target.name} erupts for ${nuke} AoE True DMG!`
+      ));
       for (const e of this.enemies.filter(x => x.alive)) {
         const ratio = e.uid === target.uid ? 1.0 : 0.40;
         this.applyDamage(attacker, e, Math.round(nuke * ratio), { isCrit: true, element: 'solar', ignoreMitigation: true });
@@ -1175,7 +1225,10 @@ export class BattleEngine {
       this.healUnit(target, Math.round(target.maxHp * healPct));
       target.atk += (target.ability.atkBuff || 20);
       target.atkSpeed = +(target.atkSpeed * (1 + (target.ability.spdBuff || 0.25))).toFixed(2);
-      this.log.unshift(`${target.name} 狂暴再生！回復生命並大幅強化攻速與攻擊！`);
+      this.log.unshift(pick(
+        `${target.name} 狂暴再生！回復生命並大幅強化攻速與攻擊！`,
+        `${target.name} Enraged Regeneration! Restored HP and surged ATK & Speed!`
+      ));
       this.fxEvents.push({ type: 'screenShake', power: 8 });
     }
 
@@ -1197,7 +1250,10 @@ export class BattleEngine {
           // Against Boss: Once per Boss, trigger 220% ATK True Execute Burst!
           target.bossExecuted = true;
           const bossBurst = Math.round(attacker.atk * 2.20);
-          this.log.unshift(`冥死裁決重創 ${target.name}，造成 ${bossBurst} 點處決真傷！`);
+          this.log.unshift(pick(
+            `冥死裁決重創 ${target.name}，造成 ${bossBurst} 點處決真傷！`,
+            `Underworld Verdict struck ${target.name} for ${bossBurst} Execute True DMG!`
+          ));
           this.fxEvents.push({ type: 'damageText', targetUid: target.uid, amount: bossBurst, isCrit: true, isDot: false, isExecute: true, isDodge: false, element: 'underworld' });
           this.applyDamage(attacker, target, bossBurst, { isCrit: true, element: 'underworld', ignoreMitigation: true });
         }
@@ -1232,12 +1288,18 @@ export class BattleEngine {
       for (const e of this.enemies.filter(x => x.alive && x.isBossUnit)) {
         e.vulnerable = 1.35;
         e.vulnerableTimer = 99;
-        this.log.unshift('左觸手斬斷！克蘇魯承受傷害永久提升 +35%！');
+        this.log.unshift(pick(
+          '左觸手斬斷！克蘇魯承受傷害永久提升 +35%！',
+          'Left Tentacle severed! Cthulhu permanently takes +35% more damage!'
+        ));
       }
     } else if (victim.onDeath === 'RefillSnap') {
       this.snapEnergy = 100;
       this.snapReady = true;
-      this.log.unshift('右觸手斬斷！星使干預瞬間充能完畢 [SPACE]！');
+      this.log.unshift(pick(
+        '右觸手斬斷！星使干預瞬間充能完畢 [SPACE]！',
+        'Right Tentacle severed! Herald Snap [SPACE] instantly charged to 100%!'
+      ));
     }
   }
 
@@ -1257,9 +1319,9 @@ export class BattleEngine {
     const bonusShield = Math.round(this.conduitBonusShield);
     const bonusHp = Math.round(this.conduitBonusHp);
     const topHubSummary = topRec ? [
-      Math.round(topRec.dmg || 0) > 0 ? `額外增傷 +${Math.round(topRec.dmg)}` : null,
-      Math.round(topRec.shield || 0) > 0 ? `賦予護盾 +${Math.round(topRec.shield)}` : null,
-      Math.round(topRec.hp || 0) > 0 ? `賦予生命 +${Math.round(topRec.hp)}` : null,
+      Math.round(topRec.dmg || 0) > 0 ? pick(`額外增傷 +${Math.round(topRec.dmg)}`, `Bonus DMG +${Math.round(topRec.dmg)}`) : null,
+      Math.round(topRec.shield || 0) > 0 ? pick(`賦予護盾 +${Math.round(topRec.shield)}`, `Shield +${Math.round(topRec.shield)}`) : null,
+      Math.round(topRec.hp || 0) > 0 ? pick(`賦予生命 +${Math.round(topRec.hp)}`, `Max HP +${Math.round(topRec.hp)}`) : null,
     ].filter(Boolean).join(' · ') : '';
     return {
       bonusDmg,

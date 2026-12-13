@@ -1286,3 +1286,34 @@ html, body {
   object-fit: cover; flex-shrink: 0;
 }
 
+/* Task 010: Language Switcher + Bench Stronger-Unit Swap + 1-Away Domain Highlight */
+.title-lang-btn {
+  position: absolute; top: 22px; right: 28px; z-index: 12;
+  background: rgba(27, 16, 17, 0.92); color: #FFD43B; border-color: #FFD43B;
+  padding: 7px 14px; font-size: 13px; letter-spacing: 0.5px;
+}
+.syn-row.near-active {
+  border-color: rgba(255, 212, 59, 0.7);
+  background: linear-gradient(90deg, rgba(255, 212, 59, 0.14), #2D1B1A);
+}
+.syn-near-chip {
+  font-size: 10px; font-weight: 900; color: #140B0C; background: #FFD43B;
+  border-radius: 999px; padding: 1px 5px; margin-right: 4px;
+}
+.bench-slot.bench-upgrade-hint {
+  border-color: #FFD43B !important;
+  box-shadow: 0 0 12px rgba(255, 212, 59, 0.65);
+}
+.bench-swap-badge {
+  position: absolute; top: 3px; left: 3px; z-index: 5;
+  background: #FFD43B; color: #140B0C; border: 1.5px solid #140B0C;
+  border-radius: 5px; padding: 1px 4px; font-size: 8.5px; font-weight: 900;
+  line-height: 1.1; pointer-events: none;
+}
+.targeting-cancel-btn {
+  margin-left: 10px; background: #140B0C; color: #FFD43B;
+  border: 2px solid #FFD43B; border-radius: 7px; padding: 2px 9px;
+  font-size: 11px; font-weight: 900; cursor: pointer;
+}
+
+

@@ -61,7 +61,7 @@
     <main class="workspace">
       <!-- LEFT: 18-DOMAIN SYNERGY, RELICS & MYTHIC FATES -->
       <aside class="panel">
-        <div class="chevron-header orange">神職共鳴 (18權能) &raquo;</div>
+        <div class="chevron-header orange" id="synPanelHeader">神職共鳴 (18權能) &raquo;</div>
         <div class="scroll-list" id="synergyList"></div>
         <div id="fateContainer"></div>
       </aside>
@@ -80,7 +80,7 @@
 
       <!-- RIGHT: PORTRAIT-FIRST UNIT INSPECTOR -->
       <aside class="panel">
-        <div class="chevron-header">神格詳情 &raquo;</div>
+        <div class="chevron-header" id="inspectorPanelHeader">神格詳情 &raquo;</div>
         <div id="inspectorBody" style="display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;"></div>
       </aside>
     </main>
@@ -103,15 +103,15 @@
       <div class="shop-cards" id="shopCards"></div>
 
       <div class="bench-wrap">
-        <div style="font-size:11px;font-weight:900;color:#DFC9B8;display:flex;justify-content:space-between;">
-          <span>備戰席 (可雙向拖曳)</span><span id="benchCount">0/5</span>
+        <div style="font-size:11px;font-weight:900;color:#DFC9B8;display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span id="benchTitle">備戰席 (可雙向拖曳)</span><span id="benchCount">0/5</span>
         </div>
         <div class="bench-grid" id="benchGrid"></div>
       </div>
 
       <button class="fight-cta" id="btnFight">
-        開啟激戰！
-        <span>BATTLE [ENTER]</span>
+        <strong id="fightCtaMain">開啟激戰！</strong>
+        <span id="fightCtaSub">BATTLE [ENTER]</span>
       </button>
     </footer>
 
@@ -125,10 +125,10 @@
       <div class="battle-stage-row">
         <canvas id="battleCanvas" width="1160" height="580"></canvas>
         <div class="dps-box">
-          <div class="chevron-header orange" style="font-size:13px;">即時輸出 &raquo;</div>
+          <div class="chevron-header orange" id="dpsPanelHeader" style="font-size:13px;">即時輸出 &raquo;</div>
           <div id="dpsList" style="display:flex;flex-direction:column;gap:8px;flex:1;"></div>
           <div style="border-top:2px solid #2D1B1A;padding-top:8px;">
-            <div style="font-size:11px;font-weight:900;color:#FFD43B;margin-bottom:4px;">戰場紀錄</div>
+            <div id="battleLogHeader" style="font-size:11px;font-weight:900;color:#FFD43B;margin-bottom:4px;">戰場紀錄</div>
             <div id="battleLog" style="font-size:11px;color:#DFC9B8;height:185px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
           </div>
         </div>
@@ -153,6 +153,7 @@
     <div class="title-screen show" id="titleScreen">
       <img class="title-bg-img" src="./assets/bg/title_bg.jpg" alt="Pantheon Eclipse Key Art" />
       <div class="title-scrim"></div>
+      <button class="btn-chunky title-lang-btn" id="btnTitleLang" title="Switch Language / 切換語言">EN / 繁中</button>
       <svg class="title-zodiac-ring" viewBox="0 0 600 600">
         <circle cx="300" cy="300" r="265" fill="none" stroke="rgba(255,212,59,0.28)" stroke-width="3" stroke-dasharray="12 10"/>
         <circle cx="300" cy="300" r="235" fill="none" stroke="rgba(56,217,169,0.22)" stroke-width="2"/>
@@ -160,8 +161,8 @@
       </svg>
       <div class="title-content">
         <div class="title-eyebrow">PANTHEON ECLIPSE : R'LYEH RECKONING</div>
-        <h1 class="title-main">神蝕：逆弒拉萊耶</h1>
-        <p class="title-sub">
+        <h1 class="title-main" id="titleMainHeading">神蝕：逆弒拉萊耶</h1>
+        <p class="title-sub" id="titleSubCopy">
           身為被普羅米修斯殘火喚醒的克蘇魯叛逃容器，踏過奧林匹斯、阿斯加德與杜阿特——<br/>
           在可旋轉的 5×5 星界祭壇上嫁接諸神與神器，親手逆弒你的造物主！
         </p>
@@ -175,9 +176,9 @@
         </div>
         <div class="title-footer-tags">
           <span id="titleVersionTag">v0.5.3</span>
-          <span>古典三神域：希臘 · 北歐 · 埃及</span>
-          <span>18 大神職權能</span>
-          <span>100% 本體無鎖完整架構</span>
+          <span id="titleTagRealms">古典三神域：希臘 · 北歐 · 埃及</span>
+          <span id="titleTagDomains">18 大神職權能</span>
+          <span id="titleTagFull">100% 本體無鎖完整架構</span>
         </div>
       </div>
     </div>
@@ -189,8 +190,8 @@
     <div class="crash-overlay" id="crashOverlay" role="alert">
       <div class="crash-card">
         <div class="crash-eyebrow">PANTHEON ECLIPSE · RUNTIME ERROR</div>
-        <h2>出了一些問題，請截圖給開發者</h2>
-        <p style="color:#DFC9B8;font-size:13px;margin:0 0 10px;">遊戲偵測到未預期的錯誤。請將下方錯誤訊息截圖回報，我們會立刻修復：</p>
+        <h2 id="crashTitle">出了一些問題，請截圖給開發者</h2>
+        <p id="crashDesc" style="color:#DFC9B8;font-size:13px;margin:0 0 10px;">遊戲偵測到未預期的錯誤。請將下方錯誤訊息截圖回報，我們會立刻修復：</p>
         <div class="crash-msg" id="crashMessage">Unknown error</div>
         <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;">
           <button class="btn-chunky" id="btnCrashReload" style="background:#FFD43B;color:#140B0C;padding:8px 20px;font-size:13.5px;">重新整理遊戲</button>

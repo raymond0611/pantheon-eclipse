@@ -14,8 +14,16 @@ import { getPortraitUrl } from './assets/portraits.js';
 import { UI_ICONS, getDomainIcon, getItemIcon } from './assets/icons.js';
 import { BattleCanvasRenderer } from './ui/battleCanvas.js';
 import { sfx } from './ui/audio.js';
+import {
+  getLang, setLang, isEn, loadI18n, t, pick,
+  locUnitName, locUnitPantheon, locUnitAbility, locUnitLore,
+  locDomainName, locDomainDesc, locZodiac, locSpoil, locFate,
+  locWave, locEnemyName, locAltarLabel, locTierLabel, locTerrain, locAvatar, locBranch,
+} from './engine/i18n.js';
 
 const DIR_LABELS = { up: '↑上', down: '↓下', left: '←左', right: '→右' };
+const DIR_LABELS_EN = { up: '↑Up', down: '↓Down', left: '←Left', right: '→Right' };
+function getDirLabel(d) { return isEn() ? (DIR_LABELS_EN[d] || d) : (DIR_LABELS[d] || d); }
 
 const TIER_META = {
   1: { label: 'T1 凡人', color: '#ADB5BD' },
@@ -256,6 +264,7 @@ function buildRunExportData(outcome) {
   }
   return {
     version: GAME_VERSION_TAG,
+    lang: getLang(),
     playtestBuild: isPlaytestMode(),
     avatar: state.avatarId,
     waveReached: Math.min(DATA.waves.length || 4, state.waveIndex + 1),
@@ -290,10 +299,10 @@ async function copyRunExportJson(outcome, btnEl = null) {
     } catch {}
   }
   if (copied) {
-    if (btnEl) btnEl.textContent = '✓ 已複製本局數據 (JSON)';
-    showToast('★ 已複製本局數據 JSON 到剪貼簿（不含個人資料）！', true);
+    if (btnEl) btnEl.textContent = pick('✓ 已複製本局數據 (JSON)', '✓ Copied Run Data (JSON)');
+    showToast(pick('★ 已複製本局數據 JSON 到剪貼簿（不含個人資料）！', '★ Run JSON copied to clipboard (no personal data)!'), true);
   } else {
-    showToast('無法存取剪貼簿，請手動允許瀏覽器剪貼簿權限。');
+    showToast(pick('無法存取剪貼簿，請手動允許瀏覽器剪貼簿權限。', 'Clipboard access denied—please allow clipboard permissions.'));
   }
 }
 
@@ -320,7 +329,7 @@ function markTutorialCompleted(announce = false, skipped = false) {
   state.tutStep = 'done';
   state.tutUnlockHint = null;
   state.tutAutoDeployedCell = null;
-  if (announce) showToast('★ 全部系統已解鎖，下一局自由構築！', true);
+  if (announce) showToast(pick('★ 全部系統已解鎖，下一局自由構築！', '★ All systems unlocked—full freedom from now on!'), true);
   renderAll();
 }
 function resetTutorialState() {
@@ -339,10 +348,124 @@ function triggerUnlockHintOnce(key, tag, text) {
 function onEnterWavePrep() {
   if (!isTutRunActive()) return;
   if (state.waveIndex === 1) {
-    triggerUnlockHintOnce('corr', '深淵侵蝕解鎖', '侵蝕低＝清明護盾流，侵蝕高＝狂化玻璃大砲，你可以點上方淨化／獻祭主動調節。');
+    triggerUnlockHintOnce(
+      'corr',
+      pick('深淵侵蝕解鎖', 'Corruption Unlocked'),
+      pick('侵蝕低＝清明護盾流，侵蝕高＝狂化玻璃大砲，你可以點上方淨化／獻祭主動調節。', 'Low Corruption = Clarity Crit/Shields; High = Madness Glass Cannon. Tune with Purify / Sacrifice above!')
+    );
   } else if (state.waveIndex >= 2) {
-    triggerUnlockHintOnce('banish', '控池工具解鎖', '商店右上「封」可封印不玩的單位；「凍結」可鎖住本輪商店留到下回合。');
+    triggerUnlockHintOnce(
+      'banish',
+      pick('控池工具解鎖', 'Shop Control Unlocked'),
+      pick('商店右上「封」可封印不玩的單位；「凍結」可鎖住本輪商店留到下回合。', 'Use "Ban" on shop cards to remove units from the pool, or "Freeze" [F] to keep this shop next wave!')
+    );
   }
+}
+
+// Task 010: Static DOM i18n applier + Stronger-Bench Swap detector + Actionable Defeat Coaching
+function applyStaticI18n() {
+  const versionLabel = isPlaytestMode()
+    ? `${GAME_VERSION_TAG} · ${t('playtestTag', {}, '外部試玩版')}`
+    : GAME_VERSION_TAG;
+  document.title = pick(
+    `神蝕：逆弒拉萊耶 | PANTHEON ECLIPSE (${versionLabel})`,
+    `PANTHEON ECLIPSE: R'lyeh Reckoning (${versionLabel})`
+  );
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  const setHtml = (id, val) => { const el = document.getElementById(id); if (el) el.innerHTML = val; };
+  setTxt('titleVersionTag', versionLabel);
+  setTxt('titleMainHeading', t('titleMain', {}, '神蝕：逆弒拉萊耶'));
+  setHtml('titleSubCopy', t('titleSub', {}, '身為被普羅米修斯殘火喚醒的克蘇魯叛逃容器，踏過奧林匹斯、阿斯加德與杜阿特——<br/>在可旋轉的 5×5 星界祭壇上嫁接諸神與神器，親手逆弒你的造物主！'));
+  setTxt('btnTitleStart', t('btnTitleStart', {}, '✦ 開啟新遠征（選擇星使化身）'));
+  setTxt('btnTitleCodex', t('btnTitleCodex', {}, '❖ 萬神圖鑑（神明 / 遺物 / 裝備 / 祭壇神器格）'));
+  setTxt('btnTitleSettings', t('btnTitleSettings', {}, '⚙ 音效、BGM 與遊戲設定'));
+  setTxt('btnTitleFeedback', t('btnTitleFeedback', {}, '✎ 提供意見（試玩問卷）'));
+  setTxt('btnTitleSkipTut', t('btnTitleSkipTut', {}, '⏭ 跳過新手教學（老手直接全系統開放）'));
+  setTxt('titleTagRealms', t('titleTagRealms', {}, '古典三神域：希臘 · 北歐 · 埃及'));
+  setTxt('titleTagDomains', t('titleTagDomains', {}, '18 大神職權能'));
+  setTxt('titleTagFull', t('titleTagFull', {}, '100% 本體無鎖完整架構'));
+  setTxt('btnTitleLang', isEn() ? '🌐 EN → 繁體中文' : '🌐 繁中 → English');
+  setTxt('btnCorrDown', t('btnPurify', {}, '淨化-'));
+  setTxt('btnCorrUp', t('btnSacrifice', {}, '+獻祭'));
+  setTxt('synPanelHeader', t('synHeader', {}, '神職共鳴 (18權能) »'));
+  setTxt('inspectorPanelHeader', t('inspectorHeader', {}, '神格詳情 »'));
+  setTxt('dpsPanelHeader', t('dpsHeader', {}, '即時輸出 »'));
+  setTxt('battleLogHeader', t('battleLogHeader', {}, '戰場紀錄'));
+  setTxt('btnRefresh', t('refreshBtn', {}, '刷新 2G [D]'));
+  setTxt('fightCtaMain', t('fightCta', {}, '開啟激戰！'));
+  setTxt('fightCtaSub', t('fightCtaSub', {}, 'BATTLE [ENTER]'));
+  setTxt('btnSpeed', t('speedBtn', { spd: state.battleSpeed }, `倍速：${state.battleSpeed}x [X]`));
+  setTxt('crashTitle', t('crashTitle', {}, '出了一些問題，請截圖給開發者'));
+  setTxt('crashDesc', t('crashDesc', {}, '遊戲偵測到未預期的錯誤。請將下方錯誤訊息截圖回報，我們會立刻修復：'));
+  setTxt('btnCrashReload', t('crashReload', {}, '重新整理遊戲'));
+  setTxt('btnCrashDismiss', t('crashDismiss', {}, '關閉提示'));
+}
+
+function getUnitPowerScore(slot, def) {
+  if (!slot || !def) return 0;
+  if (def.isRelicTile) return 45;
+  return (def.tier || 1) * 10 + (slot.star || 1) * 7 + (slot.engravings?.length || 0) * 4;
+}
+
+function getBenchUpgradeHint() {
+  const cfg = getAltarConfig(state.altarLevel);
+  if (countPlaced() < cfg.deployCap) return { indices: new Set(), bestBenchName: '', weakestBoardName: '' };
+  let minScore = Infinity;
+  let weakestBoardName = '';
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const s = state.grid[r][c];
+      if (!s) continue;
+      const d = DATA.unitsById[s.unitId];
+      const sc = getUnitPowerScore(s, d);
+      if (sc < minScore) { minScore = sc; weakestBoardName = locUnitName(d); }
+    }
+  }
+  const indices = new Set();
+  let bestScore = -1;
+  let bestBenchName = '';
+  state.bench.forEach((bSlot, i) => {
+    if (!bSlot) return;
+    const bDef = DATA.unitsById[bSlot.unitId];
+    const sc = getUnitPowerScore(bSlot, bDef);
+    if (sc >= minScore + 8) {
+      indices.add(i);
+      if (sc > bestScore) { bestScore = sc; bestBenchName = locUnitName(bDef); }
+    }
+  });
+  return { indices, bestBenchName, weakestBoardName };
+}
+
+function buildDefeatCoachingTip(boardState) {
+  const benchHint = getBenchUpgradeHint();
+  if (benchHint.bestBenchName) {
+    return pick(
+      `整軍建議：備戰席的【${benchHint.bestBenchName}】明顯強於場上的【${benchHint.weakestBoardName}】，試著把強神拖曳替換上陣！`,
+      `Tip: [${benchHint.bestBenchName}] on your Bench is much stronger than [${benchHint.weakestBoardName}] on board—drag to swap them!`
+    );
+  }
+  if (state.engraveBag.length > 0) {
+    return pick(
+      `整軍建議：上方背包還有 ${state.engraveBag.length} 件待裝刻印還沒裝備！點擊「待裝刻印」再點選主力神明即可大幅增幅！`,
+      `Tip: You still have ${state.engraveBag.length} unequipped Engraving(s) in your bag—click the top bar pill to equip them onto a god!`
+    );
+  }
+  const activeCount = (boardState.activeDomains || []).filter(d => d.tier > 0).length;
+  const nearDom = (boardState.activeDomains || []).find(d => {
+    const nextBp = d.tiers.find(x => x > d.count) || d.tiers[d.tiers.length - 1];
+    return d.tier === 0 && nextBp - d.count === 1;
+  });
+  if (activeCount === 0 && nearDom) {
+    const dName = locDomainName(nearDom);
+    return pick(
+      `整軍建議：目前尚未啟動任何神職共鳴！【${dName}】只差 1 隻就能啟動，留意商店的「共鳴推薦」標籤！`,
+      `Tip: No Domain Synergy is active yet—[${dName}] is only 1 unit away! Watch for "Synergy!" tags in the shop.`
+    );
+  }
+  return pick(
+    '整軍建議：調整前排坦度站位、按 [R] 旋轉導流箭頭指向主力，或升級祭壇解鎖更高階神明！',
+    'Tip: Put tankier units in front, press [R] to aim conduit arrows into your carries, or upgrade the Altar for higher-tier gods!'
+  );
 }
 
 const stageEl = document.getElementById('gameStage');
@@ -432,6 +555,7 @@ async function loadData() {
     fetch('./data/spoils.json').then(r => r.json()),
     fetch('./data/sideBranches.json').then(r => r.json()),
     fetch('./data/altarLevels.json').then(r => r.json()),
+    loadI18n(),
   ]);
   configureAltarLevels(altarLevels);
   DATA = {
@@ -837,7 +961,7 @@ function buyShopSlot(idx) {
   const price = getShopPrice(item, def);
   if (state.gold < price) {
     sfx.playReject();
-    showToast(`神幣不足！需要 ${price}G（目前 ${state.gold}G）`);
+    showToast(pick(`神幣不足！需要 ${price}G（目前 ${state.gold}G）`, `Not enough Gold! Needs ${price}G (have ${state.gold}G)`));
     return;
   }
 
@@ -870,7 +994,7 @@ function buyShopSlot(idx) {
     state.selectedCell = emptyCell; state.selectedBench = null;
     placedOnAltar = emptyCell;
     if (!tryAutoMerge(def.id)) {
-      showToast(`✦ ${def.name} 已自動部署於祭壇！`, true);
+      showToast(pick(`✦ ${locUnitName(def)} 已自動部署於祭壇！`, `✦ ${locUnitName(def)} auto-deployed onto the Altar!`), true);
     } else {
       placedOnAltar = state.selectedCell;
     }
@@ -878,7 +1002,7 @@ function buyShopSlot(idx) {
     state.bench[freeBenchIdx] = newObj;
     state.selectedBench = freeBenchIdx; state.selectedCell = null;
     if (!tryAutoMerge(def.id)) {
-      showToast(`祭壇已達上限 (${deployCap}/${deployCap})，${def.name} 已放入備戰席！`, true);
+      showToast(pick(`祭壇已達上限 (${deployCap}/${deployCap})，${locUnitName(def)} 已放入備戰席！`, `Altar full (${deployCap}/${deployCap})—${locUnitName(def)} moved to Bench!`), true);
     } else {
       placedOnAltar = state.selectedCell;
     }
@@ -925,26 +1049,26 @@ function rotateSelected() {
     const dSpd = +(au.atkSpeed - bu.atkSpeed).toFixed(2);
     const dBuffs = (au.breakdown?.conduitSources?.length || 0) - (bu.breakdown?.conduitSources?.length || 0);
     const parts = [];
-    if (dAtk > 0) parts.push(`攻+${dAtk}`);
-    if (dHp > 0) parts.push(`血+${dHp}`);
-    if (dShd > 0) parts.push(`盾+${dShd}`);
-    if (dSpd > 0.01) parts.push(`速+${dSpd}`);
+    if (dAtk > 0) parts.push(pick(`攻+${dAtk}`, `ATK+${dAtk}`));
+    if (dHp > 0) parts.push(pick(`血+${dHp}`, `HP+${dHp}`));
+    if (dShd > 0) parts.push(pick(`盾+${dShd}`, `SHD+${dShd}`));
+    if (dSpd > 0.01) parts.push(pick(`速+${dSpd}`, `SPD+${dSpd}`));
     if (parts.length > 0) {
       newDeltas[key] = parts.join(' ');
-      deltaSummary.push(`【${au.def.name}】${parts.join('、')}`);
+      deltaSummary.push(`${locUnitName(au.def)} ${parts.join(', ')}`);
     } else if (dBuffs > 0) {
-      newDeltas[key] = '+導流增幅!';
-      deltaSummary.push(`【${au.def.name}】獲得導流增幅`);
+      newDeltas[key] = pick('+導流增幅!', '+Conduit!');
+      deltaSummary.push(pick(`【${locUnitName(au.def)}】獲得導流增幅`, `${locUnitName(au.def)} gained Conduit buff`));
     }
   }
   state.cellDeltas = newDeltas;
   clearTimeout(cellDeltaTimer);
   if (Object.keys(newDeltas).length > 0) {
     cellDeltaTimer = setTimeout(() => { state.cellDeltas = {}; renderAll(); }, 2500);
-    showToast(`★ 導流生效！${deltaSummary.join(' ｜ ')}`, true);
+    showToast(pick(`★ 導流生效！${deltaSummary.join(' ｜ ')}`, `★ Conduit Linked! ${deltaSummary.join(' | ')}`), true);
   } else if (isTutRunActive() && state.waveIndex === 0) {
     const def = DATA.unitsById[slot.unitId];
-    showToast(`已旋轉導流：${formatConduitDesc(def, slot.rot)}（對準隊友即觸發增幅！）`, true);
+    showToast(pick(`已旋轉導流：${formatConduitDesc(def, slot.rot)}（對準隊友即觸發增幅！）`, `Rotated: ${formatConduitDesc(def, slot.rot)} (aim at allies!)`), true);
   }
 
   if (isTutRunActive() && state.waveIndex === 0 && (state.tutStep === 'rotate' || state.tutStep === 'place')) {
@@ -1089,19 +1213,39 @@ function renderTutGuideBar() {
   // Priority 1: Wave 1 4-step sequential guide
   if (state.waveIndex === 0 && ['buy', 'place', 'rotate', 'fight'].includes(state.tutStep)) {
     const stepMap = {
-      buy:    { pill: '教學 1/4', text: '點選下方高亮的商店卡片，招募一位新神明！', nextLbl: null },
-      place:  state.tutAutoDeployedCell
-        ? { pill: '教學 2/4', text: '新神明已自動上陣於高亮格！可拖曳調整站位，或按「下一步」學旋轉。', nextLbl: '下一步 →' }
-        : { pill: '教學 2/4', text: '點選備戰席高亮單位，再點祭壇空格上陣！', nextLbl: '下一步 →' },
-      rotate: { pill: '教學 3/4', text: '按 [R]（或點右側「旋轉」）轉動導流箭頭指向隊友，即時查看數值增幅！', nextLbl: '知道了' },
-      fight:  { pill: '教學 4/4', text: '陣型完成！按右下角【開啟激戰】（戰鬥中充能滿可按 [SPACE] 施放干預技）！', nextLbl: '知道了' },
+      buy: {
+        pill: pick('教學 1/4', 'STEP 1/4'),
+        text: pick('點選下方高亮的商店卡片，招募一位新神明！', 'Click the highlighted shop card below to recruit a new god!'),
+        nextLbl: null,
+      },
+      place: state.tutAutoDeployedCell
+        ? {
+            pill: pick('教學 2/4', 'STEP 2/4'),
+            text: pick('新神明已自動上陣於高亮格！可拖曳調整站位，或按「下一步」學旋轉。', 'Your new god deployed automatically! Drag to reposition, or click "Next" to learn rotation.'),
+            nextLbl: pick('下一步 →', 'Next →'),
+          }
+        : {
+            pill: pick('教學 2/4', 'STEP 2/4'),
+            text: pick('點選備戰席高亮單位，再點祭壇空格上陣！', 'Click the highlighted unit on your Bench, then click an open altar tile!'),
+            nextLbl: pick('下一步 →', 'Next →'),
+          },
+      rotate: {
+        pill: pick('教學 3/4', 'STEP 3/4'),
+        text: pick('按 [R]（或點右側「旋轉」）轉動導流箭頭指向隊友，即時查看數值增幅！', 'Press [R] (or click "Rotate") to aim conduit arrows at allies and watch stats jump!'),
+        nextLbl: pick('知道了', 'Got it'),
+      },
+      fight: {
+        pill: pick('教學 4/4', 'STEP 4/4'),
+        text: pick('陣型完成！按右下角【開啟激戰】（戰鬥中充能滿可按 [SPACE] 施放干預技）！', 'Formation ready! Click [COMMENCE BATTLE] (press [SPACE] when charged in combat)!'),
+        nextLbl: pick('知道了', 'Got it'),
+      },
     };
     const cfg = stepMap[state.tutStep];
     bar.innerHTML = `
       <span class="tut-step-pill">${cfg.pill}</span>
       <span class="tut-guide-text">${cfg.text}</span>
       ${cfg.nextLbl ? `<button class="tut-mini-btn primary" id="btnTutNext">${cfg.nextLbl}</button>` : ''}
-      <button class="tut-mini-btn" id="btnTutSkip">跳過教學</button>
+      <button class="tut-mini-btn" id="btnTutSkip">${pick('跳過教學', 'Skip')}</button>
     `;
     bar.classList.add('show');
     const nxtBtn = document.getElementById('btnTutNext');
@@ -1133,7 +1277,7 @@ function renderTutGuideBar() {
     bar.innerHTML = `
       <span class="tut-step-pill" style="background:#38D9A9;">${state.tutUnlockHint.tag}</span>
       <span class="tut-guide-text">${state.tutUnlockHint.text}</span>
-      <button class="tut-mini-btn primary" id="btnTutAck">知道了</button>
+      <button class="tut-mini-btn primary" id="btnTutAck">${pick('知道了', 'Got it')}</button>
     `;
     bar.classList.add('show');
     document.getElementById('btnTutAck').onclick = () => {
@@ -1150,11 +1294,20 @@ function renderTutGuideBar() {
 // RENDER FULL HUD
 // ============================================================================
 function renderAll() {
+  // Task 010A UX Fix #1: Guard against stale engrave/duplicator targeting across waves
+  if (state.targeting?.type === 'engrave' && !state.engraveBag[state.targeting.bagIndex]) {
+    state.targeting = null;
+  }
+  if (state.targeting?.type === 'duplicator' && state.duplicators <= 0) {
+    state.targeting = null;
+  }
+
   const boardState = getCurrentBoardState();
   const cfg = getAltarConfig(state.altarLevel);
-  const curWave = DATA.waves[state.waveIndex] || DATA.waves[DATA.waves.length - 1];
-  const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
-  const actKey = curWave.isBoss ? 'rlyeh' : (curWave.realm || 'greek');
+  const curWaveRaw = DATA.waves[state.waveIndex] || DATA.waves[DATA.waves.length - 1];
+  const curWave = locWave(curWaveRaw);
+  const av = locAvatar(AVATARS.find(a => a.id === state.avatarId) || AVATARS[0]);
+  const actKey = curWaveRaw.isBoss ? 'rlyeh' : (curWaveRaw.realm || 'greek');
   stageEl.dataset.act = actKey;
   const showCorr = tutAllows('corr');
   const showInterest = tutAllows('interest');
@@ -1169,8 +1322,8 @@ function renderAll() {
   document.getElementById('goldBadge').innerHTML = showInterest
     ? `${UI_ICONS.coin(14)} ${state.gold}G (+${getInterestPreview()})`
     : `${UI_ICONS.coin(14)} ${state.gold}G`;
-  document.getElementById('btnMap').innerHTML = `${UI_ICONS.map(13)} 星圖`;
-  document.getElementById('btnCodex').innerHTML = `${UI_ICONS.codex(13)} 圖鑑`;
+  document.getElementById('btnMap').innerHTML = `${UI_ICONS.map(13)} ${pick('星圖', 'Map')}`;
+  document.getElementById('btnCodex').innerHTML = `${UI_ICONS.codex(13)} ${pick('圖鑑', 'Codex')}`;
   document.getElementById('btnTitleMenu').innerHTML = `${UI_ICONS.home(13)}`;
   document.getElementById('btnAudio').innerHTML = sfx.muted ? UI_ICONS.soundOff(14) : UI_ICONS.soundOn(14);
   document.getElementById('btnSettings').innerHTML = UI_ICONS.gear(14);
@@ -1184,13 +1337,13 @@ function renderAll() {
   btnCorrDown.disabled = !showCorr;
   btnCorrUp.disabled = !showCorr;
   if (!showCorr) {
-    document.getElementById('corrText').textContent = '深淵之血沉睡中';
+    document.getElementById('corrText').textContent = pick('深淵之血沉睡中', 'Abyssal Blood Dormant');
     corrFill.style.width = `${state.corruption}%`;
     corrFill.style.background = 'linear-gradient(90deg, #495057, #6C5A55)';
     document.getElementById('corrTuner').className = 'corr-tuner tut-locked';
   } else {
-    const corrTag = state.corruption >= 70 ? '狂化!' : state.corruption > 30 ? '共鳴' : '清明';
-    document.getElementById('corrText').textContent = `侵蝕 ${state.corruption}% · ${corrTag}`;
+    const corrTag = state.corruption >= 70 ? pick('狂化!', 'Madness!') : state.corruption > 30 ? pick('共鳴', 'Resonance') : pick('清明', 'Clarity');
+    document.getElementById('corrText').textContent = pick(`侵蝕 ${state.corruption}% · ${corrTag}`, `Corr ${state.corruption}% · ${corrTag}`);
     corrFill.style.width = `${state.corruption}%`;
     corrFill.style.background = state.corruption >= 70
       ? 'linear-gradient(90deg, #7950F2, #20C997)'
@@ -1201,7 +1354,7 @@ function renderAll() {
   }
 
   // Realm Strip
-  const realmsMeta = [['greek', '希臘'], ['norse', '北歐'], ['egypt', '埃及']];
+  const realmsMeta = [['greek', pick('希臘', 'Greek')], ['norse', pick('北歐', 'Norse')], ['egypt', pick('埃及', 'Egypt')]];
   document.getElementById('realmStrip').innerHTML = realmsMeta.map(([k, lbl]) => {
     const on = state.unlockedRealms.has(k);
     return `<span class="realm-pill ${on ? `unlocked-${k}` : ''}" data-realm-tip="${k}" style="display:inline-flex;align-items:center;gap:3px;">${lbl}${on ? ' ✓' : UI_ICONS.lock(11)}</span>`;
@@ -1211,11 +1364,11 @@ function renderAll() {
       const k = el.dataset.realmTip;
       const on = state.unlockedRealms.has(k);
       const tipMap = {
-        greek: 'Act I 起跑神域（奧林匹斯與冥界支線）',
-        norse: '抵達 Wave 2 自動解封北歐神明、2★援軍與縛狼鎖支線',
-        egypt: '抵達 Wave 3 自動解封埃及九柱神、王名圈與杜阿特支線',
+        greek: pick('Act I 起跑神域（奧林匹斯與冥界支線）', 'Act I starting realm (Olympus & Tartarus Rift).'),
+        norse: pick('抵達 Wave 2 自動解封北歐神明、2★援軍與縛狼鎖支線', 'Unlocks at Wave 2: Norse gods, 2★ shop offers & Gleipnir Rift.'),
+        egypt: pick('抵達 Wave 3 自動解封埃及九柱神、王名圈與杜阿特支線', 'Unlocks at Wave 3: Egyptian gods, Cartouche engravings & Duat Trial.'),
       };
-      showTooltip(`<div style="color:#FFD43B;font-weight:900;">${on ? '已解封神域' : '未踏足神域（暫不出現在商店）'}</div><div style="margin-top:4px;">${tipMap[k]}</div>`, e);
+      showTooltip(`<div style="color:#FFD43B;font-weight:900;">${on ? pick('已解封神域', 'Unlocked Realm') : pick('未踏足神域（暫不出現在商店）', 'Locked Realm (Not in shop yet)')}</div><div style="margin-top:4px;">${tipMap[k]}</div>`, e);
     });
     el.addEventListener('mouseleave', hideTooltip);
   });
@@ -1225,7 +1378,7 @@ function renderAll() {
   if (tutAllows('engrave_bag') && state.engraveBag.length > 0) {
     bagBtn.style.display = 'inline-block';
     const armedEng = state.targeting?.type === 'engrave';
-    bagBtn.textContent = armedEng ? '點選戰鬥神明裝備！' : `待裝刻印 ×${state.engraveBag.length}`;
+    bagBtn.textContent = armedEng ? pick('點選戰鬥神明裝備！', 'Click a God to Equip!') : pick(`待裝刻印 ×${state.engraveBag.length}`, `Engravings ×${state.engraveBag.length}`);
     bagBtn.className = `btn-chunky pill-orange ${armedEng ? 'dup-armed' : ''}`;
   } else {
     bagBtn.style.display = 'none';
@@ -1237,18 +1390,20 @@ function renderAll() {
   } else {
     dupBtn.style.display = 'inline-block';
     const armedDup = state.targeting?.type === 'duplicator';
-    dupBtn.innerHTML = armedDup ? '點選單位複製 1★！' : `${UI_ICONS.dup(13)} ×${state.duplicators}`;
+    dupBtn.innerHTML = armedDup ? pick('點選單位複製 1★！', 'Click Unit to Clone!') : `${UI_ICONS.dup(13)} ×${state.duplicators}`;
     dupBtn.className = `btn-chunky pill-teal ${armedDup ? 'dup-armed' : ''}`;
   }
 
   const tBanner = document.getElementById('targetingBanner');
   if (state.targeting?.type === 'duplicator') {
-    tBanner.textContent = '★ 複製模式：點擊祭壇或備戰席上任一單位複製 1★ 分身（按 ESC 取消）';
+    tBanner.innerHTML = `<span>${t('targetDup', {}, '★ 複製模式：點擊祭壇或備戰席上任一單位複製 1★ 分身')}</span><button class="targeting-cancel-btn" id="btnCancelTarget">${t('cancel', {}, '取消 [ESC]')}</button>`;
     tBanner.classList.add('show');
+    document.getElementById('btnCancelTarget').onclick = () => { state.targeting = null; renderAll(); };
   } else if (state.targeting?.type === 'engrave') {
-    const sp = state.engraveBag[state.targeting.bagIndex];
-    tBanner.textContent = `✦ 刻印模式：請點擊任一可戰鬥神明裝備【${sp?.name || ''}】（自動排除 0 攻神器格・ESC 取消）`;
+    const sp = locSpoil(state.engraveBag[state.targeting.bagIndex]);
+    tBanner.innerHTML = `<span>${t('targetEngrave', { name: sp?.name || '' }, `✦ 刻印模式：請點擊任一可戰鬥神明裝備【${sp?.name || ''}】（自動排除 0 攻神器格）`)}</span><button class="targeting-cancel-btn" id="btnCancelTarget">${t('cancel', {}, '取消 [ESC]')}</button>`;
     tBanner.classList.add('show');
+    document.getElementById('btnCancelTarget').onclick = () => { state.targeting = null; renderAll(); };
   } else {
     tBanner.classList.remove('show');
   }
@@ -1256,41 +1411,57 @@ function renderAll() {
   // Side Branch Availability Indicator (Integrated cleanly into Map button!)
   const availBranches = DATA.sideBranches.filter(b => state.unlockedRealms.has(b.realm) && !state.completedBranchesThisRun.has(b.id));
   document.getElementById('btnMap').innerHTML = (showRift && availBranches.length > 0)
-    ? `${UI_ICONS.map(13)} 星圖 · ${availBranches.length}裂隙`
-    : `${UI_ICONS.map(13)} 星圖`;
+    ? `${UI_ICONS.map(13)} ${pick(`星圖 · ${availBranches.length}裂隙`, `Map · ${availBranches.length} Rift`)}`
+    : `${UI_ICONS.map(13)} ${pick('星圖', 'Map')}`;
 
-  document.getElementById('altarCounter').textContent = `星界祭壇 Lv.${state.altarLevel} (${cfg.label}) · 部署 ${boardState.placedCount} / ${cfg.deployCap}`;
-  document.getElementById('avatarTag').textContent = `化身：${av.name} [${av.snapName}]`;
+  const altarLbl = locAltarLabel(state.altarLevel, cfg.label);
+  document.getElementById('altarCounter').textContent = t('altarCounter', { lv: state.altarLevel, label: altarLbl, dep: boardState.placedCount, cap: cfg.deployCap }, `星界祭壇 Lv.${state.altarLevel} (${altarLbl}) · 部署 ${boardState.placedCount} / ${cfg.deployCap}`);
+  document.getElementById('avatarTag').textContent = t('avatarTag', { name: av.name, snap: av.snapName }, `化身：${av.name} [${av.snapName}]`);
   const banishEl = document.getElementById('banishBadge');
   banishEl.style.display = showBanish ? 'inline' : 'none';
-  banishEl.textContent = `封印：${state.banishLeft}次`;
-  document.getElementById('streakBadge').textContent = `連勝 ${state.winStreak}`;
-  document.getElementById('nextEnemyPreview').textContent = `下戰：${curWave.title}`;
+  banishEl.textContent = t('banishBadge', { n: state.banishLeft }, `封印：${state.banishLeft}次`);
+  document.getElementById('streakBadge').textContent = t('streakBadge', { n: state.winStreak }, `連勝 ${state.winStreak}`);
+  document.getElementById('nextEnemyPreview').textContent = t('nextEnemy', { title: curWave.title }, `下戰：${curWave.title}`);
 
   // Upgrade Altar Button
   const upBtn = document.getElementById('btnUpgradeAltar');
   const upCost = getUpgradeCost();
   if (state.altarLevel >= 5) {
-    upBtn.textContent = '★ 祭壇滿級 Lv.5';
+    upBtn.textContent = t('upgradeMax', {}, '★ 祭壇滿級 Lv.5');
     upBtn.style.opacity = '0.72';
   } else {
-    upBtn.textContent = `升級 Lv.${state.altarLevel}→${state.altarLevel + 1} (${upCost}G) [U]`;
+    upBtn.textContent = t('upgradeBtn', { lv: state.altarLevel, next: state.altarLevel + 1, cost: upCost }, `升級 Lv.${state.altarLevel}→${state.altarLevel + 1} (${upCost}G) [U]`);
     upBtn.style.opacity = state.gold >= upCost ? '1' : '0.65';
   }
 
-  // Left: Synergies + Global Relics + Mythic Fates
+  // Left: Synergies (Task 010A UX Fix #3: Sort Active -> 1-Away -> Others + highlight 1-Away!)
   const synList = document.getElementById('synergyList');
   synList.innerHTML = '';
-  for (const d of boardState.activeDomains) {
-    const nextBp = d.tiers.find(t => t > d.count) || d.tiers[d.tiers.length - 1];
+  const nearDomainIds = new Set();
+  const sortedDomains = [...boardState.activeDomains].sort((a, b) => {
+    const aNear = a.tier === 0 && ((a.tiers.find(x => x > a.count) || a.tiers[0]) - a.count === 1) ? 1 : 0;
+    const bNear = b.tier === 0 && ((b.tiers.find(x => x > b.count) || b.tiers[0]) - b.count === 1) ? 1 : 0;
+    if ((b.tier > 0 ? 1 : 0) !== (a.tier > 0 ? 1 : 0)) return (b.tier > 0 ? 1 : 0) - (a.tier > 0 ? 1 : 0);
+    if (bNear !== aNear) return bNear - aNear;
+    return b.count - a.count;
+  });
+  for (const d of sortedDomains) {
+    const nextBp = d.tiers.find(x => x > d.count) || d.tiers[d.tiers.length - 1];
+    const isNear1 = d.tier === 0 && (nextBp - d.count === 1);
+    if (isNear1) nearDomainIds.add(d.id);
+    const dName = locDomainName(d);
+    const dDesc = locDomainDesc(d);
     const row = document.createElement('div');
-    row.className = `syn-row ${d.tier > 0 ? 'active' : ''}`;
+    row.className = `syn-row ${d.tier > 0 ? 'active' : isNear1 ? 'near-active' : ''}`;
     row.innerHTML = `
-      <span style="display:inline-flex;align-items:center;gap:6px;">${getDomainIcon(d.id, d.color, 17)}${d.name}</span>
-      <span class="syn-badge" style="background:${d.tier > 0 ? d.color : '#6C5A55'}">${d.count}/${nextBp}</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;">${getDomainIcon(d.id, d.color, 17)}${dName}</span>
+      <span style="display:inline-flex;align-items:center;">
+        ${isNear1 ? `<span class="syn-near-chip">${pick('差1', '-1!')}</span>` : ''}
+        <span class="syn-badge" style="background:${d.tier > 0 ? d.color : '#6C5A55'}">${d.count}/${nextBp}</span>
+      </span>
     `;
     row.addEventListener('mousemove', (e) => showTooltip(
-      `<div style="color:${d.color};font-weight:900;font-size:13.5px;">${d.name} ${d.en} (${d.count} 單位 · ${d.tier > 0 ? `T${d.tier} 啟動` : '未啟動'})</div><div style="margin-top:4px;">${d.bonusDesc}</div>`, e
+      `<div style="color:${d.color};font-weight:900;font-size:13.5px;">${dName} (${d.count} · ${d.tier > 0 ? pick(`T${d.tier} 啟動`, `Tier ${d.tier} Active`) : isNear1 ? pick('差 1 隻啟動!', '1 Unit Away!') : pick('未啟動', 'Inactive')})</div><div style="margin-top:4px;">${dDesc}</div>`, e
     ));
     row.addEventListener('mouseleave', hideTooltip);
     synList.appendChild(row);
@@ -1299,8 +1470,9 @@ function renderAll() {
   if (state.globalRelics.length > 0) {
     const relDiv = document.createElement('div');
     relDiv.style.marginTop = '4px';
-    relDiv.innerHTML = `<div style="font-size:11px;font-weight:900;color:#FFD43B;margin-bottom:4px;">已持有遺物 (${state.globalRelics.length})</div>`;
-    for (const r of state.globalRelics) {
+    relDiv.innerHTML = `<div style="font-size:11px;font-weight:900;color:#FFD43B;margin-bottom:4px;">${t('relicsOwned', { n: state.globalRelics.length }, `已持有遺物 (${state.globalRelics.length})`)}</div>`;
+    for (const rRaw of state.globalRelics) {
+      const r = locSpoil(rRaw);
       const rr = document.createElement('div');
       rr.className = 'syn-row';
       rr.style.cssText = `padding:4px 8px;font-size:11px;margin-bottom:4px;border-color:${r.color || '#FFD43B'}`;
@@ -1317,23 +1489,25 @@ function renderAll() {
   fateEl.innerHTML = '';
   fateEl.style.display = showFate ? 'block' : 'none';
   if (showFate && boardState.activeFates.length > 0) {
-    for (const f of boardState.activeFates) {
+    for (const fRaw of boardState.activeFates) {
+      const f = locFate(fRaw);
       const fp = document.createElement('div');
       fp.className = 'fate-pill';
       fp.style.marginBottom = '4px';
-      fp.textContent = `★ 宿命啟動：${f.name}`;
+      fp.textContent = t('fateActive', { name: f.name }, `★ 宿命啟動：${f.name}`);
       fp.addEventListener('mousemove', (e) => showTooltip(`<div style="color:#FFD43B;font-weight:900;">${f.name}</div><div style="margin-top:4px;">${f.desc}</div><div style="margin-top:4px;color:#38D9A9;">${f.quote || ''}</div>`, e));
       fp.addEventListener('mouseleave', hideTooltip);
       fateEl.appendChild(fp);
     }
   } else if (showFate) {
     const ownedSet = new Set(boardState.computedUnits.map(u => u.def.id));
-    const nearFate = DATA.fates.find(f => f.require.filter(id => ownedSet.has(id)).length === f.require.length - 1) || DATA.fates[6];
-    const names = nearFate.require.map(id => DATA.unitsById[id]?.name || id).join(' ＋ ');
+    const nearFateRaw = DATA.fates.find(f => f.require.filter(id => ownedSet.has(id)).length === f.require.length - 1) || DATA.fates[6];
+    const nearFate = locFate(nearFateRaw);
+    const names = nearFateRaw.require.map(id => locUnitName(DATA.unitsById[id]) || id).join(' + ');
     const fp = document.createElement('div');
     fp.className = 'fate-pill inactive';
-    fp.textContent = `宿命提示：湊齊【${names}】觸發「${nearFate.name}」`;
-    fp.addEventListener('mouseenter', () => triggerUnlockHintOnce('fate', '宿命彩蛋提示', '湊齊左下提示的跨神話組合上陣，可觸發隱藏金色強效被動！'));
+    fp.textContent = t('fateHint', { names, name: nearFate.name }, `宿命提示：湊齊【${names}】觸發「${nearFate.name}」`);
+    fp.addEventListener('mouseenter', () => triggerUnlockHintOnce('fate', pick('宿命彩蛋提示', 'Mythic Fate Hint'), pick('湊齊左下提示的跨神話組合上陣，可觸發隱藏金色強效被動！', 'Deploy the cross-pantheon gods shown bottom-left to trigger hidden golden Fate passives!')));
     fp.addEventListener('mousemove', (e) => showTooltip(`<div style="color:#FFD43B;font-weight:900;">${nearFate.name}</div><div style="margin-top:4px;">${nearFate.desc}</div>`, e));
     fp.addEventListener('mouseleave', hideTooltip);
     fateEl.appendChild(fp);
@@ -1374,28 +1548,30 @@ function renderAll() {
       cell.className = `cell ${locked ? 'locked' : ''} ${tileType ? `tile-${tileType}` : ''} ${slot ? 'occupied' : ''} ${isSel ? 'selected' : ''} ${targetCls} ${tModeCls} ${isTutCellHi ? 'tut-highlight' : ''}`;
 
       const tileIco = tileType === 'nexus' ? UI_ICONS.terrainNexus(10) : tileType === 'abyss' ? UI_ICONS.terrainAbyss(10) : tileType === 'bastion' ? UI_ICONS.terrainBastion(10) : '';
+      const tileLoc = tileType ? locTerrain(tileType, TERRAIN_META[tileType]) : null;
       const tileBadgeHtml = (!locked && tileType)
-        ? `<div class="tile-tag ${TERRAIN_META[tileType].cls}" style="display:inline-flex;align-items:center;gap:2px;">${tileIco}${TERRAIN_META[tileType].label}</div>` : '';
+        ? `<div class="tile-tag ${TERRAIN_META[tileType].cls}" style="display:inline-flex;align-items:center;gap:2px;">${tileIco}${tileLoc.label}</div>` : '';
 
       if (locked) {
         cell.innerHTML = UI_ICONS.lock(24);
-        cell.title = '升級祭壇解鎖此格';
+        cell.title = pick('升級祭壇解鎖此格', 'Upgrade Altar to unlock tile');
       } else if (slot) {
         const comp = statsMap.get(`${r},${c}`);
         const buffCnt = comp?.breakdown?.conduitSources?.length || 0;
+        const uName = locUnitName(def);
         cell.draggable = true;
         cell.innerHTML = `
           <div class="cell-top-stripe" style="background:${PANTHEON_COLORS[def.pantheon] || '#FFD43B'}"></div>
           ${tileBadgeHtml}
           ${isSel && !tileType ? '<div class="sel-arrow-badge"></div>' : ''}
-          ${buffCnt > 0 ? `<div class="buff-count-badge">+${buffCnt}導</div>` : ''}
+          ${buffCnt > 0 ? `<div class="buff-count-badge">${pick(`+${buffCnt}導`, `+${buffCnt}▲`)}</div>` : ''}
           ${slot.star > 1 ? `<div class="star-tag">${'★'.repeat(slot.star)}</div>` : ''}
           ${deltaPop ? `<div class="cell-delta-pop">${deltaPop}</div>` : ''}
-          <img class="cell-art" src="${getPortraitUrl(def.id)}" alt="${def.name}" />
+          <img class="cell-art" src="${getPortraitUrl(def.id)}" alt="${uName}" />
           <div class="cell-scrim"></div>
           <div class="cell-label">
-            <div class="cell-name">${def.name}${slot.engravings?.length ? ' ✦' : ''}</div>
-            <div class="cell-stats">${def.isRelicTile ? '4向增幅' : `${comp.atk} / ${comp.maxHp}`}</div>
+            <div class="cell-name">${uName}${slot.engravings?.length ? ' ✦' : ''}</div>
+            <div class="cell-stats">${def.isRelicTile ? pick('4向增幅', '4-Way Buff') : `${comp.atk} / ${comp.maxHp}`}</div>
           </div>
         `;
         cell.addEventListener('dragstart', () => { state.dragSource = { type: 'grid', r, c }; });
@@ -1410,7 +1586,7 @@ function renderAll() {
       if (!locked) {
         if (tileType) {
           cell.addEventListener('mousemove', (e) => {
-            if (!slot) showTooltip(`<div style="color:#FFD43B;font-weight:900;">祭壇特殊神脈格</div><div style="margin-top:3px;">${TERRAIN_META[tileType].desc}</div>`, e);
+            if (!slot) showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick('祭壇特殊神脈格', 'Altar Leyline Tile')}</div><div style="margin-top:3px;">${tileLoc.desc}</div>`, e);
           });
           cell.addEventListener('mouseleave', hideTooltip);
         }
@@ -1467,9 +1643,11 @@ function renderAll() {
     ? state.bench[state.selectedBench]
     : (state.selectedCell ? state.grid[state.selectedCell[0]]?.[state.selectedCell[1]] : null);
   if (!selSlot) {
-    insp.innerHTML = `<div class="info-card">點擊祭壇或備戰席單位檢視技能、增幅拆解、按 [R] 旋轉導流或出售。</div>`;
+    insp.innerHTML = `<div class="info-card">${pick('點擊祭壇或備戰席單位檢視技能、增幅拆解、按 [R] 旋轉導流或出售。', 'Click any unit on the Altar or Bench to inspect abilities, conduit links, press [R] to rotate, or sell.')}</div>`;
   } else {
     const def = DATA.unitsById[selSlot.unitId];
+    const uName = locUnitName(def);
+    const uPan = locUnitPantheon(def);
     const starScale = selSlot.star === 3 ? 2.15 : selSlot.star === 2 ? 1.55 : 1.0;
     const comp = state.selectedBench !== null
       ? {
@@ -1486,29 +1664,30 @@ function renderAll() {
     const activeDirs = getRotatedDirs(def.conduitDirs || [], selSlot.rot || 0);
     const domainPills = comp.def.domains.map(id => {
       const dd = DATA.domains.find(x => x.id === id);
-      return `<span class="syn-badge" style="background:${dd.color}">${dd.name}</span>`;
+      return `<span class="syn-badge" style="background:${dd.color}">${locDomainName(dd)}</span>`;
     }).join(' ');
     const refund = getSellRefund(selSlot, def);
     const tMeta = TIER_META[def.tier || 1] || TIER_META[1];
+    const tLbl = locTierLabel(def.tier || 1, tMeta.label);
     const bonusAtkHtml = comp.breakdown?.bonusAtk > 0 ? `<span style="color:#40C057;font-size:11px;">(+${comp.breakdown.bonusAtk})</span>` : '';
     const sourcesHtml = comp.breakdown?.conduitSources?.length
-      ? `<div style="margin-top:4px;color:#38D9A9;font-size:11px;"><b>正接收導流：</b>${comp.breakdown.conduitSources.map(s => `←${s.fromName}`).join(' ')}</div>`
+      ? `<div style="margin-top:4px;color:#38D9A9;font-size:11px;"><b>${pick('正接收導流：', 'Buffed by: ')}</b>${comp.breakdown.conduitSources.map(s => `←${s.fromName}`).join(' ')}</div>`
       : '';
     const engraveHtml = (selSlot.engravings?.length)
-      ? `<div style="margin-top:4px;color:#FFD43B;font-size:11px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;"><b>已裝刻印：</b>${selSlot.engravings.map(e => `<span style="display:inline-flex;align-items:center;gap:2px;">${getItemIcon(e.id, e.color, 15)}${e.name}</span>`).join(' ')}</div>`
+      ? `<div style="margin-top:4px;color:#FFD43B;font-size:11px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;"><b>${pick('已裝刻印：', 'Engravings: ')}</b>${selSlot.engravings.map(e => { const le = locSpoil(e); return `<span style="display:inline-flex;align-items:center;gap:2px;">${getItemIcon(le.id, le.color, 15)}${le.name}</span>`; }).join(' ')}</div>`
       : '';
     const tileHtml = comp.breakdown?.tileType
-      ? `<div style="margin-top:4px;color:#74C0FC;font-size:11px;"><b>神脈格加成：</b>${TERRAIN_META[comp.breakdown.tileType].desc}</div>`
+      ? `<div style="margin-top:4px;color:#74C0FC;font-size:11px;"><b>${pick('神脈格加成：', 'Leyline Tile: ')}</b>${locTerrain(comp.breakdown.tileType, TERRAIN_META[comp.breakdown.tileType]).desc}</div>`
       : '';
 
     insp.innerHTML = `
       <div class="inspector-portrait">
-        <img src="${getPortraitUrl(def.id)}" alt="${def.name}" />
+        <img src="${getPortraitUrl(def.id)}" alt="${uName}" />
         <div class="inspector-portrait-overlay">
           <div>
-            <div style="font-weight:900;font-size:18px;color:#FFD43B;text-shadow:0 2px 2px #000;">${def.name} ${'★'.repeat(selSlot.star)}</div>
+            <div style="font-weight:900;font-size:18px;color:#FFD43B;text-shadow:0 2px 2px #000;">${uName} ${'★'.repeat(selSlot.star)}</div>
             <div style="font-size:11px;color:#FFF5EA;font-weight:800;">
-              <span style="color:${tMeta.color}">${tMeta.label}</span> · ${def.pantheonName}${state.selectedBench !== null ? ' · 備戰席' : ''}
+              <span style="color:${tMeta.color}">${tLbl}</span> · ${uPan}${state.selectedBench !== null ? pick(' · 備戰席', ' · Bench') : ''}
             </div>
           </div>
           <div style="display:flex;gap:4px;">${domainPills}</div>
@@ -1521,21 +1700,21 @@ function renderAll() {
         ${comp.shield > 0 ? `<span style="color:#74C0FC">${UI_ICONS.shield(13)} ${comp.shield}</span>` : ''}
       </div>
       <div class="info-card">
-        <div style="color:#38D9A9;font-weight:900;margin-bottom:2px;">神明固有技能</div>
-        <div>${def.abilityDesc || '基礎神格作戰'}</div>
+        <div style="color:#38D9A9;font-weight:900;margin-bottom:2px;">${t('abilityHeader', {}, '神明固有技能')}</div>
+        <div>${locUnitAbility(def) || pick('基礎神格作戰', 'Basic divine combatant')}</div>
       </div>
       <div class="info-card" style="display:flex;gap:9px;align-items:center;">
         ${renderDirCompassHtml(activeDirs, def.isRelicTile, true)}
         <div style="flex:1;">
-          <div style="color:#FFD43B;font-weight:900;margin-bottom:2px;">空間導流（${activeDirs.map(d => DIR_LABELS[d]).join(' ')}）</div>
+          <div style="color:#FFD43B;font-weight:900;margin-bottom:2px;">${t('conduitHeader', { dirs: activeDirs.map(getDirLabel).join(' ') }, `空間導流（${activeDirs.map(getDirLabel).join(' ')}）`)}</div>
           <div>${formatConduitDesc(def, selSlot.rot || 0)}</div>
           ${sourcesHtml}${engraveHtml}${tileHtml}
         </div>
       </div>
-      <div class="info-card" style="color:#DFC9B8;font-size:11px;">「${def.lore}」</div>
+      <div class="info-card" style="color:#DFC9B8;font-size:11px;">${pick(`「${locUnitLore(def)}」`, `"${locUnitLore(def)}"`)}</div>
       <div style="display:flex;gap:7px;margin-top:auto;">
-        ${state.selectedBench === null ? `<button class="btn-chunky ${isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'rotate' ? 'tut-highlight' : ''}" id="btnRotateUnit" style="flex:1;background:#339AF0;padding:7px;font-size:12px;">${UI_ICONS.rotate(13)} 旋轉 [R]</button>` : ''}
-        <button class="btn-chunky" id="btnSellUnit" style="flex:1;background:#C92A2A;padding:7px;font-size:12px;">${UI_ICONS.coin(13)} 出售 +${refund}G [S]</button>
+        ${state.selectedBench === null ? `<button class="btn-chunky ${isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'rotate' ? 'tut-highlight' : ''}" id="btnRotateUnit" style="flex:1;background:#339AF0;padding:7px;font-size:12px;">${UI_ICONS.rotate(13)} ${pick('旋轉 [R]', 'Rotate [R]')}</button>` : ''}
+        <button class="btn-chunky" id="btnSellUnit" style="flex:1;background:#C92A2A;padding:7px;font-size:12px;">${UI_ICONS.coin(13)} ${pick(`出售 +${refund}G [S]`, `Sell +${refund}G [S]`)}</button>
       </div>
     `;
     const rotBtn = document.getElementById('btnRotateUnit');
@@ -1543,7 +1722,7 @@ function renderAll() {
     document.getElementById('btnSellUnit').onclick = sellSelected;
   }
 
-  // Bottom: 4 or 5-Slot Structured Shop (with Merge-Ready Badges!)
+  // Bottom: 4 or 5-Slot Structured Shop (with Merge-Ready & 1-Away Synergy Badges!)
   const shopEl = document.getElementById('shopCards');
   shopEl.className = `shop-cards ${state.shop.length >= 5 ? 'slots-5' : ''}`;
   shopEl.innerHTML = '';
@@ -1558,29 +1737,44 @@ function renderAll() {
 
   state.shop.forEach((item, idx) => {
     const def = DATA.unitsById[item.unitId];
+    const uName = locUnitName(def);
+    const uPan = locUnitPantheon(def);
     const tMeta = TIER_META[def.tier || 1] || TIER_META[1];
+    const tLbl = locTierLabel(def.tier || 1, tMeta.label);
     const price = getShopPrice(item, def);
     const cantAfford = state.gold < price;
     const ownedCount = ownedMap[def.id]?.[item.star || 1] || 0;
     const isMergeReady = !item.sold && !item.banished && ownedCount >= 2;
+    const isNearSynergy = !item.sold && !item.banished && def.domains.some(id => nearDomainIds.has(id));
     const isTutBuyHi = isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy' && idx === firstAffordableIdx;
     const card = document.createElement('div');
     card.className = `shop-card tier-${def.tier || 1} ${item.sold ? 'sold' : ''} ${item.banished ? 'banished' : ''} ${item.star >= 2 ? 'two-star-offer' : ''} ${isTutBuyHi ? 'tut-highlight' : ''}`;
 
     const dTags = def.domains.map(id => {
       const dd = DATA.domains.find(x => x.id === id);
-      return `<span class="syn-badge" style="background:${dd.color};font-size:9.5px;padding:1px 5px;">${dd.name}</span>`;
+      return `<span class="syn-badge" style="background:${dd.color};font-size:9.5px;padding:1px 5px;">${locDomainName(dd)}</span>`;
     }).join(' ');
-    const buyLabel = item.banished ? '已封印' : item.sold ? '已招募' : cantAfford ? `缺幣 ${price}G` : isMergeReady ? `升星 ${price}G` : altarFull ? `入備戰 ${price}G` : `${price}G [${idx + 1}]`;
+    const buyLabel = item.banished ? pick('已封印', 'Banished')
+      : item.sold ? pick('已招募', 'Owned')
+      : cantAfford ? pick(`缺幣 ${price}G`, `Need ${price}G`)
+      : isMergeReady ? pick(`升星 ${price}G`, `Merge ${price}G`)
+      : altarFull ? pick(`入備戰 ${price}G`, `Bench ${price}G`)
+      : `${price}G [${idx + 1}]`;
 
+    const badgeLoc = item.badge === '共鳴推薦' ? pick('共鳴推薦', 'Synergy!')
+      : item.badge === '新域援軍' ? pick('新域援軍', 'New Realm')
+      : item.badge === '主線新域' ? pick('主線新域', 'New Realm')
+      : item.badge;
     const topBadgeHtml = isMergeReady
-      ? `<div class="offer-tag merge-ready">★ 買即升${'★'.repeat((item.star || 1) + 1)}!</div>`
-      : (item.badge && !item.sold && !item.banished
-        ? `<div class="offer-tag ${item.badge === '共鳴推薦' ? 'bias' : ''}">${item.star >= 2 ? '★★ ' : ''}${item.badge}</div>`
-        : (ownedCount === 1 && !item.sold && !item.banished ? `<div class="offer-tag" style="background:#74C0FC;">持有 1/3</div>` : ''));
+      ? `<div class="offer-tag merge-ready">${pick(`★ 買即升${'★'.repeat((item.star || 1) + 1)}!`, `★ Merge ${'★'.repeat((item.star || 1) + 1)}!`)}</div>`
+      : (isNearSynergy
+        ? `<div class="offer-tag bias">${pick('★ 差1共鳴!', '★ 1 Away!')}</div>`
+        : (item.badge && !item.sold && !item.banished
+          ? `<div class="offer-tag ${item.badge === '共鳴推薦' ? 'bias' : ''}">${item.star >= 2 ? '★★ ' : ''}${badgeLoc}</div>`
+          : (ownedCount === 1 && !item.sold && !item.banished ? `<div class="offer-tag" style="background:#74C0FC;">${pick('持有 1/3', 'Own 1/3')}</div>` : '')));
 
     const statRowHtml = def.isRelicTile
-      ? `<div class="shop-stat-row" style="color:#38D9A9;">${UI_ICONS.rift(12)} 四向神器發電格</div>`
+      ? `<div class="shop-stat-row" style="color:#38D9A9;">${UI_ICONS.rift(12)} ${pick('四向神器發電格', '4-Way Relic Tile')}</div>`
       : `<div class="shop-stat-row">
            <span style="color:#FFD43B">${UI_ICONS.atk(12)} ${def.atk}</span>
            <span style="color:#FF8787">${UI_ICONS.hp(12)} ${def.hp}</span>
@@ -1588,13 +1782,13 @@ function renderAll() {
 
     card.innerHTML = `
       ${topBadgeHtml}
-      ${showBanish && !item.sold && !item.banished && state.banishLeft > 0 ? `<button class="banish-btn" title="封印驅逐：本局不再出現（不補發新卡）">封</button>` : ''}
-      <div class="shop-thumb"><img src="${getPortraitUrl(def.id)}" alt="${def.name}" /><span class="tier-pill" style="background:${tMeta.color}">${tMeta.label}</span></div>
+      ${showBanish && !item.sold && !item.banished && state.banishLeft > 0 ? `<button class="banish-btn" title="${pick('封印驅逐：本局不再出現（不補發新卡）', 'Banish: Remove this unit from the shop pool for this run')}">${pick('封', 'Ban')}</button>` : ''}
+      <div class="shop-thumb"><img src="${getPortraitUrl(def.id)}" alt="${uName}" /><span class="tier-pill" style="background:${tMeta.color}">${tLbl}</span></div>
       <div class="shop-meta">
         <div>
           <div style="display:flex;align-items:center;gap:5px;padding-right:22px;">
-            <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${def.name}${item.star >= 2 ? '★★' : ''}</span>
-            <span style="font-size:10px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${def.pantheonName}</span>
+            <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}${item.star >= 2 ? '★★' : ''}</span>
+            <span style="font-size:10px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${uPan}</span>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${dTags}</div>
         </div>
@@ -1608,36 +1802,50 @@ function renderAll() {
     const bBtn = card.querySelector('.banish-btn');
     if (bBtn) bBtn.onclick = (e) => banishShopSlot(idx, e);
     card.addEventListener('mousemove', (e) => showTooltip(
-      `<div style="color:${tMeta.color};font-weight:900;">[${tMeta.label}] ${def.name} ${'★'.repeat(item.star || 1)} (${def.pantheonName})</div>
-       <div style="margin-top:4px;color:#38D9A9;">${def.abilityDesc}</div>
-       <div style="margin-top:4px;"><b>導流：</b>${formatConduitDesc(def, 0)}</div>
-       <div style="margin-top:4px;color:#DFC9B8;">攻 ${def.atk} · 血 ${def.hp} · 速 ${def.atkSpeed}</div>`, e
+      `<div style="color:${tMeta.color};font-weight:900;">[${tLbl}] ${uName} ${'★'.repeat(item.star || 1)} (${uPan})</div>
+       <div style="margin-top:4px;color:#38D9A9;">${locUnitAbility(def)}</div>
+       <div style="margin-top:4px;"><b>${pick('導流：', 'Conduit: ')}</b>${formatConduitDesc(def, 0)}</div>
+       <div style="margin-top:4px;color:#DFC9B8;">${pick(`攻 ${def.atk} · 血 ${def.hp} · 速 ${def.atkSpeed}`, `ATK ${def.atk} · HP ${def.hp} · SPD ${def.atkSpeed}`)}</div>`, e
     ));
     card.addEventListener('mouseleave', hideTooltip);
     card.onclick = () => buyShopSlot(idx);
     shopEl.appendChild(card);
   });
 
-  // Bottom: 5-Slot Bidirectional Reserve Bench
+  // Bottom: 5-Slot Bidirectional Reserve Bench (Task 010A UX Fix #2: Stronger Bench Unit Swap Nudge!)
   const benchGrid = document.getElementById('benchGrid');
+  const benchHint = getBenchUpgradeHint();
+  const benchTitleEl = document.getElementById('benchTitle');
+  if (benchTitleEl) {
+    if (benchHint.indices.size > 0) {
+      benchTitleEl.textContent = t('benchUpgradeTitle', {}, '備戰席 · ▲ 有強神可拖曳換上陣！');
+      benchTitleEl.style.color = '#FFD43B';
+    } else {
+      benchTitleEl.textContent = t('benchTitle', {}, '備戰席 (可雙向拖曳)');
+      benchTitleEl.style.color = '#DFC9B8';
+    }
+  }
   document.getElementById('benchCount').textContent = `${state.bench.filter(Boolean).length}/${BENCH_SIZE}`;
   benchGrid.innerHTML = '';
   state.bench.forEach((bSlot, i) => {
     const el = document.createElement('div');
     const bDef = bSlot ? DATA.unitsById[bSlot.unitId] : null;
+    const bName = bDef ? locUnitName(bDef) : '';
     const validTarget = state.targeting && bSlot && (
       (state.targeting.type === 'duplicator' && bSlot.star < 3) ||
       (state.targeting.type === 'engrave' && !bDef.isRelicTile)
     );
     const isTutBenchHi = isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'place' && !state.tutAutoDeployedCell && !!bSlot;
-    el.className = `bench-slot ${bSlot ? 'occupied' : ''} ${state.selectedBench === i ? 'selected' : ''} ${validTarget ? 'target-valid' : ''} ${isTutBenchHi ? 'tut-highlight' : ''}`;
+    const isUpgradeSwap = benchHint.indices.has(i) && !state.targeting;
+    el.className = `bench-slot ${bSlot ? 'occupied' : ''} ${state.selectedBench === i ? 'selected' : ''} ${validTarget ? 'target-valid' : ''} ${isTutBenchHi ? 'tut-highlight' : ''} ${isUpgradeSwap ? 'bench-upgrade-hint' : ''}`;
     if (bSlot) {
       el.draggable = true;
       el.innerHTML = `
-        <img class="cell-art" src="${getPortraitUrl(bDef.id)}" alt="${bDef.name}" />
+        <img class="cell-art" src="${getPortraitUrl(bDef.id)}" alt="${bName}" />
         <div class="cell-scrim"></div>
+        ${isUpgradeSwap ? `<div class="bench-swap-badge">${t('benchSwapTag', {}, '▲ 換上陣')}</div>` : ''}
         ${bSlot.star > 1 ? `<div class="star-tag" style="font-size:9px;top:3px;right:3px;">${'★'.repeat(bSlot.star)}</div>` : ''}
-        <div class="cell-label"><div class="cell-name" style="font-size:9.5px;">${bDef.name}${bSlot.engravings?.length ? '✦' : ''}</div></div>
+        <div class="cell-label"><div class="cell-name" style="font-size:9.5px;">${bName}${bSlot.engravings?.length ? '✦' : ''}</div></div>
       `;
       el.addEventListener('dragstart', () => { state.dragSource = { type: 'bench', i }; });
       el.addEventListener('dragend', () => { state.dragSource = null; state.hoverPreview = null; renderConduitSvg(); });
@@ -1671,7 +1879,7 @@ function renderAll() {
 
   const freezeBtn = document.getElementById('btnFreeze');
   freezeBtn.style.display = showFreeze ? 'inline-block' : 'none';
-  freezeBtn.textContent = `凍結:${state.shopFrozen ? '開' : '關'} [F]`;
+  freezeBtn.textContent = state.shopFrozen ? t('freezeOn', {}, '凍結:開 [F]') : t('freezeOff', {}, '凍結:關 [F]');
 
   const fightBtn = document.getElementById('btnFight');
   fightBtn.classList.toggle('tut-highlight', isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'fight');
@@ -1766,13 +1974,15 @@ function renderConduitSvg() {
 // ============================================================================
 function showTitleScreen() {
   stopBattle();
+  applyStaticI18n();
   document.getElementById('modalOverlay').classList.remove('show');
   document.getElementById('sandboxBar').classList.remove('show');
   const contBtn = document.getElementById('btnTitleContinue');
   contBtn.style.display = state.runStarted ? 'block' : 'none';
   if (state.runStarted) {
-    const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
-    contBtn.textContent = `▶ 繼續當前遠征（Wave ${Math.min(DATA.waves.length || 4, state.waveIndex + 1)}/4 · ${av.name}）`;
+    const av = locAvatar(AVATARS.find(a => a.id === state.avatarId) || AVATARS[0]);
+    const wNum = Math.min(DATA.waves.length || 4, state.waveIndex + 1);
+    contBtn.textContent = t('btnTitleContinue', { wave: wNum, max: DATA.waves.length || 4, avatar: av.name }, `▶ 繼續當前遠征（Wave ${wNum}/4 · ${av.name}）`);
   }
   const skipBtn = document.getElementById('btnTitleSkipTut');
   if (skipBtn) skipBtn.style.display = isTutRunActive() ? 'block' : 'none';
@@ -1788,38 +1998,49 @@ function showSettingsModal(fromTitle = false) {
   card.classList.remove('wide');
   const prefs = loadGamePrefs();
   const defSpd = prefs.defaultBattleSpeed || 1;
+  const curLang = getLang();
   card.innerHTML = `
     <div style="text-align:left;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h2 style="color:#FFD43B;margin:0;font-size:21px;">${UI_ICONS.gear(18)} 音效、氛圍 BGM 與遊戲設定</h2>
-        <button class="btn-chunky" id="btnCloseSettings" style="background:#5C3A33;padding:6px 16px;font-size:12.5px;">關閉 [ESC]</button>
+        <h2 style="color:#FFD43B;margin:0;font-size:21px;">${UI_ICONS.gear(18)} ${t('settingsTitle', {}, '音效、氛圍 BGM 與遊戲設定')}</h2>
+        <button class="btn-chunky" id="btnCloseSettings" style="background:#5C3A33;padding:6px 16px;font-size:12.5px;">${t('closeEsc', {}, '關閉 [ESC]')}</button>
       </div>
       <div class="settings-row">
         <div>
-          <div style="font-weight:900;color:#FFF5EA;">背景氛圍音樂（暗黑星界 BGM）</div>
-          <div style="font-size:11.5px;color:#DFC9B8;">純程序化輕量氛圍音景，免外部音檔</div>
+          <div style="font-weight:900;color:#FFF5EA;">${t('settingsLangTitle', {}, '顯示語言 / Language')}</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${t('settingsLangDesc', {}, '即時切換繁體中文或英文介面（含所有神明與技能說明）')}</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-chunky set-lang-btn" data-lang="zh-TW" style="background:${curLang === 'zh-TW' ? '#FFD43B' : '#4A302B'};color:${curLang === 'zh-TW' ? '#140B0C' : '#FFF'};padding:5px 12px;font-size:12px;">繁體中文</button>
+          <button class="btn-chunky set-lang-btn" data-lang="en" style="background:${curLang === 'en' ? '#FFD43B' : '#4A302B'};color:${curLang === 'en' ? '#140B0C' : '#FFF'};padding:5px 12px;font-size:12px;">English</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div style="font-weight:900;color:#FFF5EA;">${t('settingsBgmTitle', {}, '背景氛圍音樂（暗黑星界 BGM）')}</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${t('settingsBgmDesc', {}, '純程序化輕量氛圍音景，免外部音檔')}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
-          <button class="btn-chunky" id="setBgmToggle" style="background:${sfx.bgmEnabled ? '#2B8A3E' : '#5C3A33'};padding:5px 12px;font-size:12px;">${sfx.bgmEnabled ? '開啟' : '關閉'}</button>
+          <button class="btn-chunky" id="setBgmToggle" style="background:${sfx.bgmEnabled ? '#2B8A3E' : '#5C3A33'};padding:5px 12px;font-size:12px;">${sfx.bgmEnabled ? t('settingsOn', {}, '開啟') : t('settingsOff', {}, '關閉')}</button>
           <input type="range" id="setBgmSlider" min="0" max="100" value="${Math.round(sfx.bgmVolume * 100)}" />
           <span id="setBgmVal" style="width:36px;text-align:right;font-weight:900;color:#FFD43B;">${Math.round(sfx.bgmVolume * 100)}%</span>
         </div>
       </div>
       <div class="settings-row">
         <div>
-          <div style="font-weight:900;color:#FFF5EA;">戰鬥與操作音效（SFX）</div>
-          <div style="font-size:11.5px;color:#DFC9B8;">點擊、旋轉導流、合星、暴擊與星象音效</div>
+          <div style="font-weight:900;color:#FFF5EA;">${t('settingsSfxTitle', {}, '戰鬥與操作音效（SFX）')}</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${t('settingsSfxDesc', {}, '點擊、旋轉導流、合星、暴擊與星象音效')}</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
-          <button class="btn-chunky" id="setSfxTest" style="background:#339AF0;padding:5px 12px;font-size:12px;">試聽</button>
+          <button class="btn-chunky" id="setSfxTest" style="background:#339AF0;padding:5px 12px;font-size:12px;">${t('settingsTest', {}, '試聽')}</button>
           <input type="range" id="setSfxSlider" min="0" max="100" value="${Math.round(sfx.sfxVolume * 100)}" />
           <span id="setSfxVal" style="width:36px;text-align:right;font-weight:900;color:#FFD43B;">${Math.round(sfx.sfxVolume * 100)}%</span>
         </div>
       </div>
       <div class="settings-row">
         <div>
-          <div style="font-weight:900;color:#FFF5EA;">預設戰鬥倍速（非教學局生效）</div>
-          <div style="font-size:11.5px;color:#DFC9B8;">教學局第一場自動維持 1x 便於觀察</div>
+          <div style="font-weight:900;color:#FFF5EA;">${t('settingsSpeedTitle', {}, '預設戰鬥倍速（非教學局生效）')}</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${t('settingsSpeedDesc', {}, '教學局第一場自動維持 1x 便於觀察')}</div>
         </div>
         <div style="display:flex;gap:6px;">
           ${[1, 2, 3].map(s => `<button class="btn-chunky set-spd-btn" data-spd="${s}" style="background:${defSpd === s ? '#FFD43B' : '#4A302B'};color:${defSpd === s ? '#140B0C' : '#FFF'};padding:5px 14px;font-size:12.5px;">${s}x</button>`).join('')}
@@ -1827,10 +2048,10 @@ function showSettingsModal(fromTitle = false) {
       </div>
       <div class="settings-row" style="margin-bottom:0;">
         <div>
-          <div style="font-weight:900;color:#FFF5EA;">新手引導教學狀態</div>
-          <div style="font-size:11.5px;color:#DFC9B8;">${isTutorialCompleted() ? '已完成（目前所有系統皆為全開放狀態）' : '進行中（Run 1 漸進式引導）'}</div>
+          <div style="font-weight:900;color:#FFF5EA;">${t('settingsTutTitle', {}, '新手引導教學狀態')}</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${isTutorialCompleted() ? t('settingsTutDone', {}, '已完成（目前所有系統皆為全開放狀態）') : t('settingsTutActive', {}, '進行中（Run 1 漸進式引導）')}</div>
         </div>
-        <button class="btn-chunky" id="setToggleTut" style="background:#7950F2;padding:6px 14px;font-size:12px;">${isTutorialCompleted() ? '重啟 Run 1 教學' : '跳過教學（全開放）'}</button>
+        <button class="btn-chunky" id="setToggleTut" style="background:#7950F2;padding:6px 14px;font-size:12px;">${isTutorialCompleted() ? t('settingsTutReset', {}, '重啟 Run 1 教學') : t('settingsTutSkip', {}, '跳過教學（全開放）')}</button>
       </div>
     </div>
   `;
@@ -1838,10 +2059,18 @@ function showSettingsModal(fromTitle = false) {
   renderTutGuideBar();
   const closeFn = () => {
     modal.classList.remove('show');
-    if (fromTitle) document.getElementById('titleScreen').classList.add('show');
+    if (fromTitle) showTitleScreen();
     renderTutGuideBar();
   };
   document.getElementById('btnCloseSettings').onclick = closeFn;
+  card.querySelectorAll('.set-lang-btn').forEach(btn => {
+    btn.onclick = () => {
+      setLang(btn.dataset.lang);
+      applyStaticI18n();
+      renderAll();
+      showSettingsModal(fromTitle);
+    };
+  });
   document.getElementById('setBgmToggle').onclick = () => {
     sfx.ensure();
     sfx.setBgmEnabled(!sfx.bgmEnabled);
@@ -1864,14 +2093,14 @@ function showSettingsModal(fromTitle = false) {
       const spd = Number(btn.dataset.spd);
       saveGamePrefs({ defaultBattleSpeed: spd });
       state.battleSpeed = spd;
-      document.getElementById('btnSpeed').textContent = `倍速：${spd}x [X]`;
+      document.getElementById('btnSpeed').textContent = t('speedBtn', { spd }, `倍速：${spd}x [X]`);
       showSettingsModal(fromTitle);
     };
   });
   document.getElementById('setToggleTut').onclick = () => {
     if (isTutorialCompleted()) {
       resetTutorialState();
-      showToast('已重設為 Run 1 漸進教學（開新局生效）', true);
+      showToast(pick('已重設為 Run 1 漸進教學（開新局生效）', 'Tutorial reset to Run 1 onboarding (applies on new run)'), true);
     } else {
       markTutorialCompleted(true, true);
     }
@@ -1886,26 +2115,30 @@ function showStoryPrologue() {
   card.classList.remove('wide');
   const pacts = countCompletedPacts();
   const skipTutBtnHtml = isTutRunActive()
-    ? `<button class="btn-chunky" id="btnPrologueSkipTut" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:5px 12px;font-size:12px;">⏭ 跳過教學（全開放）</button>`
+    ? `<button class="btn-chunky" id="btnPrologueSkipTut" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:5px 12px;font-size:12px;">${pick('⏭ 跳過教學（全開放）', '⏭ Skip Tutorial')}</button>`
     : '';
   card.innerHTML = `
     <div style="text-align:left;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div style="font-size:11.5px;color:#38D9A9;font-weight:900;letter-spacing:2px;">PANTHEON ECLIPSE · 選擇星使化身</div>
+        <div style="font-size:11.5px;color:#38D9A9;font-weight:900;letter-spacing:2px;">${pick('PANTHEON ECLIPSE · 選擇星使化身', 'PANTHEON ECLIPSE · CHOOSE YOUR VESSEL')}</div>
         <div style="display:flex;gap:8px;">
           ${skipTutBtnHtml}
-          <button class="btn-chunky" id="btnBackTitle" style="background:#5C3A33;padding:5px 14px;font-size:12px;">← 返回標題</button>
+          <button class="btn-chunky" id="btnBackTitle" style="background:#5C3A33;padding:5px 14px;font-size:12px;">${pick('← 返回標題', '← Back')}</button>
         </div>
       </div>
-      <h1 style="color:#FFD43B;font-size:26px;margin:4px 0 8px;">神蝕：逆弒拉萊耶</h1>
+      <h1 style="color:#FFD43B;font-size:26px;margin:4px 0 8px;">${pick('神蝕：逆弒拉萊耶', 'PANTHEON ECLIPSE')}</h1>
       <p style="color:#FFF5EA;font-size:13px;line-height:1.65;margin:0 0 12px;">
-        你曾在拉萊耶的夢境中被捏塑為吞神之器——直到奧林匹斯廢墟裡那一縷<b>普羅米修斯殘火</b>，燒斷了克蘇魯貫穿你脊骨的奴役觸鬚。
-        選擇你的覺醒化身，在 5×5 星界祭壇上（按 <b>[R]</b> 可旋轉導流方向）踏過希臘、北歐與埃及，親手逆弒你的造物主！
-        ${pacts > 0 ? `<br/><span style="color:#38D9A9;font-weight:900;">✦ 已繼承跨局星使秘契 ×${pacts}（全隊永久暴擊 +${pacts * 5}%）</span>` : ''}
+        ${pick(
+          '你曾在拉萊耶的夢境中被捏塑為吞神之器——直到奧林匹斯廢墟裡那一縷<b>普羅米修斯殘火</b>，燒斷了克蘇魯貫穿你脊骨的奴役觸鬚。選擇你的覺醒化身，在 5×5 星界祭壇上（按 <b>[R]</b> 可旋轉導流方向）踏過希臘、北歐與埃及，親手逆弒你的造物主！',
+          'Shaped in R\'lyeh as Cthulhu\'s god-eating husk, a stolen spark of <b>Prometheus\'s Fire</b> burned off your abyssal chains. Pick your Herald Vessel, rotate gods on a <b>5×5 Astral Altar ([R])</b> across Olympus, Asgard, and Duat, and slay your creator!'
+        )}
+        ${pacts > 0 ? `<br/><span style="color:#38D9A9;font-weight:900;">${pick(`✦ 已繼承跨局星使秘契 ×${pacts}（全隊永久暴擊 +${pacts * 5}%）`, `✦ Inherited Meta Pacts ×${pacts} (Permanent Team Crit +${pacts * 5}%)`)}</span>` : ''}
       </p>
-      <div style="font-size:12px;font-weight:900;color:#FFD43B;margin-bottom:6px;">選擇本局星使化身（決定起始陣容與 [SPACE] 專屬干預技）：</div>
+      <div style="font-size:12px;font-weight:900;color:#FFD43B;margin-bottom:6px;">${pick('選擇本局星使化身（決定起始陣容與 [SPACE] 專屬干預技）：', 'Choose your Herald Vessel (determines starting lineup & [SPACE] active skill):')}</div>
       <div class="spoils-grid">
-        ${AVATARS.map(av => `
+        ${AVATARS.map(avRaw => {
+          const av = locAvatar(avRaw);
+          return `
           <div class="spoil-card" data-av="${av.id}" style="border-color:${av.color};padding:12px;">
             <div style="display:flex;gap:10px;align-items:center;">
               <img src="${getPortraitUrl(av.portrait)}" style="width:54px;height:54px;border-radius:10px;border:2.5px solid #140B0C;object-fit:cover;" />
@@ -1915,12 +2148,12 @@ function showStoryPrologue() {
               </div>
             </div>
             <div style="font-size:11.5px;color:#FFF5EA;line-height:1.45;">
-              <b style="color:${av.color};">[SPACE] ${av.snapName}</b>：${av.snapDesc}
+              <b style="color:${av.color};">[SPACE] ${av.snapName}</b>: ${av.snapDesc}
             </div>
-            <div style="font-size:11px;color:#DFC9B8;">開局：${av.starter.map(id => DATA.unitsById[id]?.name || id).join(' ＋ ')}</div>
-            <div class="shop-buy-bar" style="background:${av.color}">以此化身出征</div>
-          </div>
-        `).join('')}
+            <div style="font-size:11px;color:#DFC9B8;">${pick('開局：', 'Starters: ')}${av.starter.map(id => locUnitName(DATA.unitsById[id]) || id).join(' + ')}</div>
+            <div class="shop-buy-bar" style="background:${av.color}">${pick('以此化身出征', 'Begin Expedition')}</div>
+          </div>`;
+        }).join('')}
       </div>
     </div>
   `;
@@ -1946,7 +2179,10 @@ function showStoryPrologue() {
         modal.classList.remove('show');
         renderAll();
       } else {
-        showCampaignMap(null, '遠征啟程！單擊發光的【主線島嶼】進入星界祭壇整軍，或先闖入發光【支線裂隙】收服強力神明！');
+        showCampaignMap(null, pick(
+          '遠征啟程！單擊發光的【主線島嶼】進入星界祭壇整軍，或先闖入發光【支線裂隙】收服強力神明！',
+          'Expedition launched! Click the glowing Main Node to prep on the Altar, or enter a Side Rift for bonus relics!'
+        ));
       }
     };
   });
@@ -2030,7 +2266,8 @@ function grantSideBranchReward(br, grantUnit = true) {
   renderAll();
 }
 
-function openSideBranchChapter(br) {
+function openSideBranchChapter(brRaw) {
+  const br = locBranch(brRaw);
   const prog = loadQuestProgress();
   const idx = Math.min(2, prog[br.id] || 0);
   const chap = br.chapters[idx];
@@ -2049,7 +2286,7 @@ function openSideBranchChapter(br) {
             <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">${ch.sub}</div>
           </button>
         `).join('')}
-        <button class="choice-btn" id="btnBackBr">← 返回遠征星圖</button>
+        <button class="choice-btn" id="btnBackBr">${pick('← 返回遠征星圖', '← Back to World Map')}</button>
       </div>
     </div>
   `;
@@ -2057,15 +2294,15 @@ function openSideBranchChapter(br) {
   document.getElementById('btnBackBr').onclick = () => showCampaignMap();
   card.querySelectorAll('[data-ch]').forEach(el => {
     el.onclick = () => {
-      const ch = br.choices[Number(el.dataset.ch)];
+      const ch = brRaw.choices[Number(el.dataset.ch)];
       if (ch.action === 'elite_battle' && !getCurrentBoardState().computedUnits.some(u => !u.def.isRelicTile)) {
         sfx.playReject();
-        showToast('請至少部署 1 位可戰鬥神明再進入菁英試煉！');
+        showToast(pick('請至少部署 1 位可戰鬥神明再進入菁英試煉！', 'Deploy at least 1 combat unit before entering the Elite Trial!'));
         return;
       }
       if (ch.goldCost > 0 && state.gold < ch.goldCost) {
         sfx.playReject();
-        showToast(`神幣不足！此選項需要 ${ch.goldCost}G`);
+        showToast(pick(`神幣不足！此選項需要 ${ch.goldCost}G`, `Not enough Gold! Needs ${ch.goldCost}G.`));
         return;
       }
       if (ch.goldCost > 0) state.gold -= ch.goldCost;
@@ -2073,11 +2310,11 @@ function openSideBranchChapter(br) {
         state.corruption = Math.max(0, Math.min(100, state.corruption + ch.corruptionDelta));
       }
       modal.classList.remove('show');
-      if (ch.action === 'elite_battle' && br.eliteWave) {
-        startBattle(br.eliteWave, () => grantSideBranchReward(br, true), true);
+      if (ch.action === 'elite_battle' && brRaw.eliteWave) {
+        startBattle(brRaw.eliteWave, () => grantSideBranchReward(brRaw, true), true);
       } else {
         sfx.playMerge();
-        grantSideBranchReward(br, false);
+        grantSideBranchReward(brRaw, false);
       }
     };
   });
@@ -2093,16 +2330,16 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
   const prog = loadQuestProgress();
 
   const wavePins = [
-    { key: 'wave_0', idx: 0, x: 20, y: 54, short: 'Act I · 奧林匹斯', portrait: 'deep_one', lore: '希臘諸神廢墟，解封希臘神明與冥界裂隙。' },
-    { key: 'wave_1', idx: 1, x: 48, y: 29, short: 'Act II · 阿斯加德', portrait: 'jotunn',   lore: '踏上崩毀彩虹橋，解封北歐神明（商店格1必出2★援軍！）與縛狼鎖裂隙。' },
-    { key: 'wave_2', idx: 2, x: 61, y: 71, short: 'Act III · 杜阿特',  portrait: 'ammit',    lore: '穿越埃及砂岩金字塔，解封九柱諸神、王名圈轉職刻印與杜阿特審判庭。' },
-    { key: 'wave_3', idx: 3, x: 81, y: 39, short: '終戰 · 沉沒拉萊耶', portrait: 'cthulhu',  lore: '直面你的造物主——拉萊耶沉睡者克蘇魯與雙深淵觸手！', isBoss: true },
+    { key: 'wave_0', idx: 0, x: 20, y: 54, short: pick('Act I · 奧林匹斯', 'Act I · Olympus'), portrait: 'deep_one', lore: pick('希臘諸神廢墟，解封希臘神明與冥界裂隙。', 'Ruins of Olympus—Greek gods & Tartarus Rift.') },
+    { key: 'wave_1', idx: 1, x: 48, y: 29, short: pick('Act II · 阿斯加德', 'Act II · Asgard'), portrait: 'jotunn', lore: pick('踏上崩毀彩虹橋，解封北歐神明（商店格1必出2★援軍！）與縛狼鎖裂隙。', 'Shattered Bifrost—unlocks Norse gods (guaranteed 2★ slot 1!) & Gleipnir Rift.') },
+    { key: 'wave_2', idx: 2, x: 61, y: 71, short: pick('Act III · 杜阿特', 'Act III · Duat'), portrait: 'ammit', lore: pick('穿越埃及砂岩金字塔，解封九柱諸神、王名圈轉職刻印與杜阿特審判庭。', 'Duat Outpost—unlocks Egyptian gods, Cartouche engravings & Hall of Ma\'at.') },
+    { key: 'wave_3', idx: 3, x: 81, y: 39, short: pick('終戰 · 沉沒拉萊耶', 'Boss · Sunken R\'lyeh'), portrait: 'cthulhu', lore: pick('直面你的造物主——拉萊耶沉睡者克蘇魯與雙深淵觸手！', 'Face your creator—Cthulhu, Dreamer of R\'lyeh, and twin abyssal tentacles!'), isBoss: true },
   ];
 
   const branchPins = [
-    { key: 'br_greek_underworld', id: 'greek_underworld', x: 11, y: 76, short: '冥界裂隙' },
-    { key: 'br_norse_gleipnir',   id: 'norse_gleipnir',   x: 34, y: 41, short: '縛狼鎖裂隙' },
-    { key: 'br_egypt_duat',       id: 'egypt_duat',       x: 75, y: 77, short: '杜阿特審判' },
+    { key: 'br_greek_underworld', id: 'greek_underworld', x: 11, y: 76, short: pick('冥界裂隙', 'Tartarus Rift') },
+    { key: 'br_norse_gleipnir',   id: 'norse_gleipnir',   x: 34, y: 41, short: pick('縛狼鎖裂隙', 'Gleipnir Rift') },
+    { key: 'br_egypt_duat',       id: 'egypt_duat',       x: 75, y: 77, short: pick('杜阿特審判', 'Duat Trial') },
   ];
 
   const routeSvg = `
@@ -2125,7 +2362,7 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
     const cls = `${done ? 'done' : cur ? 'current' : 'locked'} ${wp.isBoss ? 'boss' : ''} ${activeKey === wp.key ? 'selected' : ''}`;
     return `
       <div class="map-node ${cls}" data-mnode="${wp.key}" style="left:${wp.x}%;top:${wp.y}%;">
-        ${cur ? '<div class="map-vessel-beacon">▼ 點此整軍出征</div>' : ''}
+        ${cur ? `<div class="map-vessel-beacon">${pick('▼ 點此整軍出征', '▼ Click to Prep')}</div>` : ''}
         <div class="map-medallion"><img src="${getPortraitUrl(wp.portrait)}" alt="${wp.short}" /></div>
         <div class="map-node-label">${done ? '✓ ' : ''}${wp.short}</div>
       </div>
@@ -2152,34 +2389,36 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
   const buildDetailHtml = (key) => {
     if (key.startsWith('wave_')) {
       const idx = Number(key.split('_')[1]);
-      const w = DATA.waves[idx];
+      const wRaw = DATA.waves[idx];
+      const w = locWave(wRaw);
       const wp = wavePins[idx];
       const isCur = idx === state.waveIndex;
-      const status = idx < state.waveIndex ? '已攻破' : isCur ? '當前主線目標（單擊節點直接進祭壇備戰）' : '尚未抵達';
-      const enemyList = w.enemies.map(e => `${e.name}(${e.hp}血)`).join('、');
+      const status = idx < state.waveIndex ? pick('已攻破', 'Cleared') : isCur ? pick('當前主線目標（單擊節點直接進祭壇備戰）', 'Current Target (click to enter Altar)') : pick('尚未抵達', 'Upcoming');
+      const enemyList = wRaw.enemies.map(e => `${locEnemyName(e)} (${e.hp} HP)`).join(pick('、', ', '));
       return `
         <img src="${getPortraitUrl(wp.portrait)}" alt="${w.title}" />
         <div style="flex:1;">
           <div style="font-size:11px;font-weight:900;color:#FFD43B;">${w.act} · ${status}</div>
-          <div style="font-size:16px;font-weight:900;color:#FFF;">${w.title} <span style="font-size:12px;color:#38D9A9;">（獎金 +${w.rewardGold}G ＋ 神殿利息 ＋ 三選一戰利品）</span></div>
-          <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">${wp.lore} ｜ <b>敵陣：</b>${enemyList}</div>
+          <div style="font-size:16px;font-weight:900;color:#FFF;">${w.title} <span style="font-size:12px;color:#38D9A9;">${pick(`（獎金 +${w.rewardGold}G ＋ 神殿利息 ＋ 三選一戰利品）`, `(+${w.rewardGold}G + Interest + Spoils Choice)`)}</span></div>
+          <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">${wp.lore} ｜ <b>${pick('敵陣：', 'Foes: ')}</b>${enemyList}</div>
         </div>
-        <button class="btn-chunky" id="btnMapAction" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:10px 20px;font-size:14px;">${isCur ? '進祭壇整軍備戰 →' : '返回星界祭壇'}</button>
+        <button class="btn-chunky" id="btnMapAction" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:10px 20px;font-size:14px;">${isCur ? pick('進祭壇整軍備戰 →', 'Enter Astral Altar →') : pick('返回星界祭壇', 'Back to Altar')}</button>
       `;
     }
     const brId = key.replace('br_', '');
-    const br = DATA.sideBranches.find(x => x.id === brId);
+    const brRaw = DATA.sideBranches.find(x => x.id === brId);
+    const br = locBranch(brRaw);
     const unlocked = state.unlockedRealms.has(br.realm);
     const doneRun = state.completedBranchesThisRun.has(br.id);
     const step = prog[br.id] || 0;
     const chap = br.chapters[Math.min(2, step)];
-    const btnLbl = !showRift ? '教學局 Wave 3 解鎖（跳過教學即開）' : !unlocked ? '尚未踏足此神域' : doneRun ? '本局已完成' : '直接闖入支線裂隙 →';
+    const btnLbl = !showRift ? pick('教學局 Wave 3 解鎖（跳過教學即開）', 'Unlocks Wave 3 in Run 1') : !unlocked ? pick('尚未踏足此神域', 'Realm Locked') : doneRun ? pick('本局已完成', 'Completed') : pick('直接闖入支線裂隙 →', 'Enter Side Rift →');
     return `
       <img src="${getPortraitUrl(br.portrait)}" alt="${br.name}" style="border-color:${br.color}" />
       <div style="flex:1;">
-        <div style="font-size:11px;font-weight:900;color:${br.color};">${br.tag} · ${!showRift ? 'Run 1 教學保護（Wave 3 解鎖／第 2 局起全開）' : `跨局進度 ${step}/3 章`}</div>
+        <div style="font-size:11px;font-weight:900;color:${br.color};">${br.tag} · ${!showRift ? pick('Run 1 教學保護（Wave 3 解鎖／第 2 局起全開）', 'Run 1 onboarding lock (opens at Wave 3)') : pick(`跨局進度 ${step}/3 章`, `Meta Progress ${step}/3`)}</div>
         <div style="font-size:16px;font-weight:900;color:#FFF;">${br.name} — ${chap.title}</div>
-        <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">勝利／完成必得遺物【${br.rewardRelic.name}】＋ 強力神明援軍，集滿 3/3 締結永久跨局秘契！</div>
+        <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">${pick(`勝利／完成必得遺物【${br.rewardRelic.name}】＋ 強力神明援軍，集滿 3/3 締結永久跨局秘契！`, `Guarantees Relic [${br.rewardRelic.name}] + Elite Ally; reach 3/3 for a permanent Meta Pact!`)}</div>
       </div>
       <button class="btn-chunky" id="btnMapEnterBranch" data-brid="${br.id}" style="background:${showRift && unlocked && !doneRun ? br.color : '#5C3A33'};color:${showRift && unlocked && !doneRun ? '#140B0C' : '#AAA'};padding:10px 20px;font-size:14px;">${btnLbl}</button>
     `;
@@ -2188,10 +2427,10 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
   card.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
       <div>
-        <h2 style="color:#FFD43B;margin:0;font-size:20px;">萬界收斂・逐域遠征星圖</h2>
-        <div style="font-size:11.5px;color:#DFC9B8;">滑鼠懸停預覽各島敵陣與掉落，<b>單擊發光節點立即出發</b>（主線進祭壇備戰／裂隙進支線試煉）！</div>
+        <h2 style="color:#FFD43B;margin:0;font-size:20px;">${pick('萬界收斂・逐域遠征星圖', 'World Convergence · Expedition Star Map')}</h2>
+        <div style="font-size:11.5px;color:#DFC9B8;">${pick('滑鼠懸停預覽各島敵陣與掉落，<b>單擊發光節點立即出發</b>（主線進祭壇備戰／裂隙進支線試煉）！', 'Hover nodes to preview enemies & drops; <b>click a glowing node to deploy</b> (Main = Altar Prep, Rift = Side Trial)!')}</div>
       </div>
-      <button class="btn-chunky" id="btnCloseMap" style="background:#5C3A33;padding:7px 18px;">進入星界祭壇 [ESC]</button>
+      <button class="btn-chunky" id="btnCloseMap" style="background:#5C3A33;padding:7px 18px;">${pick('進入星界祭壇 [ESC]', 'Enter Altar [ESC]')}</button>
     </div>
     ${bannerNote ? `<div class="map-banner-toast">${UI_ICONS.map(15)}<span>${bannerNote}</span></div>` : ''}
     <div class="map-stage">
@@ -2275,19 +2514,34 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
   card.classList.add('wide');
 
   const tabs = [
-    ['gods', `可招募神明與英雄 (${DATA.units.filter(u => !u.isRelicTile).length})`],
-    ['relics', `全局遺物 (${DATA.spoils.filter(s => s.kind === 'global_relic').length + DATA.sideBranches.length})`],
-    ['equips', `單位裝備與刻印 (${DATA.spoils.filter(s => s.kind === 'engrave').length})`],
-    ['altar_tiles', `祭壇神器格 (${DATA.units.filter(u => u.isRelicTile).length})`],
-    ['fates', `跨神系宿命彩蛋 (${DATA.fates.length})`],
+    ['gods', pick(`可招募神明與英雄 (${DATA.units.filter(u => !u.isRelicTile).length})`, `Gods & Heroes (${DATA.units.filter(u => !u.isRelicTile).length})`)],
+    ['relics', pick(`全局遺物 (${DATA.spoils.filter(s => s.kind === 'global_relic').length + DATA.sideBranches.length})`, `Global Relics (${DATA.spoils.filter(s => s.kind === 'global_relic').length + DATA.sideBranches.length})`)],
+    ['equips', pick(`單位裝備與刻印 (${DATA.spoils.filter(s => s.kind === 'engrave').length})`, `Unit Engravings (${DATA.spoils.filter(s => s.kind === 'engrave').length})`)],
+    ['altar_tiles', pick(`祭壇神器格 (${DATA.units.filter(u => u.isRelicTile).length})`, `Altar Relic Tiles (${DATA.units.filter(u => u.isRelicTile).length})`)],
+    ['fates', pick(`跨神系宿命彩蛋 (${DATA.fates.length})`, `Mythic Fates (${DATA.fates.length})`)],
   ];
 
   const explainMap = {
-    gods: '<b>【神明與英雄】</b>放進 5×5 星界祭壇作戰，按 [R] 旋轉空間導流方向；T1 凡人單標籤、T2–T5 主神雙標籤，3 隻相同自動三合一升星！',
-    relics: '<b>【全局遺物】不佔祭壇格子、不佔人口上限！</b>類似《殺戮尖塔》遺物，獲得後常駐左側遺物欄，直接改寫全隊體質或金幣經濟規則。',
-    equips: '<b>【單位裝備武器與格子刻印】不佔格子、不佔人口！</b>從戰利品取得後進入「待裝刻印背包」，點選單一戰鬥神明穿上強化（售出該神明時自動退還背包，永不浪費！）。',
-    altar_tiles: '<b>【神器祭壇格（發電機建築）】直接佔 1 格 5×5 祭壇！</b>本身 0 攻擊力、不吃裝備刻印，但擁有超強四向導流箭頭且吃「鍛造」神職倍增，是連通四周主力的核心樞紐！',
-    fates: '<b>【跨神系宿命彩蛋】</b>將神話中有歷史淵源的跨陣營神明同時（或相鄰）擺上祭壇，立即解鎖隱藏金色強效被動！',
+    gods: pick(
+      '<b>【神明與英雄】</b>放進 5×5 星界祭壇作戰，按 [R] 旋轉空間導流方向；T1 凡人單標籤、T2–T5 主神雙標籤，3 隻相同自動三合一升星！',
+      '<b>[Gods & Heroes]</b> Deploy on the 5×5 Altar and press [R] to rotate conduit arrows! Collect 3 identical copies to auto-merge up to ★★★.'
+    ),
+    relics: pick(
+      '<b>【全局遺物】不佔祭壇格子、不佔人口上限！</b>類似《殺戮尖塔》遺物，獲得後常駐左側遺物欄，直接改寫全隊體質或金幣經濟規則。',
+      '<b>[Global Relics]</b> Take zero altar tiles and zero deploy cap! Permanent passive buffs for your entire team or economy.'
+    ),
+    equips: pick(
+      '<b>【單位裝備武器與格子刻印】不佔格子、不佔人口！</b>從戰利品取得後進入「待裝刻印背包」，點選單一戰鬥神明穿上強化（售出該神明時自動退還背包，永不浪費！）。',
+      '<b>[Unit Engravings]</b> Equip directly onto any combat god for huge power spikes (automatically refunded to your bag if you sell that god!).'
+    ),
+    altar_tiles: pick(
+      '<b>【神器祭壇格（發電機建築）】直接佔 1 格 5×5 祭壇！</b>本身 0 攻擊力、不吃裝備刻印，但擁有超強四向導流箭頭且吃「鍛造」神職倍增，是連通四周主力的核心樞紐！',
+      '<b>[Altar Relic Tiles]</b> Occupies 1 altar tile with 0 ATK, acting as a 4-way conduit engine (amplified by the Forge Domain!).'
+    ),
+    fates: pick(
+      '<b>【跨神系宿命彩蛋】</b>將神話中有歷史淵源的跨陣營神明同時（或相鄰）擺上祭壇，立即解鎖隱藏金色強效被動！',
+      '<b>[Mythic Fates]</b> Deploy iconic cross-pantheon pairings together (or adjacent) to trigger secret golden team passives!'
+    ),
   };
 
   let bodyHtml = '';
@@ -2295,21 +2549,23 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
     const list = DATA.units.filter(u => activeTab === 'altar_tiles' ? u.isRelicTile : !u.isRelicTile);
     bodyHtml = `<div class="codex-grid">${list.map(u => {
       const tm = TIER_META[u.tier || 1];
+      const uName = locUnitName(u);
+      const uPan = locUnitPantheon(u);
       const dStr = u.domains.map(id => {
         const dd = DATA.domains.find(x => x.id === id);
-        return `<span class="syn-badge" style="background:${dd.color};font-size:9.5px;padding:1px 5px;">${dd.name}</span>`;
+        return `<span class="syn-badge" style="background:${dd.color};font-size:9.5px;padding:1px 5px;">${locDomainName(dd)}</span>`;
       }).join(' ');
       return `
         <div class="codex-item" style="border-color:${tm.color}">
-          <img src="${getPortraitUrl(u.id)}" alt="${u.name}" />
+          <img src="${getPortraitUrl(u.id)}" alt="${uName}" />
           <div style="flex:1;min-width:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <b style="color:#FFD43B;font-size:14px;">${u.name}</b>
-              <span style="font-size:10px;font-weight:900;color:${tm.color};">${tm.label} · ${u.cost}G</span>
+              <b style="color:#FFD43B;font-size:14px;">${uName}</b>
+              <span style="font-size:10px;font-weight:900;color:${tm.color};">${locTierLabel(u.tier || 1, tm.label)} · ${u.cost}G</span>
             </div>
-            <div style="font-size:10.5px;color:${PANTHEON_COLORS[u.pantheon]};font-weight:800;margin:2px 0;">${u.pantheonName} ${dStr}</div>
-            <div style="font-size:11px;color:#38D9A9;line-height:1.35;">${u.abilityDesc}</div>
-            <div style="font-size:10.5px;color:#DFC9B8;margin-top:3px;">導流：${formatConduitDesc(u, 0)}</div>
+            <div style="font-size:10.5px;color:${PANTHEON_COLORS[u.pantheon]};font-weight:800;margin:2px 0;">${uPan} ${dStr}</div>
+            <div style="font-size:11px;color:#38D9A9;line-height:1.35;">${locUnitAbility(u)}</div>
+            <div style="font-size:10.5px;color:#DFC9B8;margin-top:3px;">${pick('導流：', 'Conduit: ')}${formatConduitDesc(u, 0)}</div>
           </div>
         </div>
       `;
@@ -2318,7 +2574,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
     const list = [
       ...DATA.spoils.filter(s => s.kind === 'global_relic'),
       ...DATA.sideBranches.map(b => b.rewardRelic).filter(Boolean),
-    ];
+    ].map(locSpoil);
     bodyHtml = `<div class="codex-grid">${list.map(r => `
       <div class="codex-item" style="border-color:${r.color};align-items:center;gap:10px;">
         <div class="item-ico-badge" style="border-color:${r.color};">${getItemIcon(r.id, r.color, 30)}</div>
@@ -2332,7 +2588,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
       </div>
     `).join('')}</div>`;
   } else if (activeTab === 'equips') {
-    const list = DATA.spoils.filter(s => s.kind === 'engrave');
+    const list = DATA.spoils.filter(s => s.kind === 'engrave').map(locSpoil);
     bodyHtml = `<div class="codex-grid">${list.map(e => `
       <div class="codex-item" style="border-color:${e.color};align-items:center;gap:10px;">
         <div class="item-ico-badge" style="border-color:${e.color};">${getItemIcon(e.id, e.color, 30)}</div>
@@ -2346,12 +2602,13 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
       </div>
     `).join('')}</div>`;
   } else {
-    bodyHtml = `<div class="codex-grid">${DATA.fates.map(f => {
-      const reqNames = f.require.map(id => DATA.unitsById[id]?.name || id).join(' ＋ ');
+    bodyHtml = `<div class="codex-grid">${DATA.fates.map(fRaw => {
+      const f = locFate(fRaw);
+      const reqNames = fRaw.require.map(id => locUnitName(DATA.unitsById[id]) || id).join(' + ');
       return `
         <div class="codex-item" style="border-color:#F59F00;flex-direction:column;gap:5px;">
           <b style="color:#FFD43B;font-size:15px;">★ ${f.name}</b>
-          <div style="font-size:11px;color:#38D9A9;font-weight:900;">配方：${reqNames}${f.requireAdjacent ? '（須相鄰）' : '（同場即可）'}</div>
+          <div style="font-size:11px;color:#38D9A9;font-weight:900;">${pick('配方：', 'Pair: ')}${reqNames}${fRaw.requireAdjacent ? pick('（須相鄰）', ' (Adjacent)') : pick('（同場即可）', ' (Any Tile)')}</div>
           <div style="font-size:12px;color:#FFF5EA;line-height:1.45;">${f.desc}</div>
         </div>
       `;
@@ -2360,8 +2617,8 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
 
   card.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2 style="color:#FFD43B;margin:0;">❖ 萬神圖鑑（本體 100% 無鎖全收錄）</h2>
-      <button class="btn-chunky" id="btnCloseCodex" style="background:#5C3A33;padding:7px 18px;">關閉 [ESC]</button>
+      <h2 style="color:#FFD43B;margin:0;">${pick('❖ 萬神圖鑑（本體 100% 無鎖全收錄）', '❖ Pantheon Codex')}</h2>
+      <button class="btn-chunky" id="btnCloseCodex" style="background:#5C3A33;padding:7px 18px;">${t('closeEsc', {}, '關閉 [ESC]')}</button>
     </div>
     <div class="codex-tabs">
       ${tabs.map(([id, lbl]) => `<button class="codex-tab ${id === activeTab ? 'active' : ''}" data-ctab="${id}">${lbl}</button>`).join('')}
@@ -2383,31 +2640,35 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
 
 function formatConduitSummaryHtml(report) {
   if (!report || (report.linkCount === 0 && report.bonusDmg === 0 && report.bonusShield === 0 && report.bonusHp === 0)) {
-    return `<div class="conduit-report-pill muted">本戰未觸發空間導流（提示：按 [R] 旋轉箭頭對準隊友即可疊加增幅！）</div>`;
+    return `<div class="conduit-report-pill muted">${pick('本戰未觸發空間導流（提示：按 [R] 旋轉箭頭對準隊友即可疊加增幅！）', 'No Spatial Conduits linked this battle (Tip: press [R] to aim arrows into allies!)')}</div>`;
   }
   const bits = [];
   if (report.bonusDmg > 0) {
-    const pct = report.dmgSharePct > 0 ? `（佔全隊輸出 ${report.dmgSharePct}%）` : '';
-    bits.push(`額外增傷 <b style="color:#FFD43B;">+${report.bonusDmg}</b>${pct}`);
+    const pct = report.dmgSharePct > 0 ? pick(`（佔全隊輸出 ${report.dmgSharePct}%）`, ` (${report.dmgSharePct}% of team DMG)`) : '';
+    bits.push(`${pick('額外增傷', 'Bonus DMG')} <b style="color:#FFD43B;">+${report.bonusDmg}</b>${pct}`);
   }
   if (report.bonusShield > 0) {
-    const pct = report.shieldBoostPct > 0 ? `（全隊坦度 +${report.shieldBoostPct}%）` : '';
-    bits.push(`導流護盾 <b style="color:#74C0FC;">+${report.bonusShield}</b>${pct}`);
+    const pct = report.shieldBoostPct > 0 ? pick(`（全隊坦度 +${report.shieldBoostPct}%）`, ` (+${report.shieldBoostPct}% team EHP)`) : '';
+    bits.push(`${pick('導流護盾', 'Shield')} <b style="color:#74C0FC;">+${report.bonusShield}</b>${pct}`);
   }
   if (report.bonusHp > 0) {
-    const pct = report.hpBoostPct > 0 ? `（全隊血量 +${report.hpBoostPct}%）` : '';
-    bits.push(`導流生命 <b style="color:#51CF66;">+${report.bonusHp}</b>${pct}`);
+    const pct = report.hpBoostPct > 0 ? pick(`（全隊血量 +${report.hpBoostPct}%）`, ` (+${report.hpBoostPct}% team HP)`) : '';
+    bits.push(`${pick('導流生命', 'Bonus HP')} <b style="color:#51CF66;">+${report.bonusHp}</b>${pct}`);
   }
   if (bits.length === 0) {
-    bits.push(`已串聯 <b style="color:#38D9A9;">${report.buffedAlliesCount || 1} 名隊友</b>提供空間增益`);
+    bits.push(pick(`已串聯 <b style="color:#38D9A9;">${report.buffedAlliesCount || 1} 名隊友</b>提供空間增益`, `Linked <b style="color:#38D9A9;">${report.buffedAlliesCount || 1} allies</b> with spatial buffs`));
   }
-  const hubDetail = report.topHubSummary ? `（${report.topHubSummary}）` : '';
-  const hub = report.topHubName ? ` ｜ 最佳樞紐：<b style="color:#38D9A9;">${report.topHubName}</b>${hubDetail}` : '';
-  const linkTag = report.linkCount > 0 ? `（${report.linkCount} 條連線生效）` : '';
-  return `<div class="conduit-report-pill">★ 空間導流${linkTag}：${bits.join(' · ')}${hub}</div>`;
+  const hubDetail = report.topHubSummary ? pick(`（${report.topHubSummary}）`, ` (${report.topHubSummary})`) : '';
+  const hub = report.topHubName ? ` ｜ ${pick('最佳樞紐：', 'Top Hub: ')}<b style="color:#38D9A9;">${report.topHubName}</b>${hubDetail}` : '';
+  const linkTag = report.linkCount > 0 ? pick(`（${report.linkCount} 條連線生效）`, ` (${report.linkCount} links)`) : '';
+  return `<div class="conduit-report-pill">★ ${pick('空間導流', 'Spatial Conduits')}${linkTag}${pick('：', ': ')}${bits.join(' · ')}${hub}</div>`;
 }
 
 function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
+  // Task 010A UX Fix #1: Never carry stale targeting banner into spoils/next wave!
+  state.targeting = null;
+  document.getElementById('targetingBanner')?.classList.remove('show');
+
   const modal = document.getElementById('modalOverlay');
   const card = document.getElementById('modalCard');
   card.classList.remove('wide');
@@ -2415,24 +2676,26 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
   const ownedRelicIds = new Set(state.globalRelics.map(r => r.id));
   const candidates = DATA.spoils.filter(s => s.kind !== 'global_relic' || !ownedRelicIds.has(s.id));
   const pool = fisherYatesShuffle(candidates).slice(0, 3);
-  const nextWave = DATA.waves[state.waveIndex] || DATA.waves[DATA.waves.length - 1];
+  const nextWave = locWave(DATA.waves[state.waveIndex] || DATA.waves[DATA.waves.length - 1]);
 
   const showLegend = isTutRunActive() && state.waveIndex <= 2;
   const spoilsLegendHtml = showLegend ? `
     <div class="spoils-legend">
-      <span><b style="color:#FFD43B;">全局遺物</b>：常駐全隊被動、不佔格子</span>
-      <span><b style="color:#FF922B;">單位刻印</b>：裝備給單一戰鬥神明，售出退還</span>
-      <span><b style="color:#38D9A9;">複製器</b>：複製場上任一神明 1★ 分身加速升星</span>
+      <span><b style="color:#FFD43B;">${pick('全局遺物', 'Global Relic')}</b>${pick('：常駐全隊被動、不佔格子', ': Permanent team passive, 0 tiles')}</span>
+      <span><b style="color:#FF922B;">${pick('單位刻印', 'Engraving')}</b>${pick('：裝備給單一戰鬥神明，售出退還', ': Equip onto 1 god, refunded on sell')}</span>
+      <span><b style="color:#38D9A9;">${pick('複製器', 'Duplicator')}</b>${pick('：複製場上任一神明 1★ 分身加速升星', ': Clones any unit into a 1★ copy')}</span>
     </div>` : '';
 
   card.innerHTML = `
-    <div style="color:#40C057;font-weight:900;font-size:13px;">WAVE CLEARED · ${goldSummaryText}（祭壇升級費 -2G！）</div>
-    <h2 style="color:#FFD43B;margin:6px 0 4px;">戰利品三選一（遺物 / 可指派刻印 / 複製器）</h2>
-    <div style="font-size:12px;color:#DFC9B8;">下一站：<b>${nextWave.act} — ${nextWave.title}</b></div>
+    <div style="color:#40C057;font-weight:900;font-size:13px;">WAVE CLEARED · ${goldSummaryText}${pick('（祭壇升級費 -2G！）', ' (Altar Upgrade -2G!)')}</div>
+    <h2 style="color:#FFD43B;margin:6px 0 4px;">${pick('戰利品三選一（遺物 / 可指派刻印 / 複製器）', 'Choose 1 of 3 Spoils (Relic / Engraving / Duplicator)')}</h2>
+    <div style="font-size:12px;color:#DFC9B8;">${pick('下一站：', 'Next Wave: ')}<b>${nextWave.act} — ${nextWave.title}</b></div>
     ${conduitReport ? formatConduitSummaryHtml(conduitReport) : ''}
     ${spoilsLegendHtml}
     <div class="spoils-grid">
-      ${pool.map((sp, i) => `
+      ${pool.map((spRaw, i) => {
+        const sp = locSpoil(spRaw);
+        return `
         <div class="spoil-card" data-sp="${i}" style="border-color:${sp.color}">
           <div>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
@@ -2444,9 +2707,9 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
             </div>
             <div style="font-size:12px;color:#DFC9B8;line-height:1.5;">${sp.desc}</div>
           </div>
-          <div class="shop-buy-bar" style="background:${sp.color}">選擇此戰利品</div>
-        </div>
-      `).join('')}
+          <div class="shop-buy-bar" style="background:${sp.color}">${pick('選擇此戰利品', 'Claim Spoil')}</div>
+        </div>`;
+      }).join('')}
     </div>
   `;
   modal.classList.add('show');
@@ -2497,23 +2760,35 @@ function applySpoil(sp) {
 // ============================================================================
 // REAL-TIME BATTLE + REACTIVE BOSS BANTER + THROTTLED HUD
 // ============================================================================
-function buildReactiveBanter(waveDef, boardState) {
-  if (!waveDef.isBoss) {
-    if (state.corruption >= 70) return `深淵低語迴盪：「侵蝕已達 ${state.corruption}%……連你的神明都在渴求鮮血與瘋狂！」`;
+function buildReactiveBanter(waveDefRaw, boardState) {
+  const waveDef = locWave(waveDefRaw);
+  if (!waveDefRaw.isBoss) {
+    if (state.corruption >= 70) {
+      return pick(
+        `深淵低語迴盪：「侵蝕已達 ${state.corruption}%……連你的神明都在渴求鮮血與瘋狂！」`,
+        `Abyssal Whisper: "Corruption at ${state.corruption}%... even your gods hunger for madness!"`
+      );
+    }
     return waveDef.banter || `${waveDef.act} — ${waveDef.title}`;
   }
   const ids = new Set(boardState.computedUnits.map(u => u.def.id));
   if (state.corruption >= 70) {
-    return '克蘇魯低語：「聽見你血管裡的潮聲了嗎？你以為在反抗我，其實正一步步成為新的拉萊耶！」';
+    return pick(
+      '克蘇魯低語：「聽見你血管裡的潮聲了嗎？你以為在反抗我，其實正一步步成為新的拉萊耶！」',
+      'Cthulhu whispers: "Hear the tide in your veins? You think you defy me—you are becoming the new R\'lyeh!"'
+    );
   }
   const named = [];
-  if (ids.has('herald_vessel')) named.push('我親手捏出的空殼');
-  if (ids.has('zeus')) named.push('宙斯的雷電');
-  if (ids.has('odin') || ids.has('thor')) named.push('阿斯加德的雷與長槍');
-  if (ids.has('ra') || ids.has('anubis')) named.push('杜阿特的烈日與天平');
-  if (ids.has('hades')) named.push('冥王的死氣');
+  if (ids.has('herald_vessel')) named.push(pick('我親手捏出的空殼', 'my own cast-off husk'));
+  if (ids.has('zeus')) named.push(pick('宙斯的雷電', 'Zeus\'s lightning'));
+  if (ids.has('odin') || ids.has('thor')) named.push(pick('阿斯加德的雷與長槍', 'Asgard\'s storm and spear'));
+  if (ids.has('ra') || ids.has('anubis')) named.push(pick('杜阿特的烈日與天平', 'Duat\'s sun and scales'));
+  if (ids.has('hades')) named.push(pick('冥王的死氣', 'Hades\'s death'));
   if (named.length > 0) {
-    return `克蘇魯低語：「${named.join('、')}？在拉萊耶的夢裡，你們全都是待吞的餘燼——回到深淵吧，叛徒！」`;
+    return pick(
+      `克蘇魯低語：「${named.join('、')}？在拉萊耶的夢裡，你們全都是待吞的餘燼——回到深淵吧，叛徒！」`,
+      `Cthulhu whispers: "${named.join(', ')}? Mere embers inside R'lyeh's dream—return to the deep, traitor!"`
+    );
   }
   return waveDef.banter;
 }
@@ -2555,13 +2830,18 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
     return;
   }
 
-  state.targeting = null;
+  // Task 010A UX Fix #1: Clear targeting mode AND immediately strip targeting banner/glow before battle!
+  if (state.targeting) {
+    state.targeting = null;
+    document.getElementById('targetingBanner')?.classList.remove('show');
+    renderAll();
+  }
   const isTutorialWave1 = isTutRunActive() && state.waveIndex === 0 && !isSideBranch;
   if (isTutorialWave1) {
     state.tutStep = 'wave1_done';
     // Spec C: Tutorial Wave 1 defaults strictly to 1x speed (no auto speedup)
     state.battleSpeed = 1;
-    document.getElementById('btnSpeed').textContent = '倍速：1x [X]';
+    document.getElementById('btnSpeed').textContent = t('speedBtn', { spd: 1 }, '倍速：1x [X]');
   }
   battleTutState = isTutorialWave1
     ? { active: true, prompted: false, reminded: false, readyAt: -1, used: false, hitHideAt: -1 }
@@ -2623,11 +2903,13 @@ function updateBattleHud(engine, force = false) {
 
   if (force || snap.zodiac !== engine.zodiacIndex) {
     snap.zodiac = engine.zodiacIndex;
-    document.getElementById('zodiacRibbon').innerHTML = DATA.zodiacs.map((z, i) => `
+    document.getElementById('zodiacRibbon').innerHTML = DATA.zodiacs.map((zRaw, i) => {
+      const z = locZodiac(zRaw);
+      return `
       <div class="zodiac-item ${i === engine.zodiacIndex ? 'active' : ''}">
         ${z.name}${i === engine.zodiacIndex ? ` · ${z.effect}` : ''}
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }
 
   const totalDmg = Math.max(1, engine.allies.reduce((s, a) => s + a.damageDealt, 0));
@@ -2637,17 +2919,17 @@ function updateBattleHud(engine, force = false) {
   if (force || snap.dpsKey !== dpsKey) {
     snap.dpsKey = dpsKey;
     const liveBits = [];
-    if (cRep.bonusDmg > 0) liveBits.push(`增傷 <b style="color:#FFD43B;">+${cRep.bonusDmg}</b>${cRep.dmgSharePct > 0 ? ` (${cRep.dmgSharePct}%)` : ''}`);
-    if (cRep.bonusShield > 0) liveBits.push(`護盾 <b style="color:#74C0FC;">+${cRep.bonusShield}</b>${cRep.shieldBoostPct > 0 ? ` (+${cRep.shieldBoostPct}%)` : ''}`);
-    if (cRep.bonusHp > 0) liveBits.push(`生命 <b style="color:#51CF66;">+${cRep.bonusHp}</b>${cRep.hpBoostPct > 0 ? ` (+${cRep.hpBoostPct}%)` : ''}`);
+    if (cRep.bonusDmg > 0) liveBits.push(`${pick('增傷', 'DMG')} <b style="color:#FFD43B;">+${cRep.bonusDmg}</b>${cRep.dmgSharePct > 0 ? ` (${cRep.dmgSharePct}%)` : ''}`);
+    if (cRep.bonusShield > 0) liveBits.push(`${pick('護盾', 'SHD')} <b style="color:#74C0FC;">+${cRep.bonusShield}</b>${cRep.shieldBoostPct > 0 ? ` (+${cRep.shieldBoostPct}%)` : ''}`);
+    if (cRep.bonusHp > 0) liveBits.push(`${pick('生命', 'HP')} <b style="color:#51CF66;">+${cRep.bonusHp}</b>${cRep.hpBoostPct > 0 ? ` (+${cRep.hpBoostPct}%)` : ''}`);
     const liveSummary = cRep.linkCount === 0 && liveBits.length === 0
-      ? `<div style="color:#A68F85;">尚未連線（整軍按 [R] 旋轉）</div>`
-      : `<div style="color:#FFF5EA;">${liveBits.length > 0 ? liveBits.join(' · ') : `已串聯 ${cRep.buffedAlliesCount || 1} 員提供空間增益`}</div>`;
+      ? `<div style="color:#A68F85;">${pick('尚未連線（整軍按 [R] 旋轉）', 'No links yet (Press [R] in prep)')}</div>`
+      : `<div style="color:#FFF5EA;">${liveBits.length > 0 ? liveBits.join(' · ') : pick(`已串聯 ${cRep.buffedAlliesCount || 1} 員提供空間增益`, `Buffing ${cRep.buffedAlliesCount || 1} linked allies`)}</div>`;
     const conduitLiveHtml = `
       <div style="margin-top:4px;padding:6px 8px;background:#241515;border:2px solid #5C3A33;border-radius:8px;font-size:11px;line-height:1.45;">
-        <div style="color:#FFD43B;font-weight:900;">★ 空間導流（${cRep.linkCount} 條連線）</div>
+        <div style="color:#FFD43B;font-weight:900;">★ ${pick(`空間導流（${cRep.linkCount} 條連線）`, `Conduits (${cRep.linkCount} links)`)}</div>
         ${liveSummary}
-        ${cRep.topHubName ? `<div style="color:#38D9A9;font-size:10.5px;">最佳樞紐：${cRep.topHubName}</div>` : ''}
+        ${cRep.topHubName ? `<div style="color:#38D9A9;font-size:10.5px;">${pick('最佳樞紐：', 'Top Hub: ')}${cRep.topHubName}</div>` : ''}
       </div>
     `;
     document.getElementById('dpsList').innerHTML = sorted.map(a => {
@@ -2655,7 +2937,7 @@ function updateBattleHud(engine, force = false) {
       return `
         <div>
           <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:900;">
-            <span>${a.def.name}</span><span style="color:#FFD43B">${a.damageDealt} (${pct}%)</span>
+            <span>${locUnitName(a.def)}</span><span style="color:#FFD43B">${a.damageDealt} (${pct}%)</span>
           </div>
           <div style="height:8px;background:#1B1011;border:2px solid #140B0C;border-radius:4px;overflow:hidden;">
             <div style="height:100%;width:${pct}%;background:${PANTHEON_COLORS[a.def.pantheon]}"></div>
@@ -2671,7 +2953,7 @@ function updateBattleHud(engine, force = false) {
   }
 
   document.getElementById('battleTimer').textContent = `${engine.time.toFixed(1)}s`;
-  const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
+  const av = locAvatar(AVATARS.find(a => a.id === state.avatarId) || AVATARS[0]);
   const snapBtn = document.getElementById('btnSnap');
   const snapFill = document.getElementById('snapFill');
   const snapLabel = document.getElementById('snapLabel');
@@ -2683,10 +2965,10 @@ function updateBattleHud(engine, force = false) {
       if (!battleTutState.prompted) {
         battleTutState.prompted = true;
         battleTutState.readyAt = engine.time;
-        setBattleTutPill('★ 充能完畢！按 [SPACE] 施放星使干預！');
+        setBattleTutPill(pick('★ 充能完畢！按 [SPACE] 施放星使干預！', '★ CHARGED! Press [SPACE] to cast Herald Snap!'));
       } else if (!battleTutState.reminded && engine.time - battleTutState.readyAt >= 6.0) {
         battleTutState.reminded = true;
-        setBattleTutPill('提醒：按鍵盤 [SPACE] 或點下方發光按鈕，立刻釋放星使干預！');
+        setBattleTutPill(pick('提醒：按鍵盤 [SPACE] 或點下方發光按鈕，立刻釋放星使干預！', 'Reminder: Press [SPACE] or click the glowing button below!'));
       }
     } else if (battleTutState.used && battleTutState.hitHideAt > 0 && engine.time >= battleTutState.hitHideAt) {
       battleTutState.hitHideAt = -1;
@@ -2697,11 +2979,11 @@ function updateBattleHud(engine, force = false) {
   if (engine.snapReady) {
     snapBtn.className = `snap-btn ready ${tutSnapPromptActive ? 'tut-highlight' : ''}`;
     snapLabel.textContent = engine.bossTelegraphTimer > 0
-      ? `★ 立刻按 [SPACE] 打斷克蘇魯大招！`
-      : `★ 星使干預：【${av.snapName}】 [SPACE · 就緒!]`;
+      ? t('snapReadyBoss', {}, '★ 立刻按 [SPACE] 打斷克蘇魯大招！')
+      : t('snapReady', { name: av.snapName }, `★ 星使干預：【${av.snapName}】 [SPACE · 就緒!]`);
   } else {
     snapBtn.className = 'snap-btn';
-    snapLabel.textContent = `星使干預：【${av.snapName}】 [SPACE] (${Math.floor(engine.snapEnergy)}%)`;
+    snapLabel.textContent = t('snapCharging', { name: av.snapName, pct: Math.floor(engine.snapEnergy) }, `星使干預：【${av.snapName}】 [SPACE] (${Math.floor(engine.snapEnergy)}%)`);
   }
 }
 
@@ -2727,7 +3009,10 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
     const totalGold = waveDef.rewardGold + interest + streakGold + relicGold;
     state.gold += totalGold;
     state.upgradeDiscount += 2;
-    const goldBreakdown = `+${totalGold}G (獎金${waveDef.rewardGold}${interest ? `+息${interest}` : ''}${streakGold ? `+連勝${streakGold}` : ''}${relicGold ? `+遺物${relicGold}` : ''})`;
+    const goldBreakdown = pick(
+      `+${totalGold}G (獎金${waveDef.rewardGold}${interest ? `+息${interest}` : ''}${streakGold ? `+連勝${streakGold}` : ''}${relicGold ? `+遺物${relicGold}` : ''})`,
+      `+${totalGold}G (Base ${waveDef.rewardGold}${interest ? `+Int ${interest}` : ''}${streakGold ? `+Streak ${streakGold}` : ''}${relicGold ? `+Relic ${relicGold}` : ''})`
+    );
 
     const isFinal = state.waveIndex >= DATA.waves.length - 1;
     if (isFinal) {
@@ -2737,28 +3022,49 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       if (tutJustFinished) markTutorialCompleted(false);
       const mvp = [...engine.allies].filter(a => !a.def.isRelicTile).sort((a, b) => b.damageDealt - a.damageDealt)[0];
       const ending = state.corruption >= 70
-        ? { tag: '深淵狂化結局', color: '#20C997', text: '克蘇魯倒下了——而深海的觸鬚正從你的祭壇重新生長。你殺死了舊主，卻成了諸神下一個恐懼的夢魘。' }
+        ? {
+            tag: pick('深淵狂化結局', 'ABYSSAL MADNESS ENDING'),
+            color: '#20C997',
+            text: pick(
+              '克蘇魯倒下了——而深海的觸鬚正從你的祭壇重新生長。你殺死了舊主，卻成了諸神下一個恐懼的夢魘。',
+              'Cthulhu falls—yet abyssal tentacles sprout anew from your altar. You slew your old master, only to become the pantheon\'s next nightmare.'
+            ),
+          }
         : state.corruption <= 30
-        ? { tag: '清明神性結局', color: '#FFD43B', text: '拉萊耶沉入死寂。你熄滅了體內最後一絲深淵餘燼——但星海彼端，盲目痴愚之源阿撒托斯的笛聲仍未停止（Act IV・待啟）。' }
-        : { tag: '裂界裁決結局', color: '#9775FA', text: '眾神的神力在你胸口達成危險的平衡。你不屬於奧林匹斯，也不再屬於深淵——你是萬界收斂唯一的裁決者。' };
+        ? {
+            tag: pick('清明神性結局', 'DIVINE CLARITY ENDING'),
+            color: '#FFD43B',
+            text: pick(
+              '拉萊耶沉入死寂。你熄滅了體內最後一絲深淵餘燼——但星海彼端，盲目痴愚之源阿撒托斯的笛聲仍未停止（Act IV・待啟）。',
+              'R\'lyeh sinks into silence. You extinguish the last ember of the abyss within—yet far across the stars, Azathoth\'s flutes still play (Act IV awaits).'
+            ),
+          }
+        : {
+            tag: pick('裂界裁決結局', 'RIFT ARBITER ENDING'),
+            color: '#9775FA',
+            text: pick(
+              '眾神的神力在你胸口達成危險的平衡。你不屬於奧林匹斯，也不再屬於深淵——你是萬界收斂唯一的裁決者。',
+              'Divine fire and abyssal ink lock in fragile balance within your chest. Neither Olympian nor Old One—you stand as the sole Arbiter of Convergence.'
+            ),
+          };
 
       card.innerHTML = `
         <div style="text-align:center;">
           <div style="font-size:12px;font-weight:900;color:${ending.color};letter-spacing:2px;">${ending.tag} · VICTORY</div>
-          <h1 style="color:#FFD43B;margin:6px 0;">逆弒成功：拉萊耶已沉默！</h1>
+          <h1 style="color:#FFD43B;margin:6px 0;">${pick('逆弒成功：拉萊耶已沉默！', 'VICTORY: R\'LYEH FALLS SILENT!')}</h1>
           <p style="color:#FFF5EA;font-size:13.5px;line-height:1.65;max-width:640px;margin:0 auto 14px;">${ending.text}</p>
-          ${tutJustFinished ? '<div style="color:#38D9A9;font-weight:900;font-size:13px;margin-bottom:10px;">★ 全部系統已解鎖，下一局自由構築！</div>' : ''}
+          ${tutJustFinished ? `<div style="color:#38D9A9;font-weight:900;font-size:13px;margin-bottom:10px;">${pick('★ 全部系統已解鎖，下一局自由構築！', '★ All systems unlocked—full freedom on your next run!')}</div>` : ''}
           <div class="stat-strip" style="margin-bottom:10px;">
-            <span style="color:#FFD43B">MVP：${mvp ? `${mvp.def.name} (${mvp.damageDealt}傷)` : '-'}</span>
-            <span style="color:#FF8787">最高單擊：${engine.maxSingleHit}</span>
-            <span style="color:#38D9A9">最終侵蝕：${state.corruption}%</span>
-            <span style="color:#74C0FC">祭壇 Lv.${state.altarLevel}</span>
+            <span style="color:#FFD43B">MVP: ${mvp ? `${locUnitName(mvp.def)} (${mvp.damageDealt})` : '-'}</span>
+            <span style="color:#FF8787">${pick('最高單擊：', 'Max Hit: ')}${engine.maxSingleHit}</span>
+            <span style="color:#38D9A9">${pick('最終侵蝕：', 'Corruption: ')}${state.corruption}%</span>
+            <span style="color:#74C0FC">${pick('祭壇', 'Altar')} Lv.${state.altarLevel}</span>
           </div>
           ${formatConduitSummaryHtml(engine.getConduitReport())}
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 30px;font-size:16px;">開啟新輪迴（換化身挑戰新流派！）</button>
-            <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 18px;font-size:13.5px;">複製本局數據 (JSON)</button>
-            ${getFeedbackFormUrl() ? '<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:10px 18px;font-size:13.5px;">✎ 提供意見</button>' : ''}
+            <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 30px;font-size:16px;">${pick('開啟新輪迴（換化身挑戰新流派！）', 'Start New Cycle (Try a New Vessel!)')}</button>
+            <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 18px;font-size:13.5px;">${pick('複製本局數據 (JSON)', 'Copy Run Data (JSON)')}</button>
+            ${getFeedbackFormUrl() ? `<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:10px 18px;font-size:13.5px;">${pick('✎ 提供意見', '✎ Give Feedback')}</button>` : ''}
           </div>
         </div>
       `;
@@ -2781,10 +3087,10 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       state.consolationClaimedWave = state.waveIndex;
       state.gold += 4;
       if (!state.shopFrozen) {
-        consolationNote = '（獲得 4G 整軍慰問金與 1 次免費刷新）';
+        consolationNote = pick('（獲得 4G 整軍慰問金與 1 次免費刷新）', '(+4G recovery gold & 1 free shop roll!)');
         rollShop(true);
       } else {
-        consolationNote = '（獲得 4G 整軍慰問金，並已保留凍結商店）';
+        consolationNote = pick('（獲得 4G 整軍慰問金，並已保留凍結商店）', '(+4G recovery gold; frozen shop preserved!)');
         renderAll();
       }
     } else {
@@ -2797,21 +3103,30 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
     }
     const tutJustFinished = dead && isTutRunActive();
     if (tutJustFinished) markTutorialCompleted(false);
+    const lWave = locWave(waveDef);
     const taunt = waveDef.isBoss
-      ? '克蘇魯冷笑：「殘次品終究會回到深海的夢裡。但普羅米修斯的火星……為何還不熄滅？」'
-      : `${waveDef.title} 擊潰了你的陣線——調整前排站位、按 [R] 重排空間導流或升級祭壇再戰！`;
+      ? pick(
+          '克蘇魯冷笑：「殘次品終究會回到深海的夢裡。但普羅米修斯的火星……為何還不熄滅？」',
+          'Cthulhu scoffs: "Defective husks return to the deep dream. Yet Prometheus\'s ember... why won\'t it die?"'
+        )
+      : pick(
+          `${lWave.title} 擊潰了你的陣線——別灰心，整軍後立刻再戰！`,
+          `${lWave.title} broke your formation—regroup and strike back!`
+        );
+    const coachTip = buildDefeatCoachingTip(getCurrentBoardState());
 
     card.innerHTML = `
       <div style="text-align:center;">
-        <h2 style="color:#FF8787;margin:8px 0;">${dead ? '星使容器碎裂' : '陣線潰敗 (-15 生命)'}</h2>
+        <h2 style="color:#FF8787;margin:8px 0;">${dead ? pick('星使容器碎裂', 'Herald Vessel Shattered') : pick('陣線潰敗 (-15 生命)', 'Formation Broken (-15 HP)')}</h2>
         <p style="color:#FFF5EA;font-size:13.5px;line-height:1.6;">${taunt}</p>
+        <div style="background:#221415;border:2px solid #FFD43B;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;color:#FFD43B;font-size:12.5px;font-weight:800;">★ ${coachTip}</div>
         ${formatConduitSummaryHtml(engine.getConduitReport())}
-        ${tutJustFinished ? '<p style="color:#38D9A9;font-weight:900;font-size:13px;">★ 全部系統已解鎖，下一局自由構築！</p>' : ''}
-        <p style="color:#DFC9B8;font-size:12px;">${consolationNote} 你的跨局支線進度皆已永久保留。</p>
+        ${tutJustFinished ? `<p style="color:#38D9A9;font-weight:900;font-size:13px;">${pick('★ 全部系統已解鎖，下一局自由構築！', '★ All systems unlocked—full freedom on your next run!')}</p>` : ''}
+        <p style="color:#DFC9B8;font-size:12px;">${consolationNote} ${pick('你的跨局支線進度皆已永久保留。', 'All cross-run Side Rift progress is saved.')}</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
-          <button class="btn-chunky" id="btnOk" style="background:#E03131;padding:10px 28px;font-size:15.5px;">${dead ? '重燃火種（選擇新化身）' : '返回祭壇整軍'}</button>
-          <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:9px 16px;font-size:13px;">複製本局數據 (JSON)</button>
-          ${getFeedbackFormUrl() ? '<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:9px 16px;font-size:13px;">✎ 提供意見</button>' : ''}
+          <button class="btn-chunky" id="btnOk" style="background:#E03131;padding:10px 28px;font-size:15.5px;">${dead ? pick('重燃火種（選擇新化身）', 'Rekindle Ember (New Run)') : pick('返回祭壇整軍', 'Return to Altar')}</button>
+          <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:9px 16px;font-size:13px;">${pick('複製本局數據 (JSON)', 'Copy Run Data (JSON)')}</button>
+          ${getFeedbackFormUrl() ? `<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:9px 16px;font-size:13px;">${pick('✎ 提供意見', '✎ Give Feedback')}</button>` : ''}
         </div>
       </div>
     `;
@@ -2832,38 +3147,39 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
 // ============================================================================
 document.getElementById('goldBadge').addEventListener('mousemove', (e) => {
   if (!tutAllows('interest')) {
-    showTooltip(`<div style="color:#FFD43B;font-weight:900;">神幣（${state.gold}G）</div><div style="margin-top:3px;">用於在下方商店招募神明、刷新商店或升級星界祭壇。</div>`, e);
+    showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick(`神幣（${state.gold}G）`, `Gold (${state.gold}G)`)}</div><div style="margin-top:3px;">${pick('用於在下方商店招募神明、刷新商店或升級星界祭壇。', 'Spend Gold to recruit gods, roll the shop, or upgrade your Astral Altar.')}</div>`, e);
     return;
   }
-  showTooltip(`<div style="color:#FFD43B;font-weight:900;">神殿利息機制</div><div style="margin-top:3px;">主線勝場時，每持有 10G 額外領 <b>+2G 利息</b>（上限 +6G，存滿 30G 吃滿！）。<br/>目前預估下場利息：<b>+${getInterestPreview()}G</b></div>`, e);
+  showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick('神殿利息機制', 'Temple Interest')}</div><div style="margin-top:3px;">${pick(`主線勝場時，每持有 10G 額外領 <b>+2G 利息</b>（上限 +6G，存滿 30G 吃滿！）。<br/>目前預估下場利息：<b>+${getInterestPreview()}G</b>`, `On main wave wins, earn <b>+2G interest</b> per 10G saved (max +6G at 30G).<br/>Next wave interest: <b>+${getInterestPreview()}G</b>`)}</div>`, e);
 });
 document.getElementById('goldBadge').addEventListener('mouseleave', hideTooltip);
 
 const corrTooltipHtml = () => {
   if (!tutAllows('corr')) {
-    return `<div style="color:#ADB5BD;font-weight:900;">深淵之血沉睡中</div><div style="margin-top:4px;">通過 Wave 1 抵達 Wave 2 後解鎖「深淵侵蝕調律」，可主動切換清明護盾流或高風險狂化流！</div>`;
+    return `<div style="color:#ADB5BD;font-weight:900;">${pick('深淵之血沉睡中', 'Abyssal Blood Dormant')}</div><div style="margin-top:4px;">${pick('通過 Wave 1 抵達 Wave 2 後解鎖「深淵侵蝕調律」，可主動切換清明護盾流或高風險狂化流！', 'Clear Wave 1 to unlock Corruption Tuning—choose between Clarity Shields or high-risk Madness!')}</div>`;
   }
-  const cur = state.corruption >= 70 ? '目前：【狂化】' : state.corruption > 30 ? '目前：【共鳴】' : '目前：【清明】';
-  return `<div style="color:#38D9A9;font-weight:900;">深淵侵蝕調律條（${cur} ${state.corruption}%）</div>
-    <div style="margin-top:4px;">• <b>0–30% 清明</b>：暴擊 +10%、護盾 +12%（穩健流）<br/>
-    • <b>31–69% 共鳴</b>：全隊攻擊 +12%（均衡期）<br/>
-    • <b>70–100% 狂化</b>：攻 +26%、速 +32%，但受傷害 +25%、盾療 -35%、每秒扣 3% 血！</div>
-    <div style="margin-top:4px;color:#FFD43B;">點左側 <b>[淨化-]</b> 或右側 <b>[+獻祭]</b> 每次花費 <b>3G</b> 調整 ±15%。</div>`;
+  const cur = state.corruption >= 70 ? pick('目前：【狂化】', 'State: [Madness]') : state.corruption > 30 ? pick('目前：【共鳴】', 'State: [Resonance]') : pick('目前：【清明】', 'State: [Clarity]');
+  return `<div style="color:#38D9A9;font-weight:900;">${pick(`深淵侵蝕調律條（${cur} ${state.corruption}%）`, `Abyssal Corruption (${cur} ${state.corruption}%)`)}</div>
+    <div style="margin-top:4px;">${pick(
+      '• <b>0–30% 清明</b>：暴擊 +10%、護盾 +12%（穩健流）<br/>• <b>31–69% 共鳴</b>：全隊攻擊 +12%（均衡期）<br/>• <b>70–100% 狂化</b>：攻 +26%、速 +32%，但受傷害 +25%、盾療 -35%、每秒扣 3% 血！',
+      '• <b>0–30% Clarity</b>: +10% Crit, +12% Shield (Safe)<br/>• <b>31–69% Resonance</b>: +12% Team ATK (Balanced)<br/>• <b>70–100% Madness</b>: +26% ATK, +32% SPD, but +25% DMG taken, -35% Heal/Shield, -3% HP/s!'
+    )}</div>
+    <div style="margin-top:4px;color:#FFD43B;">${pick('點左側 <b>[淨化-]</b> 或右側 <b>[+獻祭]</b> 每次花費 <b>3G</b> 調整 ±15%。', 'Click <b>[Purify-]</b> or <b>[+Sacrifice]</b> for <b>3G</b> to shift ±15%.')}</div>`;
 };
 document.getElementById('corrBadge').addEventListener('mousemove', (e) => showTooltip(corrTooltipHtml(), e));
 document.getElementById('corrBadge').addEventListener('mouseleave', hideTooltip);
 document.getElementById('btnCorrDown').addEventListener('mousemove', (e) => showTooltip(
-  `<div style="color:#51CF66;font-weight:900;">聖泉淨化（3G → 侵蝕 -15%）</div><div style="margin-top:3px;">壓低侵蝕至 <b>30% 以下</b>維持【清明】暴擊與聖盾加成，或解除狂化流血。</div>`, e
+  `<div style="color:#51CF66;font-weight:900;">${pick('聖泉淨化（3G → 侵蝕 -15%）', 'Purify (3G → -15% Corruption)')}</div><div style="margin-top:3px;">${pick('壓低侵蝕至 <b>30% 以下</b>維持【清明】暴擊與聖盾加成，或解除狂化流血。', 'Lower Corruption under <b>30%</b> for Clarity Crit & Shield bonuses.')}</div>`, e
 ));
 document.getElementById('btnCorrDown').addEventListener('mouseleave', hideTooltip);
 document.getElementById('btnCorrUp').addEventListener('mousemove', (e) => showTooltip(
-  `<div style="color:#B197FC;font-weight:900;">深淵獻祭（3G → 侵蝕 +15%）</div><div style="margin-top:3px;">主動推升侵蝕衝破 <b>70%【狂化】</b>觸發高攻高攻速玻璃大砲，並放大混沌神職與星使增幅！</div>`, e
+  `<div style="color:#B197FC;font-weight:900;">${pick('深淵獻祭（3G → 侵蝕 +15%）', 'Sacrifice (3G → +15% Corruption)')}</div><div style="margin-top:3px;">${pick('主動推升侵蝕衝破 <b>70%【狂化】</b>觸發高攻高攻速玻璃大砲，並放大混沌神職與星使增幅！', 'Push past <b>70% Madness</b> for huge ATK/SPD glass-cannon scaling!')}</div>`, e
 ));
 document.getElementById('btnCorrUp').addEventListener('mouseleave', hideTooltip);
 
 document.getElementById('avatarTag').addEventListener('mousemove', (e) => {
-  const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
-  showTooltip(`<div style="color:${av.color};font-weight:900;">${av.name} · ${av.title}</div><div style="margin-top:4px;"><b>[SPACE] ${av.snapName}</b>：${av.snapDesc}</div>`, e);
+  const av = locAvatar(AVATARS.find(a => a.id === state.avatarId) || AVATARS[0]);
+  showTooltip(`<div style="color:${av.color};font-weight:900;">${av.name} · ${av.title}</div><div style="margin-top:4px;"><b>[SPACE] ${av.snapName}</b>: ${av.snapDesc}</div>`, e);
 });
 document.getElementById('avatarTag').addEventListener('mouseleave', hideTooltip);
 
@@ -2872,7 +3188,8 @@ document.getElementById('btnUpgradeAltar').addEventListener('mousemove', (e) => 
   if (state.altarLevel >= 5) return;
   const nxt = getAltarConfig(state.altarLevel + 1);
   const oddsStr = nxt.tierOdds.map((p, i) => p > 0 ? `T${i + 1}:${Math.round(p * 100)}%` : null).filter(Boolean).join(' / ');
-  showTooltip(`<div style="color:#FFD43B;font-weight:900;">升級至祭壇 Lv.${nxt.level} (${getUpgradeCost()}G)</div><div style="margin-top:4px;">• 部署上限提升至 <b>${nxt.deployCap} 隻</b><br/>• 開放祭壇空間：<b>${nxt.label}</b><br/>• 嚴格分桶神階機率：<b>${oddsStr}</b><br/>• 每贏一場主線升級費自動 -2G</div>`, e);
+  const nxtLbl = locAltarLabel(nxt.level, nxt.label);
+  showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick(`升級至祭壇 Lv.${nxt.level} (${getUpgradeCost()}G)`, `Upgrade Altar to Lv.${nxt.level} (${getUpgradeCost()}G)`)}</div><div style="margin-top:4px;">${pick(`• 部署上限提升至 <b>${nxt.deployCap} 隻</b><br/>• 開放祭壇空間：<b>${nxtLbl}</b><br/>• 嚴格分桶神階機率：<b>${oddsStr}</b><br/>• 每贏一場主線升級費自動 -2G`, `• Deploy Cap: <b>${nxt.deployCap} units</b><br/>• Unlocked Grid: <b>${nxtLbl}</b><br/>• Shop Tier Odds: <b>${oddsStr}</b><br/>• Cost drops -2G after every main wave win`)}</div>`, e);
 });
 document.getElementById('btnUpgradeAltar').addEventListener('mouseleave', hideTooltip);
 
@@ -2883,15 +3200,15 @@ document.getElementById('btnEngraveBag').onclick = () => {
 };
 document.getElementById('btnEngraveBag').addEventListener('mousemove', (e) => {
   if (state.engraveBag.length === 0) return;
-  const listHtml = state.engraveBag.map((sp, i) => `<div>${i + 1}. <b style="color:${sp.color}">${sp.name}</b> — ${sp.desc}</div>`).join('');
-  showTooltip(`<div style="color:#FFD43B;font-weight:900;">待裝備刻印背包 (${state.engraveBag.length})</div><div style="margin-top:4px;">${listHtml}</div>`, e);
+  const listHtml = state.engraveBag.map((spRaw, i) => { const sp = locSpoil(spRaw); return `<div>${i + 1}. <b style="color:${sp.color}">${sp.name}</b> — ${sp.desc}</div>`; }).join('');
+  showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick(`待裝備刻印背包 (${state.engraveBag.length})`, `Engraving Bag (${state.engraveBag.length})`)}</div><div style="margin-top:4px;">${listHtml}</div>`, e);
 });
 document.getElementById('btnEngraveBag').addEventListener('mouseleave', hideTooltip);
 
 document.getElementById('banishBadge').style.cursor = 'help';
 document.getElementById('banishBadge').addEventListener('mousemove', (e) => {
-  const names = [...state.banishedIds].map(id => DATA.unitsById[id]?.name || id);
-  showTooltip(`<div style="color:#FFD43B;font-weight:900;">本局已封印單位 (${names.length})</div><div style="margin-top:4px;">${names.length > 0 ? names.join('、') : '尚未封印任何單位（點擊商店卡右上「封」即可驅逐）'}</div>`, e);
+  const names = [...state.banishedIds].map(id => locUnitName(DATA.unitsById[id]) || id);
+  showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick(`本局已封印單位 (${names.length})`, `Banished Units (${names.length})`)}</div><div style="margin-top:4px;">${names.length > 0 ? names.join(', ') : pick('尚未封印任何單位（點擊商店卡右上「封」即可驅逐）', 'None yet (click "Ban" on a shop card to remove it from the pool)')}</div>`, e);
 });
 document.getElementById('banishBadge').addEventListener('mouseleave', hideTooltip);
 
@@ -2905,6 +3222,13 @@ document.getElementById('modalOverlay').addEventListener('click', (e) => {
     renderTutGuideBar();
   }
 });
+document.getElementById('btnTitleLang').onclick = () => {
+  sfx.ensure();
+  setLang(isEn() ? 'zh-TW' : 'en');
+  applyStaticI18n();
+  renderAll();
+  showTitleScreen();
+};
 document.getElementById('btnTitleStart').onclick = () => { sfx.ensure(); showStoryPrologue(); };
 document.getElementById('btnTitleContinue').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); renderTutGuideBar(); };
 document.getElementById('btnTitleCodex').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); showCodexModal('gods', true); };
@@ -2938,7 +3262,7 @@ document.getElementById('btnSandbox').onclick = () => {
 document.getElementById('btnAudio').onclick = () => { sfx.setMuted(!sfx.muted); if (!sfx.muted) sfx.ensure(); renderAll(); };
 document.getElementById('btnSpeed').onclick = (e) => {
   state.battleSpeed = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
-  e.target.textContent = `倍速：${state.battleSpeed}x [X]`;
+  e.target.textContent = t('speedBtn', { spd: state.battleSpeed }, `倍速：${state.battleSpeed}x [X]`);
 };
 document.getElementById('btnSnap').onclick = triggerPlayerSnap;
 
@@ -2984,7 +3308,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && !state.battleEngine.finished) { e.preventDefault(); triggerPlayerSnap(); }
     else if (e.code === 'KeyX') {
       state.battleSpeed = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
-      document.getElementById('btnSpeed').textContent = `倍速：${state.battleSpeed}x [X]`;
+      document.getElementById('btnSpeed').textContent = t('speedBtn', { spd: state.battleSpeed }, `倍速：${state.battleSpeed}x [X]`);
     }
     return;
   }
@@ -3022,15 +3346,17 @@ loadData().then(() => {
   const prefs = loadGamePrefs();
   if ([1, 2, 3].includes(prefs.defaultBattleSpeed)) {
     state.battleSpeed = prefs.defaultBattleSpeed;
-    document.getElementById('btnSpeed').textContent = `倍速：${state.battleSpeed}x [X]`;
   }
+  applyStaticI18n();
   if (!tryRestoreActiveRun()) {
     initNewRun('prometheus');
+  } else {
+    renderAll();
   }
   showTitleScreen();
 }).catch((err) => {
   const hint = window.location.protocol === 'file:'
-    ? '請勿直接雙擊 file:// 開啟，請雙擊「啟動遊戲_Windows.bat」或執行 node server.js 開啟 http://127.0.0.1:8080/'
+    ? pick('請勿直接雙擊 file:// 開啟，請雙擊「啟動遊戲_Windows.bat」或執行 node server.js 開啟 http://127.0.0.1:8080/', 'Do not open via file:// — run node server.js or launch 啟動遊戲_Windows.bat and open http://127.0.0.1:8080/')
     : (err?.message || String(err));
   if (window.__showCrashOverlay) window.__showCrashOverlay(hint);
 });
