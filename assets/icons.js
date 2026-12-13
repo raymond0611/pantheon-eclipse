@@ -50,3 +50,23 @@ export function getDomainIcon(domainId, color = '#FFD43B', size = 16) {
   const path = (DOMAIN_PATHS[domainId] || DOMAIN_PATHS.arcane).replaceAll('COLOR', color);
   return wrap(path, size, 'dom-ico');
 }
+
+// Bespoke Thick-Ink Cel-Shaded SVG Icons for ALL 11 Global Relics, Engravings & Consumables!
+const ITEM_PATHS = {
+  golden_fleece:     `<path d="M5 10C4 7 6.5 4.5 9.5 5C10.5 3.5 13.5 3.5 14.5 5C17.5 4.5 20 7 19 10C20.5 12 19 15 17 15.5V19.5H13.5V17H10.5V19.5H7V15.5C5 15 3.5 12 5 10Z" fill="#FFD43B" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="10.5" r="1.4" fill="#FFF5EA"/><circle cx="14.5" cy="9.5" r="1.2" fill="#FFF5EA"/>`,
+  cornucopia:        `<path d="M5 17C5 12 9 7 17 5C19 7 18.5 11.5 14.5 14.5C11.5 16.8 8.5 18 5 17Z" fill="#F59F00" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/><circle cx="15.5" cy="8.5" r="2.2" fill="#FFD43B" stroke="#140B0C" stroke-width="1.5"/><circle cx="18.5" cy="10.8" r="2" fill="#FF6B6B" stroke="#140B0C" stroke-width="1.5"/><circle cx="17.5" cy="14" r="1.8" fill="#51CF66" stroke="#140B0C" stroke-width="1.5"/>`,
+  pandora_box:       `<rect x="4" y="9" width="16" height="11" rx="2" fill="#7950F2" stroke="#140B0C" stroke-width="2"/><path d="M3 9L6 4.5H18L21 9H3Z" fill="#9775FA" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/><path d="M12 9V20" stroke="#FFD43B" stroke-width="2.2"/><circle cx="12" cy="14" r="2.2" fill="#FFD43B" stroke="#140B0C" stroke-width="1.6"/><path d="M10 4.5L12 2L14 4.5" stroke="#38D9A9" stroke-width="2" stroke-linecap="round"/>`,
+  book_of_dead:      `<path d="M5 4H17.5C18.6 4 19.5 4.9 19.5 6V20H6.5C5.4 20 4.5 19.1 4.5 18V4.5Z" fill="#E67700" stroke="#140B0C" stroke-width="2"/><path d="M12 7.5A2.2 2.2 0 1 1 12 11.9A2.2 2.2 0 1 1 12 7.5ZM12 12V17M9.5 14H14.5" stroke="#FFD43B" stroke-width="2" stroke-linecap="round"/>`,
+  zeus_bolt_equip:   `<path d="M15.5 2L5.5 12.5H11.5L9.5 22L19.5 11H13.5L15.5 2Z" fill="#FFD43B" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/><path d="M14 5L9 11.5" stroke="#FFF9DB" stroke-width="1.5" stroke-linecap="round"/>`,
+  scarab_cartouche:  `<rect x="6" y="3" width="12" height="18" rx="6" fill="#FF922B" stroke="#140B0C" stroke-width="2"/><circle cx="12" cy="8" r="2.3" fill="#FFD43B" stroke="#140B0C" stroke-width="1.5"/><ellipse cx="12" cy="14" rx="3.4" ry="3.8" fill="#140B0C"/><path d="M12 10.5V17.5M8.5 13H15.5" stroke="#FFD43B" stroke-width="1.4"/>`,
+  norse_rune_fury:   `<polygon points="12,2.5 20,7.2 20,16.8 12,21.5 4,16.8 4,7.2" fill="#15AABF" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/><path d="M10 6.5V17.5M10 11L15 7.5M10 12.5L15.5 16.5" stroke="#E3FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`,
+  astral_duplicator: `<rect x="3.5" y="7.5" width="11.5" height="13" rx="2.2" fill="#0CA678" stroke="#140B0C" stroke-width="2"/><rect x="9" y="3.5" width="11.5" height="13" rx="2.2" fill="#63E6BE" stroke="#140B0C" stroke-width="2"/><path d="M14.7 7.5V12.5M12.2 10H17.2" stroke="#140B0C" stroke-width="2" stroke-linecap="round"/>`,
+  hades_helm:        `<path d="M5 13C5 7.8 8.2 4.5 12 4.5C15.8 4.5 19 7.8 19 13V19.5L15 17.5L12 19.5L9 17.5L5 19.5V13Z" fill="#7950F2" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 12.5H11M13 12.5H15.5" stroke="#38D9A9" stroke-width="2.2" stroke-linecap="round"/><path d="M7 5L5 2.5M17 5L19 2.5" stroke="#D0BFFF" stroke-width="2.2" stroke-linecap="round"/>`,
+  draupnir_ring:     `<circle cx="12" cy="12" r="7.2" fill="none" stroke="#140B0C" stroke-width="5.2"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="#FFD43B" stroke-width="2.8"/><circle cx="12" cy="4.8" r="2.2" fill="#66D9E8" stroke="#140B0C" stroke-width="1.5"/>`,
+  maat_scales:       `<path d="M12 4V19.5M5.5 8H18.5M8 19.5H16" stroke="#FFD43B" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 8L3.5 13.5H7.5L5.5 8ZM18.5 8L16.5 13.5H20.5L18.5 8Z" fill="#F59F00" stroke="#140B0C" stroke-width="1.7" stroke-linejoin="round"/>`,
+};
+
+export function getItemIcon(itemId, color = '#FFD43B', size = 28) {
+  const path = ITEM_PATHS[itemId] || `<path d="M12 3L15 9.5L21.5 12L15 14.5L12 21L9 14.5L2.5 12L9 9.5L12 3Z" fill="${color}" stroke="#140B0C" stroke-width="2"/>`;
+  return wrap(path, size, 'item-ico');
+}

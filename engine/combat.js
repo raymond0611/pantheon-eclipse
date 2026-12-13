@@ -404,6 +404,7 @@ export class BattleEngine {
     // Zodiac & Chronos timers
     this.zodiacIndex = 0;
     this.zodiacTimer = 0;
+    this.openingZodiacAnnounced = false;
     this.chronosTimer = 0;
     const arcaneSpeed = 1 + (boardState.domainValMap?.arcane || 0);
     this.zodiacInterval = Math.max(2.0, 5.0 / (arcaneSpeed + (boardState.totalZodiacHaste || 0)));
@@ -489,6 +490,7 @@ export class BattleEngine {
   }
 
   getActiveZodiac() {
+    if (this.zodiacIndex < 0) return null;
     return this.zodiacsDef[this.zodiacIndex % this.zodiacsDef.length];
   }
 
@@ -623,7 +625,12 @@ export class BattleEngine {
       return;
     }
 
-    // 1. Zodiac Wheel Rotation
+    // 1. Zodiac Wheel Rotation (visual opening reveal for Aries at t=0.9s so it never collides with battle intro!)
+    if (!this.openingZodiacAnnounced && this.time >= 0.9) {
+      this.openingZodiacAnnounced = true;
+      const z0 = this.getActiveZodiac();
+      if (z0) this.fxEvents.push({ type: 'zodiacShift', zodiac: z0 });
+    }
     this.zodiacTimer += dt;
     if (this.zodiacTimer >= this.zodiacInterval) {
       this.zodiacTimer -= this.zodiacInterval;
@@ -743,7 +750,7 @@ export class BattleEngine {
       if (u.atk <= 0 || u.atkSpeed <= 0) continue;
 
       const slowFactor = Math.max(0.30, 1 - (u.slowPct || 0));
-      const zodiacSpd = (u.side === 'player' && z.id === 'aries') ? 1.30 : 1.0;
+      const zodiacSpd = (u.side === 'player' && z?.id === 'aries') ? 1.30 : 1.0;
 
       // War Domain: scales BOTH atk AND atkSpeed by missing HP!
       let warSpdMult = 1.0;
@@ -835,7 +842,7 @@ export class BattleEngine {
     }
 
     const critRate = attacker.side === 'player'
-      ? (activeZodiac.id === 'leo' ? 1.0 : attacker.critChance)
+      ? (activeZodiac?.id === 'leo' ? 1.0 : attacker.critChance)
       : 0.06;
     const isCrit = Math.random() < critRate;
     const dmg = Math.round(baseDmg * (isCrit ? (attacker.critMult || 1.65) : 1.0));
@@ -874,7 +881,7 @@ export class BattleEngine {
       if (this.boardState.domainTierMap?.plague >= 1) {
         poisonToAdd += this.boardState.domainValMap.plague || 10;
       }
-      if (activeZodiac.id === 'scorpio') poisonToAdd += 12;
+      if (activeZodiac?.id === 'scorpio') poisonToAdd += 12;
       if (poisonToAdd > 0 && target.alive) {
         target.poisonStacks += poisonToAdd;
         target.healingReduced = 0.50;

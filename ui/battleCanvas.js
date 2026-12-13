@@ -12,15 +12,72 @@ const ARENA_BG_PATHS = {
   egypt: './assets/bg/arena_egypt.jpg',
   cthulhu: './assets/bg/arena_rlyeh.jpg',
 };
+
+// All 12 Authentic Astronomical Zodiac Constellation Star Maps (normalized [-1..1] coords + edges)
+const ZODIAC_CONSTELLATIONS = {
+  aries: {
+    stars: [[-0.72, -0.35], [-0.15, -0.18], [0.42, 0.08], [0.76, 0.42]],
+    edges: [[0, 1], [1, 2], [2, 3]],
+  },
+  taurus: {
+    stars: [[-0.85, -0.58], [-0.28, -0.12], [-0.02, 0.14], [0.24, -0.08], [0.82, -0.46], [0.10, 0.58], [-0.36, 0.48]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [1, 6]],
+  },
+  gemini: {
+    stars: [[-0.45, -0.78], [0.35, -0.72], [-0.55, -0.22], [-0.22, -0.15], [0.22, -0.12], [0.58, -0.18], [-0.52, 0.65], [-0.12, 0.68], [0.24, 0.66], [0.60, 0.62]],
+    edges: [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [3, 4], [2, 6], [3, 7], [4, 8], [5, 9]],
+  },
+  cancer: {
+    stars: [[-0.08, -0.76], [0.00, -0.10], [-0.58, 0.62], [0.56, 0.56], [-0.45, -0.45]],
+    edges: [[0, 1], [1, 2], [1, 3], [1, 4]],
+  },
+  leo: {
+    stars: [[-0.52, -0.68], [-0.26, -0.76], [-0.16, -0.48], [-0.34, -0.24], [-0.18, 0.05], [-0.38, 0.36], [0.32, -0.06], [0.82, 0.14], [0.36, 0.42]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [4, 6], [6, 7], [7, 8], [8, 5], [6, 8]],
+  },
+  virgo: {
+    stars: [[-0.74, -0.35], [-0.32, -0.28], [0.08, -0.48], [0.45, -0.12], [0.06, 0.16], [-0.38, 0.12], [0.68, 0.46], [-0.62, 0.56]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 1], [3, 6], [5, 7]],
+  },
+  libra: {
+    stars: [[0.00, -0.72], [-0.66, -0.05], [0.66, -0.08], [-0.38, 0.64], [0.42, 0.62]],
+    edges: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4]],
+  },
+  scorpio: {
+    stars: [[-0.78, -0.58], [-0.64, -0.25], [-0.74, 0.08], [-0.36, -0.22], [-0.04, -0.12], [0.22, 0.14], [0.34, 0.52], [0.62, 0.72], [0.84, 0.50], [0.76, 0.24]],
+    edges: [[0, 3], [1, 3], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9]],
+  },
+  sagittarius: {
+    stars: [[-0.58, -0.10], [-0.15, -0.68], [0.26, -0.16], [0.68, -0.42], [0.58, 0.28], [0.16, 0.46], [-0.34, 0.42]],
+    edges: [[0, 1], [1, 2], [2, 5], [5, 6], [6, 0], [2, 3], [3, 4], [4, 5]],
+  },
+  capricorn: {
+    stars: [[-0.78, -0.42], [-0.20, -0.22], [0.76, -0.48], [0.46, 0.24], [-0.06, 0.58], [-0.52, 0.22]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]],
+  },
+  aquarius: {
+    stars: [[-0.58, -0.55], [-0.12, -0.42], [0.18, -0.64], [0.34, -0.26], [0.02, 0.08], [-0.42, 0.36], [0.38, 0.32], [0.68, 0.66], [-0.18, 0.70]],
+    edges: [[0, 1], [1, 2], [1, 3], [1, 4], [4, 5], [4, 6], [6, 7], [5, 8]],
+  },
+  pisces: {
+    stars: [[-0.76, -0.48], [-0.52, -0.62], [-0.42, -0.34], [-0.66, -0.22], [-0.28, 0.08], [0.02, 0.58], [0.44, 0.16], [0.76, -0.36]],
+    edges: [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [4, 5], [5, 6], [6, 7]],
+  },
+};
 const arenaBgCache = new Map();
 function getArenaBg(realm) {
   const key = ARENA_BG_PATHS[realm] ? realm : 'greek';
   if (!arenaBgCache.has(key)) {
     const img = new Image();
     img.src = ARENA_BG_PATHS[key];
+    if (img.decode) img.decode().catch(() => {});
     arenaBgCache.set(key, img);
   }
   return arenaBgCache.get(key);
+}
+// Eagerly preload all 4 biome arena backdrops so Frame 1 of battle renders with ZERO delay!
+export function preloadArenaBackdrops() {
+  for (const key of Object.keys(ARENA_BG_PATHS)) getArenaBg(key);
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -46,6 +103,7 @@ export class BattleCanvasRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    preloadArenaBackdrops();
     this.reset();
   }
 
@@ -56,6 +114,9 @@ export class BattleCanvasRenderer {
     this.slashes = [];
     this.popups = [];
     this.bursts = [];
+    this.hpTrails = new Map(); // Task 005: Delayed white hit-trail per unit uid!
+    this.zodiacBanner = null; // Sleek top-center non-blocking Zodiac activation banner!
+    this.zodiacStarMap = null; // Ethereal background constellation star-chart in center sky!
     this.screenFlash = 0;
     this.screenFlashColor = '#FFD43B';
     this.hitstop = 0;
@@ -141,10 +202,44 @@ export class BattleCanvasRenderer {
         this.screenFlash = 0.28;
         this.screenFlashColor = '#20C997';
       } else if (fx.type === 'zodiacShift') {
-        // Subtle sound + soft tint pulse — NO screen-blocking canvas banner or wireframe lines!
+        // Sleek top-center activation banner + localized star glints (ZERO screen-covering wireframe lines!)
         if (sfx) sfx.playZodiac();
-        this.screenFlash = 0.12;
-        this.screenFlashColor = fx.zodiac?.color || '#FFD43B';
+        const col = fx.zodiac?.color || '#FFD43B';
+        this.screenFlash = 0.16;
+        this.screenFlashColor = col;
+        this.zodiacBanner = {
+          name: fx.zodiac?.name || '星象輪轉',
+          effect: fx.zodiac?.effect || '',
+          color: col,
+          life: 1.75,
+          maxLife: 1.75,
+        };
+        this.zodiacStarMap = {
+          id: fx.zodiac?.id || 'leo',
+          color: col,
+          life: 2.5,
+          maxLife: 2.5,
+        };
+        const targets = engine.allies.filter(a => a.alive && !a.def?.isRelicTile);
+        for (const u of targets) {
+          const up = this.unitCoords.get(u.uid);
+          if (!up) continue;
+          for (let k = 0; k < 2; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 38 + Math.random() * 62;
+            pushCapped(this.particles, {
+              x: up.x + (Math.random() - 0.5) * 28,
+              y: up.y + (Math.random() - 0.5) * 28,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 24,
+              r: 4.2,
+              color: col,
+              shape: 'diamond',
+              life: 0.55,
+              maxLife: 0.55,
+            }, 42);
+          }
+        }
       } else if (fx.type === 'solarDetonate') {
         const p = this.unitCoords.get(fx.targetUid);
         if (p) {
@@ -209,16 +304,22 @@ export class BattleCanvasRenderer {
             : fx.isDot ? (fx.element === 'solar' ? '#FFA94D' : '#69DB7C')
             : fx.isCrit ? '#FFD43B'
             : fx.element === 'eldritch' ? '#38D9A9' : '#FFFFFF';
+          const amt = fx.amount || 0;
+          const fontSize = fx.isDot ? 12
+            : fx.isExecute ? 26
+            : fx.isCrit ? (amt >= 220 ? 28 : amt >= 110 ? 25 : 22)
+            : (amt >= 220 ? 22 : amt >= 110 ? 19 : amt >= 55 ? 16.5 : 14.5);
           pushCapped(this.popups, {
             x: p.x + (Math.random() - 0.5) * 30,
             y: Math.max(28, p.y - 34),
-            vy: fx.isCrit ? -66 : (fx.isDot ? -26 : -44),
+            vy: fx.isCrit ? -68 : (fx.isDot ? -26 : -44),
             text,
+            fontSize,
             isCrit: fx.isCrit || fx.isExecute,
             isDot: !!fx.isDot,
-            color,
-            life: fx.isDot ? 0.50 : 0.78,
-            maxLife: fx.isDot ? 0.50 : 0.78,
+            color: fx.isCrit ? '#FFE066' : color,
+            life: fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78),
+            maxLife: fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78),
           }, 28);
           if (sfx && !fx.isDot && fx.amount > 0) sfx.playHit(fx.combo || 1, fx.isCrit);
           if (!fx.isDot) {
@@ -319,6 +420,84 @@ export class BattleCanvasRenderer {
     ctx.setLineDash([10, 8]);
     ctx.beginPath(); ctx.moveTo(w * 0.53, 24); ctx.lineTo(w * 0.53, h - 24); ctx.stroke();
     ctx.setLineDash([]);
+
+    // Ethereal Center Constellation Star-Chart (drawn BEHIND units — zero clutter, pure mythic aura!)
+    if (this.zodiacStarMap) {
+      this.zodiacStarMap.life -= rawDt;
+      if (this.zodiacStarMap.life <= 0) {
+        this.zodiacStarMap = null;
+      } else {
+        const zm = this.zodiacStarMap;
+        const chart = ZODIAC_CONSTELLATIONS[zm.id] || ZODIAC_CONSTELLATIONS.leo;
+        const age = zm.maxLife - zm.life;
+        const fadeIn = Math.min(1, age / 0.28);
+        const fadeOut = Math.min(1, zm.life / 0.65);
+        const env = Math.min(fadeIn, fadeOut);
+        const cx = w * 0.52;
+        const cy = h * 0.49;
+        const radius = 152 * (0.90 + 0.14 * (age / zm.maxLife));
+
+        ctx.save();
+        // Soft celestial nebula aura
+        const aura = ctx.createRadialGradient(cx, cy, 12, cx, cy, radius * 1.25);
+        aura.addColorStop(0, zm.color);
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = env * 0.16;
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(cx, cy, radius * 1.25, 0, Math.PI * 2); ctx.fill();
+
+        // Delicate slowly-rotating outer astrolabe ring
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(age * 0.12);
+        ctx.globalAlpha = env * 0.16;
+        ctx.strokeStyle = zm.color;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, radius * 1.06, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // Constellation connecting star-lines
+        ctx.globalAlpha = env * 0.38;
+        ctx.strokeStyle = zm.color;
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (const [aIdx, bIdx] of chart.edges) {
+          const sa = chart.stars[aIdx];
+          const sb = chart.stars[bIdx];
+          ctx.moveTo(cx + sa[0] * radius, cy + sa[1] * radius);
+          ctx.lineTo(cx + sb[0] * radius, cy + sb[1] * radius);
+        }
+        ctx.stroke();
+
+        // Glowing 4-point star nodes
+        for (let i = 0; i < chart.stars.length; i++) {
+          const sxp = cx + chart.stars[i][0] * radius;
+          const syp = cy + chart.stars[i][1] * radius;
+          const rStar = i === 0 ? 7.5 : 5.2;
+          ctx.globalAlpha = env * 0.30;
+          ctx.fillStyle = zm.color;
+          ctx.beginPath(); ctx.arc(sxp, syp, rStar * 1.7, 0, Math.PI * 2); ctx.fill();
+
+          ctx.globalAlpha = env * 0.72;
+          ctx.fillStyle = '#FFF9DB';
+          ctx.beginPath();
+          ctx.moveTo(sxp, syp - rStar);
+          ctx.lineTo(sxp + rStar * 0.30, syp - rStar * 0.30);
+          ctx.lineTo(sxp + rStar, syp);
+          ctx.lineTo(sxp + rStar * 0.30, syp + rStar * 0.30);
+          ctx.lineTo(sxp, syp + rStar);
+          ctx.lineTo(sxp - rStar * 0.30, syp + rStar * 0.30);
+          ctx.lineTo(sxp - rStar, syp);
+          ctx.lineTo(sxp - rStar * 0.30, syp - rStar * 0.30);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
 
     // Soft Radial Energy Bursts (replaces harsh giant wireframe ovals!)
     for (let i = this.bursts.length - 1; i >= 0; i--) {
@@ -453,8 +632,34 @@ export class BattleCanvasRenderer {
       roundRect(ctx, bx, by, bw, bh, 3); ctx.fill();
 
       const hpPct = Math.max(0, Math.min(1, u.hp / u.maxHp));
+      // Task 005: Smooth delayed white damage trail so every hit visibly carves the HP bar!
+      const prevTrail = this.hpTrails.has(u.uid) ? this.hpTrails.get(u.uid) : hpPct;
+      const nextTrail = prevTrail > hpPct ? Math.max(hpPct, prevTrail - dt * 0.42) : hpPct;
+      this.hpTrails.set(u.uid, nextTrail);
+
+      if (nextTrail > hpPct + 0.003) {
+        ctx.fillStyle = '#FFF3BF';
+        roundRect(ctx, bx, by, Math.max(4, bw * nextTrail), bh, 3); ctx.fill();
+      }
       ctx.fillStyle = u.side === 'player' ? '#2F9E44' : '#E03131';
       if (hpPct > 0) { roundRect(ctx, bx, by, Math.max(4, bw * hpPct), bh, 3); ctx.fill(); }
+
+      // Segmented HP ticks (every 1000 HP for high-HP enemies, 250 HP for mid units)
+      const segStep = u.maxHp >= 12000 ? 3000 : u.maxHp >= 2500 ? 1000 : u.maxHp >= 800 ? 250 : 0;
+      if (segStep > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(20, 11, 12, 0.55)';
+        ctx.lineWidth = 1.25;
+        for (let v = segStep; v < u.maxHp; v += segStep) {
+          const tx = bx + bw * (v / u.maxHp);
+          ctx.beginPath();
+          ctx.moveTo(tx, by + 1);
+          ctx.lineTo(tx, by + bh - 1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       if (u.shield > 0) {
         ctx.fillStyle = '#74C0FC';
         ctx.fillRect(bx, by, bw * Math.min(1, u.shield / u.maxHp), 3.5);
@@ -580,16 +785,19 @@ export class BattleCanvasRenderer {
       pop.y += pop.vy * dt;
       if (pop.isCrit) pop.vy += 85 * dt;
       ctx.save();
+      const age = 1 - (pop.life / pop.maxLife);
+      const popScale = age < 0.14 ? (1.0 + (pop.isCrit ? 0.34 : 0.16) * Math.sin((age / 0.14) * Math.PI)) : 1.0;
       ctx.globalAlpha = Math.min(1, pop.life / pop.maxLife * 1.45);
-      ctx.font = pop.isCrit ? '900 20px "Noto Sans TC", sans-serif'
-        : pop.isDot ? '800 11.5px "Noto Sans TC", sans-serif'
-        : '800 14.5px "Noto Sans TC", sans-serif';
+      ctx.translate(pop.x, pop.y);
+      ctx.scale(popScale, popScale);
+      const fs = pop.fontSize || (pop.isCrit ? 22 : pop.isDot ? 12 : 15);
+      ctx.font = `${pop.isCrit ? 900 : 800} ${fs}px "Noto Sans TC", sans-serif`;
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#140B0C';
-      ctx.lineWidth = pop.isDot ? 2.8 : 4;
-      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.lineWidth = pop.isCrit ? 5 : (pop.isDot ? 2.8 : 4);
+      ctx.strokeText(pop.text, 0, 0);
       ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.fillText(pop.text, 0, 0);
       ctx.restore();
     }
 
@@ -609,6 +817,40 @@ export class BattleCanvasRenderer {
       ctx.fillStyle = this.screenFlashColor;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
+    }
+
+    // Sleek Top-Center Zodiac Activation Banner (stays cleanly in y=14..50 above all units!)
+    if (this.zodiacBanner) {
+      this.zodiacBanner.life -= rawDt;
+      if (this.zodiacBanner.life <= 0) {
+        this.zodiacBanner = null;
+      } else {
+        const zb = this.zodiacBanner;
+        const age = zb.maxLife - zb.life;
+        const fadeIn = Math.min(1, age / 0.16);
+        const fadeOut = Math.min(1, zb.life / 0.32);
+        const alpha = Math.min(fadeIn, fadeOut);
+        const slideY = 14 - (1 - fadeIn) * 18;
+        const label = `✦ ${zb.name}發動 · ${zb.effect}`;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '900 14.5px "Noto Sans TC", sans-serif';
+        const tw = Math.min(w - 60, ctx.measureText(label).width + 44);
+        const bx = (w - tw) * 0.5;
+        const bh = 34;
+        ctx.fillStyle = '#140B0C';
+        roundRect(ctx, bx - 3, slideY - 3, tw + 6, bh + 6, 19); ctx.fill();
+        ctx.fillStyle = 'rgba(38, 23, 24, 0.94)';
+        roundRect(ctx, bx, slideY, tw, bh, 17); ctx.fill();
+        ctx.strokeStyle = zb.color;
+        ctx.lineWidth = 2.6;
+        roundRect(ctx, bx, slideY, tw, bh, 17); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = zb.color;
+        ctx.fillText(label, w * 0.5, slideY + bh * 0.5 + 0.5);
+        ctx.restore();
+      }
     }
   }
 }

@@ -11,7 +11,7 @@ import { GAME_VERSION_TAG } from './engine/version.js';
 import { IS_PLAYTEST_BUILD, FEEDBACK_FORM_URL } from './engine/config.js';
 import { configureAltarLevels, getAltarConfig, rollStructuredShop } from './engine/shopPool.js';
 import { getPortraitUrl } from './assets/portraits.js';
-import { UI_ICONS, getDomainIcon } from './assets/icons.js';
+import { UI_ICONS, getDomainIcon, getItemIcon } from './assets/icons.js';
 import { BattleCanvasRenderer } from './ui/battleCanvas.js';
 import { sfx } from './ui/audio.js';
 
@@ -1054,6 +1054,8 @@ function renderAll() {
   const cfg = getAltarConfig(state.altarLevel);
   const curWave = DATA.waves[state.waveIndex] || DATA.waves[DATA.waves.length - 1];
   const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
+  const actKey = curWave.isBoss ? 'rlyeh' : (curWave.realm || 'greek');
+  stageEl.dataset.act = actKey;
   const showCorr = tutAllows('corr');
   const showInterest = tutAllows('interest');
   const showBanish = tutAllows('banish');
@@ -1201,7 +1203,7 @@ function renderAll() {
       const rr = document.createElement('div');
       rr.className = 'syn-row';
       rr.style.cssText = `padding:4px 8px;font-size:11px;margin-bottom:4px;border-color:${r.color || '#FFD43B'}`;
-      rr.innerHTML = `<span>✦ ${r.name}</span>`;
+      rr.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${getItemIcon(r.id, r.color || '#FFD43B', 18)}${r.name}</span>`;
       rr.addEventListener('mousemove', (e) => showTooltip(`<div style="color:${r.color || '#FFD43B'};font-weight:900;">${r.name}</div><div style="margin-top:3px;">${r.desc || ''}</div>`, e));
       rr.addEventListener('mouseleave', hideTooltip);
       relDiv.appendChild(rr);
@@ -1392,7 +1394,7 @@ function renderAll() {
       ? `<div style="margin-top:4px;color:#38D9A9;font-size:11px;"><b>正接收導流：</b>${comp.breakdown.conduitSources.map(s => `←${s.fromName}`).join(' ')}</div>`
       : '';
     const engraveHtml = (selSlot.engravings?.length)
-      ? `<div style="margin-top:4px;color:#FFD43B;font-size:11px;"><b>已裝刻印：</b>${selSlot.engravings.map(e => e.name).join(' / ')}</div>`
+      ? `<div style="margin-top:4px;color:#FFD43B;font-size:11px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;"><b>已裝刻印：</b>${selSlot.engravings.map(e => `<span style="display:inline-flex;align-items:center;gap:2px;">${getItemIcon(e.id, e.color, 15)}${e.name}</span>`).join(' ')}</div>`
       : '';
     const tileHtml = comp.breakdown?.tileType
       ? `<div style="margin-top:4px;color:#74C0FC;font-size:11px;"><b>神脈格加成：</b>${TERRAIN_META[comp.breakdown.tileType].desc}</div>`
@@ -1934,7 +1936,7 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
     return `
       <div class="map-node ${cls}" data-mnode="${bp.key}" style="left:${bp.x}%;top:${bp.y}%;">
         <div class="map-medallion" style="border-color:${unlocked ? br.color : '#4A302B'};"><img src="${getPortraitUrl(br.portrait)}" alt="${bp.short}" /></div>
-        <div class="map-node-label" style="border-color:${br.color};">${doneRun ? '✓ ' : avail ? '★ ' : ''}${bp.short} (${step}/3)</div>
+        <div class="map-node-label" style="border-color:${br.color};">${!showRift ? `${UI_ICONS.lock(11)} ${bp.short} (Wave 3)` : `${doneRun ? '✓ ' : avail ? '★ ' : ''}${bp.short} (${step}/3)`}</div>
       </div>
     `;
   }).join('');
@@ -1963,15 +1965,15 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
     const doneRun = state.completedBranchesThisRun.has(br.id);
     const step = prog[br.id] || 0;
     const chap = br.chapters[Math.min(2, step)];
-    const btnLbl = !unlocked ? '尚未踏足此神域' : doneRun ? '本局已完成' : '直接闖入支線裂隙 →';
+    const btnLbl = !showRift ? '教學局 Wave 3 解鎖（跳過教學即開）' : !unlocked ? '尚未踏足此神域' : doneRun ? '本局已完成' : '直接闖入支線裂隙 →';
     return `
       <img src="${getPortraitUrl(br.portrait)}" alt="${br.name}" style="border-color:${br.color}" />
       <div style="flex:1;">
-        <div style="font-size:11px;font-weight:900;color:${br.color};">${br.tag} · 跨局進度 ${step}/3 章</div>
+        <div style="font-size:11px;font-weight:900;color:${br.color};">${br.tag} · ${!showRift ? 'Run 1 教學保護（Wave 3 解鎖／第 2 局起全開）' : `跨局進度 ${step}/3 章`}</div>
         <div style="font-size:16px;font-weight:900;color:#FFF;">${br.name} — ${chap.title}</div>
         <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">勝利／完成必得遺物【${br.rewardRelic.name}】＋ 強力神明援軍，集滿 3/3 締結永久跨局秘契！</div>
       </div>
-      <button class="btn-chunky" id="btnMapEnterBranch" data-brid="${br.id}" style="background:${unlocked && !doneRun ? br.color : '#5C3A33'};color:${unlocked && !doneRun ? '#140B0C' : '#AAA'};padding:10px 20px;font-size:14px;">${btnLbl}</button>
+      <button class="btn-chunky" id="btnMapEnterBranch" data-brid="${br.id}" style="background:${showRift && unlocked && !doneRun ? br.color : '#5C3A33'};color:${showRift && unlocked && !doneRun ? '#140B0C' : '#AAA'};padding:10px 20px;font-size:14px;">${btnLbl}</button>
     `;
   };
 
@@ -2028,7 +2030,6 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
 
   card.querySelectorAll('[data-mnode]').forEach(el => {
     el.addEventListener('mouseenter', () => {
-      if (!showRift && el.dataset.mnode.startsWith('br_')) return;
       setPreview(el.dataset.mnode);
     });
     el.onclick = () => {
@@ -2039,7 +2040,11 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
         return;
       }
       if (key.startsWith('br_')) {
-        if (!showRift) return;
+        if (!showRift) {
+          setPreview(key);
+          showToast('支線裂隙將於教學局 Wave 3 解鎖（跳過教學或第 2 局起開局全開）！');
+          return;
+        }
         const br = DATA.sideBranches.find(x => x.id === key.replace('br_', ''));
         if (br && state.unlockedRealms.has(br.realm) && !state.completedBranchesThisRun.has(br.id)) {
           sfx.playDrop();
@@ -2107,23 +2112,29 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
       ...DATA.sideBranches.map(b => b.rewardRelic).filter(Boolean),
     ];
     bodyHtml = `<div class="codex-grid">${list.map(r => `
-      <div class="codex-item" style="border-color:${r.color};flex-direction:column;gap:5px;">
-        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
-          <b style="color:#FFD43B;font-size:15px;">✦ ${r.name}</b>
-          <span class="syn-badge" style="background:${r.color}">${r.tag}</span>
+      <div class="codex-item" style="border-color:${r.color};align-items:center;gap:10px;">
+        <div class="item-ico-badge" style="border-color:${r.color};">${getItemIcon(r.id, r.color, 30)}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;justify-content:space-between;width:100%;align-items:center;gap:6px;">
+            <b style="color:#FFD43B;font-size:14.5px;">${r.name}</b>
+            <span class="syn-badge" style="background:${r.color}">${r.tag}</span>
+          </div>
+          <div style="font-size:11.5px;color:#FFF5EA;line-height:1.45;margin-top:4px;">${r.desc}</div>
         </div>
-        <div style="font-size:12px;color:#FFF5EA;line-height:1.5;">${r.desc}</div>
       </div>
     `).join('')}</div>`;
   } else if (activeTab === 'equips') {
     const list = DATA.spoils.filter(s => s.kind === 'engrave');
     bodyHtml = `<div class="codex-grid">${list.map(e => `
-      <div class="codex-item" style="border-color:${e.color};flex-direction:column;gap:5px;">
-        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
-          <b style="color:#FFD43B;font-size:15px;">✦ ${e.name}</b>
-          <span class="syn-badge" style="background:${e.color}">${e.tag}</span>
+      <div class="codex-item" style="border-color:${e.color};align-items:center;gap:10px;">
+        <div class="item-ico-badge" style="border-color:${e.color};">${getItemIcon(e.id, e.color, 30)}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;justify-content:space-between;width:100%;align-items:center;gap:6px;">
+            <b style="color:#FFD43B;font-size:14.5px;">${e.name}</b>
+            <span class="syn-badge" style="background:${e.color}">${e.tag}</span>
+          </div>
+          <div style="font-size:11.5px;color:#FFF5EA;line-height:1.45;margin-top:4px;">${e.desc}</div>
         </div>
-        <div style="font-size:12px;color:#FFF5EA;line-height:1.5;">${e.desc}</div>
       </div>
     `).join('')}</div>`;
   } else {
@@ -2189,8 +2200,13 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText) {
       ${pool.map((sp, i) => `
         <div class="spoil-card" data-sp="${i}" style="border-color:${sp.color}">
           <div>
-            <span class="syn-badge" style="background:${sp.color}">${sp.tag}</span>
-            <div style="font-weight:900;font-size:16px;color:#FFF;margin:8px 0 6px;">${sp.name}</div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+              <div class="item-ico-badge" style="border-color:${sp.color};">${getItemIcon(sp.id, sp.color, 30)}</div>
+              <div>
+                <span class="syn-badge" style="background:${sp.color}">${sp.tag}</span>
+                <div style="font-weight:900;font-size:15.5px;color:#FFF;margin-top:4px;">${sp.name}</div>
+              </div>
+            </div>
             <div style="font-size:12px;color:#DFC9B8;line-height:1.5;">${sp.desc}</div>
           </div>
           <div class="shop-buy-bar" style="background:${sp.color}">選擇此戰利品</div>
@@ -2332,7 +2348,7 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
   });
 
   state.battleEngine = engine;
-  state.lastHudSnapshot = { zodiac: -1, logLen: -1, dpsKey: '' };
+  state.lastHudSnapshot = { zodiac: -2, logLen: -1, dpsKey: '' };
   renderer.reset();
   renderer.primeCoords(engine);
 
