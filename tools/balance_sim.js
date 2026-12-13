@@ -370,12 +370,13 @@ for (const sc of scenarios) {
   for (let s = 0; s < 400 && !engConduit.finished; s++) engConduit.step(0.05);
   const rep = engConduit.getConduitReport();
   assert.ok(rep.bonusDmg > 0, `Task 007: Linked thunderEnd board must report conduit bonusDmg > 0 (got ${rep.bonusDmg})`);
-  assert.ok(rep.topHubName && rep.topHubName.length > 0, 'Task 007: Conduit report must identify topHubName');
-  console.log(`✅ Task 006 (Wave 1 2-Phase Reinforcements: 3+3 enemies) & Task 007 (Conduit Telemetry: +${rep.bonusDmg} dmg, +${rep.bonusShield} shield, +${rep.bonusHp} HP, MVP=${rep.topHubName}) PASSED!`);
+  assert.ok(rep.dmgSharePct > 0 && rep.dmgSharePct <= 100, `Task 009B: dmgSharePct must be in (0, 100] (got ${rep.dmgSharePct})`);
+  assert.ok(rep.topHubName && rep.topHubName.length > 0 && rep.topHubSummary.length > 0, 'Task 009B: Conduit report must identify topHubName & topHubSummary');
+  console.log(`✅ Task 006 (Wave 1 2-Phase Reinforcements: 3+3 enemies) & Task 007/009B (Conduit Telemetry: +${rep.bonusDmg} dmg (${rep.dmgSharePct}%), +${rep.bonusShield} shield (+${rep.shieldBoostPct}%), MVP=${rep.topHubName} [${rep.topHubSummary}]) PASSED!`);
 }
 
 if (failedGates.length > 0) {
   console.error('\n❌ Balance gates need tuning:\n - ' + failedGates.join('\n - '));
   process.exit(1);
 }
-console.log('\n🎉 ALL 1,000 battles & ALL Task 001–007 + 6-Agent acceptance balance gates PASSED!');
+console.log('\n🎉 ALL 1,000 battles & ALL Task 001–009B + 6-Agent acceptance balance gates PASSED!');

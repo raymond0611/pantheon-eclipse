@@ -1244,15 +1244,33 @@ export class BattleEngine {
   getConduitReport() {
     let topHubName = '';
     let topScore = 0;
+    let topRec = null;
     for (const [nm, rec] of Object.entries(this.conduitBySource)) {
       const score = (rec.dmg || 0) + (rec.shield || 0) * 1.4 + (rec.hp || 0) * 1.2;
-      if (score > topScore) { topScore = score; topHubName = nm; }
+      if (score > topScore) { topScore = score; topHubName = nm; topRec = rec; }
     }
+    const combatAllies = this.allies.filter(a => !a.def.isRelicTile);
+    const totalAllyDmg = combatAllies.reduce((s, a) => s + (a.damageDealt || 0), 0);
+    const totalBaseHp = Math.max(1, combatAllies.reduce((s, a) => s + Math.max(1, (a.maxHp || 0) - (a.conduitHpGranted || 0)), 0));
+    const buffedAlliesCount = combatAllies.filter(a => (a.conduitSourceNames?.length || 0) > 0).length;
+    const bonusDmg = Math.round(this.conduitBonusDamage);
+    const bonusShield = Math.round(this.conduitBonusShield);
+    const bonusHp = Math.round(this.conduitBonusHp);
+    const topHubSummary = topRec ? [
+      Math.round(topRec.dmg || 0) > 0 ? `額外增傷 +${Math.round(topRec.dmg)}` : null,
+      Math.round(topRec.shield || 0) > 0 ? `賦予護盾 +${Math.round(topRec.shield)}` : null,
+      Math.round(topRec.hp || 0) > 0 ? `賦予生命 +${Math.round(topRec.hp)}` : null,
+    ].filter(Boolean).join(' · ') : '';
     return {
-      bonusDmg: Math.round(this.conduitBonusDamage),
-      bonusShield: Math.round(this.conduitBonusShield),
-      bonusHp: Math.round(this.conduitBonusHp),
+      bonusDmg,
+      bonusShield,
+      bonusHp,
+      dmgSharePct: totalAllyDmg > 0 ? Math.round((bonusDmg / totalAllyDmg) * 100) : 0,
+      shieldBoostPct: Math.round((bonusShield / totalBaseHp) * 100),
+      hpBoostPct: Math.round((bonusHp / totalBaseHp) * 100),
+      buffedAlliesCount,
       topHubName,
+      topHubSummary,
       linkCount: this.boardState.links?.length || 0,
     };
   }

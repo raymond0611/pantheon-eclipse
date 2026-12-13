@@ -2386,12 +2386,25 @@ function formatConduitSummaryHtml(report) {
     return `<div class="conduit-report-pill muted">本戰未觸發空間導流（提示：按 [R] 旋轉箭頭對準隊友即可疊加增幅！）</div>`;
   }
   const bits = [];
-  if (report.bonusDmg > 0) bits.push(`額外增傷 <b style="color:#FFD43B;">+${report.bonusDmg}</b>`);
-  if (report.bonusShield > 0) bits.push(`導流護盾 <b style="color:#74C0FC;">+${report.bonusShield}</b>`);
-  if (report.bonusHp > 0) bits.push(`導流生命 <b style="color:#51CF66;">+${report.bonusHp}</b>`);
-  if (bits.length === 0) bits.push(`已啟動 <b style="color:#38D9A9;">${report.linkCount} 條</b>空間連線`);
-  const hub = report.topHubName ? ` ｜ 最佳導流樞紐：<b style="color:#38D9A9;">${report.topHubName}</b>` : '';
-  return `<div class="conduit-report-pill">★ 空間導流貢獻：${bits.join(' · ')}${hub}</div>`;
+  if (report.bonusDmg > 0) {
+    const pct = report.dmgSharePct > 0 ? `（佔全隊輸出 ${report.dmgSharePct}%）` : '';
+    bits.push(`額外增傷 <b style="color:#FFD43B;">+${report.bonusDmg}</b>${pct}`);
+  }
+  if (report.bonusShield > 0) {
+    const pct = report.shieldBoostPct > 0 ? `（全隊坦度 +${report.shieldBoostPct}%）` : '';
+    bits.push(`導流護盾 <b style="color:#74C0FC;">+${report.bonusShield}</b>${pct}`);
+  }
+  if (report.bonusHp > 0) {
+    const pct = report.hpBoostPct > 0 ? `（全隊血量 +${report.hpBoostPct}%）` : '';
+    bits.push(`導流生命 <b style="color:#51CF66;">+${report.bonusHp}</b>${pct}`);
+  }
+  if (bits.length === 0) {
+    bits.push(`已串聯 <b style="color:#38D9A9;">${report.buffedAlliesCount || 1} 名隊友</b>提供空間增益`);
+  }
+  const hubDetail = report.topHubSummary ? `（${report.topHubSummary}）` : '';
+  const hub = report.topHubName ? ` ｜ 最佳樞紐：<b style="color:#38D9A9;">${report.topHubName}</b>${hubDetail}` : '';
+  const linkTag = report.linkCount > 0 ? `（${report.linkCount} 條連線生效）` : '';
+  return `<div class="conduit-report-pill">★ 空間導流${linkTag}：${bits.join(' · ')}${hub}</div>`;
 }
 
 function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
@@ -2623,10 +2636,17 @@ function updateBattleHud(engine, force = false) {
   const dpsKey = `${sorted.map(a => `${a.uid}:${a.damageDealt}`).join('|')}|C:${cRep.bonusDmg}:${cRep.bonusShield}:${cRep.bonusHp}`;
   if (force || snap.dpsKey !== dpsKey) {
     snap.dpsKey = dpsKey;
+    const liveBits = [];
+    if (cRep.bonusDmg > 0) liveBits.push(`增傷 <b style="color:#FFD43B;">+${cRep.bonusDmg}</b>${cRep.dmgSharePct > 0 ? ` (${cRep.dmgSharePct}%)` : ''}`);
+    if (cRep.bonusShield > 0) liveBits.push(`護盾 <b style="color:#74C0FC;">+${cRep.bonusShield}</b>${cRep.shieldBoostPct > 0 ? ` (+${cRep.shieldBoostPct}%)` : ''}`);
+    if (cRep.bonusHp > 0) liveBits.push(`生命 <b style="color:#51CF66;">+${cRep.bonusHp}</b>${cRep.hpBoostPct > 0 ? ` (+${cRep.hpBoostPct}%)` : ''}`);
+    const liveSummary = cRep.linkCount === 0 && liveBits.length === 0
+      ? `<div style="color:#A68F85;">尚未連線（整軍按 [R] 旋轉）</div>`
+      : `<div style="color:#FFF5EA;">${liveBits.length > 0 ? liveBits.join(' · ') : `已串聯 ${cRep.buffedAlliesCount || 1} 員提供空間增益`}</div>`;
     const conduitLiveHtml = `
       <div style="margin-top:4px;padding:6px 8px;background:#241515;border:2px solid #5C3A33;border-radius:8px;font-size:11px;line-height:1.45;">
-        <div style="color:#FFD43B;font-weight:900;">★ 空間導流貢獻 (${cRep.linkCount}連線)</div>
-        <div style="color:#FFF5EA;">增傷 <b style="color:#FFD43B;">+${cRep.bonusDmg}</b> · 盾 <b style="color:#74C0FC;">+${cRep.bonusShield}</b> · 血 <b style="color:#51CF66;">+${cRep.bonusHp}</b></div>
+        <div style="color:#FFD43B;font-weight:900;">★ 空間導流（${cRep.linkCount} 條連線）</div>
+        ${liveSummary}
         ${cRep.topHubName ? `<div style="color:#38D9A9;font-size:10.5px;">最佳樞紐：${cRep.topHubName}</div>` : ''}
       </div>
     `;
