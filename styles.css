@@ -1127,6 +1127,38 @@ html, body {
   font-size: 11.5px;
   color: #DFC9B8;
 }
+.conduit-report-pill {
+  margin: 8px auto 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #FFD43B;
+  background: rgba(255, 212, 59, 0.12);
+  color: #FFF5EA;
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-block;
+}
+.conduit-report-pill.muted {
+  border-color: #5C3A33;
+  background: #2B1A19;
+  color: #DFC9B8;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #2B1A19;
+  border: 2.5px solid var(--ink);
+  border-radius: 11px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+}
+.settings-row input[type="range"] {
+  width: 190px;
+  accent-color: #FFD43B;
+  cursor: pointer;
+}
 
 /* Task 005: Consistent 1:1 Portrait Crop + Realm/Act Theme Accents */
 .cell-art { object-position: center 22%; }

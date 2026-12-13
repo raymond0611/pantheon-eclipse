@@ -77,6 +77,8 @@ const AVATARS = [
 
 const QUEST_STORAGE_KEY = 'pantheon_eclipse_side_quests_v2';
 const TUT_STORAGE_KEY = 'tutorial_completed';
+const RUN_SAVE_KEY = 'pantheon_eclipse_active_run_v1';
+const PREFS_STORAGE_KEY = 'pe_game_prefs_v1';
 const BENCH_SIZE = 5;
 
 let DATA = { units: [], unitsById: {}, domains: [], fates: [], zodiacs: [], waves: [], spoils: [], sideBranches: [] };
@@ -127,6 +129,104 @@ const state = {
   usedSpaceThisRun: false,
   tutorialSkippedThisRun: false,
 };
+
+// Task 008b: Mid-Run Auto-Save / Resume & Default Battle Speed Preference
+function loadGamePrefs() {
+  try { return JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) || '{}'); }
+  catch { return {}; }
+}
+function saveGamePrefs(patch) {
+  try {
+    const cur = loadGamePrefs();
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch {}
+}
+function saveActiveRun() {
+  if (!state.runStarted) return;
+  try {
+    const payload = {
+      v: 1,
+      avatarId: state.avatarId,
+      waveIndex: state.waveIndex,
+      hp: state.hp,
+      maxHp: state.maxHp,
+      gold: state.gold,
+      winStreak: state.winStreak,
+      corruption: state.corruption,
+      altarLevel: state.altarLevel,
+      upgradeDiscount: state.upgradeDiscount,
+      unlockedRealms: [...state.unlockedRealms],
+      currentRealm: state.currentRealm,
+      banishedIds: [...state.banishedIds],
+      banishLeft: state.banishLeft,
+      duplicators: state.duplicators,
+      engraveBag: state.engraveBag,
+      globalRelics: state.globalRelics,
+      completedBranchesThisRun: [...state.completedBranchesThisRun],
+      consolationClaimedWave: state.consolationClaimedWave,
+      altarTiles: state.altarTiles,
+      grid: state.grid,
+      bench: state.bench,
+      selectedCell: state.selectedCell,
+      selectedBench: state.selectedBench,
+      shop: state.shop,
+      shopFrozen: state.shopFrozen,
+      tutStep: state.tutStep,
+      tutAnnounced: [...state.tutAnnounced],
+      runStartTime: state.runStartTime,
+      usedSpaceThisRun: state.usedSpaceThisRun,
+      tutorialSkippedThisRun: state.tutorialSkippedThisRun,
+    };
+    localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(payload));
+  } catch {}
+}
+function clearActiveRunSave() {
+  try { localStorage.removeItem(RUN_SAVE_KEY); } catch {}
+}
+function tryRestoreActiveRun() {
+  try {
+    const raw = localStorage.getItem(RUN_SAVE_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d || d.v !== 1 || !Array.isArray(d.grid) || d.grid.length !== GRID_SIZE || d.hp <= 0) return false;
+    state.runStarted = true;
+    state.avatarId = d.avatarId || 'prometheus';
+    state.waveIndex = Math.max(0, Math.min((DATA.waves.length || 4) - 1, Number(d.waveIndex) || 0));
+    state.hp = d.hp;
+    state.maxHp = d.maxHp || 50;
+    state.gold = d.gold ?? 16;
+    state.winStreak = d.winStreak || 0;
+    state.corruption = d.corruption ?? 18;
+    state.altarLevel = d.altarLevel || 1;
+    state.upgradeDiscount = d.upgradeDiscount || 0;
+    state.unlockedRealms = new Set(Array.isArray(d.unlockedRealms) ? d.unlockedRealms : ['greek']);
+    state.currentRealm = d.currentRealm || 'greek';
+    state.banishedIds = new Set(Array.isArray(d.banishedIds) ? d.banishedIds : []);
+    state.banishLeft = d.banishLeft ?? 3;
+    state.duplicators = d.duplicators ?? 1;
+    state.engraveBag = Array.isArray(d.engraveBag) ? d.engraveBag : [];
+    state.globalRelics = Array.isArray(d.globalRelics) ? d.globalRelics : [];
+    state.completedBranchesThisRun = new Set(Array.isArray(d.completedBranchesThisRun) ? d.completedBranchesThisRun : []);
+    state.consolationClaimedWave = d.consolationClaimedWave ?? -1;
+    state.altarTiles = d.altarTiles || generateAltarTerrain();
+    state.grid = d.grid;
+    state.bench = Array.isArray(d.bench) && d.bench.length === BENCH_SIZE ? d.bench : Array(BENCH_SIZE).fill(null);
+    state.selectedCell = d.selectedCell || null;
+    state.selectedBench = d.selectedBench ?? null;
+    state.shop = Array.isArray(d.shop) ? d.shop : [];
+    state.shopFrozen = !!d.shopFrozen;
+    state.tutStep = isTutRunActive() ? (d.tutStep || 'buy') : 'done';
+    state.tutAnnounced = new Set(Array.isArray(d.tutAnnounced) ? d.tutAnnounced : []);
+    state.runStartTime = d.runStartTime || Date.now();
+    state.usedSpaceThisRun = !!d.usedSpaceThisRun;
+    state.tutorialSkippedThisRun = !!d.tutorialSkippedThisRun;
+    state.targeting = null;
+    renderAll();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function isPlaytestMode() {
   try {
@@ -1073,9 +1173,10 @@ function renderAll() {
   document.getElementById('btnCodex').innerHTML = `${UI_ICONS.codex(13)} 圖鑑`;
   document.getElementById('btnTitleMenu').innerHTML = `${UI_ICONS.home(13)}`;
   document.getElementById('btnAudio').innerHTML = sfx.muted ? UI_ICONS.soundOff(14) : UI_ICONS.soundOn(14);
+  document.getElementById('btnSettings').innerHTML = UI_ICONS.gear(14);
   const sbBtn = document.getElementById('btnSandbox');
   sbBtn.style.display = isPlaytestMode() ? 'none' : 'inline-flex';
-  sbBtn.innerHTML = UI_ICONS.gear(14);
+  sbBtn.textContent = 'DEV';
 
   const corrFill = document.getElementById('corrFill');
   const btnCorrDown = document.getElementById('btnCorrDown');
@@ -1576,6 +1677,7 @@ function renderAll() {
   fightBtn.classList.toggle('tut-highlight', isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'fight');
 
   renderTutGuideBar();
+  saveActiveRun();
 }
 
 function renderConduitSvg() {
@@ -1666,13 +1768,115 @@ function showTitleScreen() {
   stopBattle();
   document.getElementById('modalOverlay').classList.remove('show');
   document.getElementById('sandboxBar').classList.remove('show');
-  document.getElementById('btnTitleContinue').style.display = state.runStarted ? 'block' : 'none';
+  const contBtn = document.getElementById('btnTitleContinue');
+  contBtn.style.display = state.runStarted ? 'block' : 'none';
+  if (state.runStarted) {
+    const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
+    contBtn.textContent = `▶ 繼續當前遠征（Wave ${Math.min(DATA.waves.length || 4, state.waveIndex + 1)}/4 · ${av.name}）`;
+  }
   const skipBtn = document.getElementById('btnTitleSkipTut');
   if (skipBtn) skipBtn.style.display = isTutRunActive() ? 'block' : 'none';
   const fbBtn = document.getElementById('btnTitleFeedback');
   if (fbBtn) fbBtn.style.display = getFeedbackFormUrl() ? 'block' : 'none';
   document.getElementById('titleScreen').classList.add('show');
   renderTutGuideBar();
+}
+
+function showSettingsModal(fromTitle = false) {
+  const modal = document.getElementById('modalOverlay');
+  const card = document.getElementById('modalCard');
+  card.classList.remove('wide');
+  const prefs = loadGamePrefs();
+  const defSpd = prefs.defaultBattleSpeed || 1;
+  card.innerHTML = `
+    <div style="text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="color:#FFD43B;margin:0;font-size:21px;">${UI_ICONS.gear(18)} 音效、氛圍 BGM 與遊戲設定</h2>
+        <button class="btn-chunky" id="btnCloseSettings" style="background:#5C3A33;padding:6px 16px;font-size:12.5px;">關閉 [ESC]</button>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div style="font-weight:900;color:#FFF5EA;">背景氛圍音樂（暗黑星界 BGM）</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">純程序化輕量氛圍音景，免外部音檔</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="btn-chunky" id="setBgmToggle" style="background:${sfx.bgmEnabled ? '#2B8A3E' : '#5C3A33'};padding:5px 12px;font-size:12px;">${sfx.bgmEnabled ? '開啟' : '關閉'}</button>
+          <input type="range" id="setBgmSlider" min="0" max="100" value="${Math.round(sfx.bgmVolume * 100)}" />
+          <span id="setBgmVal" style="width:36px;text-align:right;font-weight:900;color:#FFD43B;">${Math.round(sfx.bgmVolume * 100)}%</span>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div style="font-weight:900;color:#FFF5EA;">戰鬥與操作音效（SFX）</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">點擊、旋轉導流、合星、暴擊與星象音效</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button class="btn-chunky" id="setSfxTest" style="background:#339AF0;padding:5px 12px;font-size:12px;">試聽</button>
+          <input type="range" id="setSfxSlider" min="0" max="100" value="${Math.round(sfx.sfxVolume * 100)}" />
+          <span id="setSfxVal" style="width:36px;text-align:right;font-weight:900;color:#FFD43B;">${Math.round(sfx.sfxVolume * 100)}%</span>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div style="font-weight:900;color:#FFF5EA;">預設戰鬥倍速（非教學局生效）</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">教學局第一場自動維持 1x 便於觀察</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          ${[1, 2, 3].map(s => `<button class="btn-chunky set-spd-btn" data-spd="${s}" style="background:${defSpd === s ? '#FFD43B' : '#4A302B'};color:${defSpd === s ? '#140B0C' : '#FFF'};padding:5px 14px;font-size:12.5px;">${s}x</button>`).join('')}
+        </div>
+      </div>
+      <div class="settings-row" style="margin-bottom:0;">
+        <div>
+          <div style="font-weight:900;color:#FFF5EA;">新手引導教學狀態</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${isTutorialCompleted() ? '已完成（目前所有系統皆為全開放狀態）' : '進行中（Run 1 漸進式引導）'}</div>
+        </div>
+        <button class="btn-chunky" id="setToggleTut" style="background:#7950F2;padding:6px 14px;font-size:12px;">${isTutorialCompleted() ? '重啟 Run 1 教學' : '跳過教學（全開放）'}</button>
+      </div>
+    </div>
+  `;
+  modal.classList.add('show');
+  renderTutGuideBar();
+  const closeFn = () => {
+    modal.classList.remove('show');
+    if (fromTitle) document.getElementById('titleScreen').classList.add('show');
+    renderTutGuideBar();
+  };
+  document.getElementById('btnCloseSettings').onclick = closeFn;
+  document.getElementById('setBgmToggle').onclick = () => {
+    sfx.ensure();
+    sfx.setBgmEnabled(!sfx.bgmEnabled);
+    showSettingsModal(fromTitle);
+  };
+  document.getElementById('setBgmSlider').oninput = (e) => {
+    sfx.ensure();
+    const v = Number(e.target.value) / 100;
+    sfx.setBgmVolume(v);
+    document.getElementById('setBgmVal').textContent = `${e.target.value}%`;
+  };
+  document.getElementById('setSfxSlider').oninput = (e) => {
+    const v = Number(e.target.value) / 100;
+    sfx.setSfxVolume(v);
+    document.getElementById('setSfxVal').textContent = `${e.target.value}%`;
+  };
+  document.getElementById('setSfxTest').onclick = () => { sfx.ensure(); sfx.playMerge(); };
+  card.querySelectorAll('.set-spd-btn').forEach(btn => {
+    btn.onclick = () => {
+      const spd = Number(btn.dataset.spd);
+      saveGamePrefs({ defaultBattleSpeed: spd });
+      state.battleSpeed = spd;
+      document.getElementById('btnSpeed').textContent = `倍速：${spd}x [X]`;
+      showSettingsModal(fromTitle);
+    };
+  });
+  document.getElementById('setToggleTut').onclick = () => {
+    if (isTutorialCompleted()) {
+      resetTutorialState();
+      showToast('已重設為 Run 1 漸進教學（開新局生效）', true);
+    } else {
+      markTutorialCompleted(true, true);
+    }
+    showSettingsModal(fromTitle);
+  };
 }
 
 function showStoryPrologue() {
@@ -1736,10 +1940,14 @@ function showStoryPrologue() {
       sfx.playMerge();
       state.runStarted = true;
       initNewRun(el.dataset.av);
-      const mapMsg = isTutRunActive()
-        ? '遠征啟程！單擊發光的【Act I · 奧林匹斯】進入星界祭壇，開始 4 步基礎佈陣！'
-        : '遠征啟程！單擊發光的【主線島嶼】進入星界祭壇整軍，或先闖入發光【支線裂隙】收服強力神明！';
-      showCampaignMap(null, mapMsg);
+      if (isTutRunActive()) {
+        // Task 006 UX: Run 1 enters Altar Prep directly (saves 1 click-tax layer in first 60s!);
+        // World Map dramatically reveals after beating Wave 1!
+        modal.classList.remove('show');
+        renderAll();
+      } else {
+        showCampaignMap(null, '遠征啟程！單擊發光的【主線島嶼】進入星界祭壇整軍，或先闖入發光【支線裂隙】收服強力神明！');
+      }
     };
   });
 }
@@ -2173,7 +2381,20 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
   });
 }
 
-function showSpoilsChoiceModal(waveDef, goldSummaryText) {
+function formatConduitSummaryHtml(report) {
+  if (!report || (report.linkCount === 0 && report.bonusDmg === 0 && report.bonusShield === 0 && report.bonusHp === 0)) {
+    return `<div class="conduit-report-pill muted">本戰未觸發空間導流（提示：按 [R] 旋轉箭頭對準隊友即可疊加增幅！）</div>`;
+  }
+  const bits = [];
+  if (report.bonusDmg > 0) bits.push(`額外增傷 <b style="color:#FFD43B;">+${report.bonusDmg}</b>`);
+  if (report.bonusShield > 0) bits.push(`導流護盾 <b style="color:#74C0FC;">+${report.bonusShield}</b>`);
+  if (report.bonusHp > 0) bits.push(`導流生命 <b style="color:#51CF66;">+${report.bonusHp}</b>`);
+  if (bits.length === 0) bits.push(`已啟動 <b style="color:#38D9A9;">${report.linkCount} 條</b>空間連線`);
+  const hub = report.topHubName ? ` ｜ 最佳導流樞紐：<b style="color:#38D9A9;">${report.topHubName}</b>` : '';
+  return `<div class="conduit-report-pill">★ 空間導流貢獻：${bits.join(' · ')}${hub}</div>`;
+}
+
+function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
   const modal = document.getElementById('modalOverlay');
   const card = document.getElementById('modalCard');
   card.classList.remove('wide');
@@ -2195,6 +2416,7 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText) {
     <div style="color:#40C057;font-weight:900;font-size:13px;">WAVE CLEARED · ${goldSummaryText}（祭壇升級費 -2G！）</div>
     <h2 style="color:#FFD43B;margin:6px 0 4px;">戰利品三選一（遺物 / 可指派刻印 / 複製器）</h2>
     <div style="font-size:12px;color:#DFC9B8;">下一站：<b>${nextWave.act} — ${nextWave.title}</b></div>
+    ${conduitReport ? formatConduitSummaryHtml(conduitReport) : ''}
     ${spoilsLegendHtml}
     <div class="spoils-grid">
       ${pool.map((sp, i) => `
@@ -2397,9 +2619,17 @@ function updateBattleHud(engine, force = false) {
 
   const totalDmg = Math.max(1, engine.allies.reduce((s, a) => s + a.damageDealt, 0));
   const sorted = [...engine.allies].filter(a => !a.def.isRelicTile).sort((a, b) => b.damageDealt - a.damageDealt).slice(0, 5);
-  const dpsKey = sorted.map(a => `${a.uid}:${a.damageDealt}`).join('|');
+  const cRep = engine.getConduitReport();
+  const dpsKey = `${sorted.map(a => `${a.uid}:${a.damageDealt}`).join('|')}|C:${cRep.bonusDmg}:${cRep.bonusShield}:${cRep.bonusHp}`;
   if (force || snap.dpsKey !== dpsKey) {
     snap.dpsKey = dpsKey;
+    const conduitLiveHtml = `
+      <div style="margin-top:4px;padding:6px 8px;background:#241515;border:2px solid #5C3A33;border-radius:8px;font-size:11px;line-height:1.45;">
+        <div style="color:#FFD43B;font-weight:900;">★ 空間導流貢獻 (${cRep.linkCount}連線)</div>
+        <div style="color:#FFF5EA;">增傷 <b style="color:#FFD43B;">+${cRep.bonusDmg}</b> · 盾 <b style="color:#74C0FC;">+${cRep.bonusShield}</b> · 血 <b style="color:#51CF66;">+${cRep.bonusHp}</b></div>
+        ${cRep.topHubName ? `<div style="color:#38D9A9;font-size:10.5px;">最佳樞紐：${cRep.topHubName}</div>` : ''}
+      </div>
+    `;
     document.getElementById('dpsList').innerHTML = sorted.map(a => {
       const pct = Math.round((a.damageDealt / totalDmg) * 100);
       return `
@@ -2412,7 +2642,7 @@ function updateBattleHud(engine, force = false) {
           </div>
         </div>
       `;
-    }).join('');
+    }).join('') + conduitLiveHtml;
   }
 
   if (force || snap.logLen !== engine.log.length) {
@@ -2481,6 +2711,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
 
     const isFinal = state.waveIndex >= DATA.waves.length - 1;
     if (isFinal) {
+      state.runStarted = false;
+      clearActiveRunSave();
       const tutJustFinished = isTutRunActive();
       if (tutJustFinished) markTutorialCompleted(false);
       const mvp = [...engine.allies].filter(a => !a.def.isRelicTile).sort((a, b) => b.damageDealt - a.damageDealt)[0];
@@ -2496,12 +2728,13 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
           <h1 style="color:#FFD43B;margin:6px 0;">逆弒成功：拉萊耶已沉默！</h1>
           <p style="color:#FFF5EA;font-size:13.5px;line-height:1.65;max-width:640px;margin:0 auto 14px;">${ending.text}</p>
           ${tutJustFinished ? '<div style="color:#38D9A9;font-weight:900;font-size:13px;margin-bottom:10px;">★ 全部系統已解鎖，下一局自由構築！</div>' : ''}
-          <div class="stat-strip" style="margin-bottom:14px;">
+          <div class="stat-strip" style="margin-bottom:10px;">
             <span style="color:#FFD43B">MVP：${mvp ? `${mvp.def.name} (${mvp.damageDealt}傷)` : '-'}</span>
             <span style="color:#FF8787">最高單擊：${engine.maxSingleHit}</span>
             <span style="color:#38D9A9">最終侵蝕：${state.corruption}%</span>
             <span style="color:#74C0FC">祭壇 Lv.${state.altarLevel}</span>
           </div>
+          ${formatConduitSummaryHtml(engine.getConduitReport())}
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
             <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 30px;font-size:16px;">開啟新輪迴（換化身挑戰新流派！）</button>
             <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 18px;font-size:13.5px;">複製本局數據 (JSON)</button>
@@ -2517,7 +2750,7 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       if (fbBtn) fbBtn.onclick = openFeedbackForm;
     } else {
       state.waveIndex++;
-      showSpoilsChoiceModal(waveDef, goldBreakdown);
+      showSpoilsChoiceModal(waveDef, goldBreakdown, engine.getConduitReport());
     }
   } else {
     sfx.playDefeat();
@@ -2538,6 +2771,10 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       renderAll();
     }
     const dead = state.hp <= 0;
+    if (dead) {
+      state.runStarted = false;
+      clearActiveRunSave();
+    }
     const tutJustFinished = dead && isTutRunActive();
     if (tutJustFinished) markTutorialCompleted(false);
     const taunt = waveDef.isBoss
@@ -2548,6 +2785,7 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       <div style="text-align:center;">
         <h2 style="color:#FF8787;margin:8px 0;">${dead ? '星使容器碎裂' : '陣線潰敗 (-15 生命)'}</h2>
         <p style="color:#FFF5EA;font-size:13.5px;line-height:1.6;">${taunt}</p>
+        ${formatConduitSummaryHtml(engine.getConduitReport())}
         ${tutJustFinished ? '<p style="color:#38D9A9;font-weight:900;font-size:13px;">★ 全部系統已解鎖，下一局自由構築！</p>' : ''}
         <p style="color:#DFC9B8;font-size:12px;">${consolationNote} 你的跨局支線進度皆已永久保留。</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
@@ -2640,6 +2878,7 @@ document.getElementById('banishBadge').addEventListener('mouseleave', hideToolti
 document.getElementById('modalOverlay').addEventListener('click', (e) => {
   if (e.target !== document.getElementById('modalOverlay')) return;
   if (document.getElementById('btnCloseCodex')) { document.getElementById('btnCloseCodex').click(); return; }
+  if (document.getElementById('btnCloseSettings')) { document.getElementById('btnCloseSettings').click(); return; }
   if (document.getElementById('btnCloseMap')) { document.getElementById('btnCloseMap').click(); return; }
   if (document.getElementById('btnCloseBr') || document.getElementById('btnBackBr') || document.getElementById('btnActOk')) {
     document.getElementById('modalOverlay').classList.remove('show');
@@ -2649,9 +2888,11 @@ document.getElementById('modalOverlay').addEventListener('click', (e) => {
 document.getElementById('btnTitleStart').onclick = () => { sfx.ensure(); showStoryPrologue(); };
 document.getElementById('btnTitleContinue').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); renderTutGuideBar(); };
 document.getElementById('btnTitleCodex').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); showCodexModal('gods', true); };
+document.getElementById('btnTitleSettings').onclick = () => { sfx.ensure(); document.getElementById('titleScreen').classList.remove('show'); showSettingsModal(true); };
 document.getElementById('btnTitleSkipTut').onclick = () => { sfx.ensure(); markTutorialCompleted(true, true); showStoryPrologue(); };
 document.getElementById('btnTitleFeedback').onclick = openFeedbackForm;
 document.getElementById('btnCodex').onclick = () => showCodexModal('gods', false);
+document.getElementById('btnSettings').onclick = () => showSettingsModal(false);
 document.getElementById('btnTitleMenu').onclick = showTitleScreen;
 document.getElementById('btnDuplicator').onclick = () => {
   if (!tutAllows('duplicator')) return;
@@ -2674,7 +2915,7 @@ document.getElementById('btnSandbox').onclick = () => {
   if (isPlaytestMode()) return;
   document.getElementById('sandboxBar').classList.toggle('show');
 };
-document.getElementById('btnAudio').onclick = () => { sfx.muted = !sfx.muted; renderAll(); };
+document.getElementById('btnAudio').onclick = () => { sfx.setMuted(!sfx.muted); if (!sfx.muted) sfx.ensure(); renderAll(); };
 document.getElementById('btnSpeed').onclick = (e) => {
   state.battleSpeed = state.battleSpeed === 1 ? 2 : state.battleSpeed === 2 ? 3 : 1;
   e.target.textContent = `倍速：${state.battleSpeed}x [X]`;
@@ -2703,8 +2944,8 @@ document.getElementById('sbResetTut').onclick = () => {
   document.getElementById('sandboxBar').classList.remove('show');
   resetTutorialState();
   initNewRun(state.avatarId);
-  showToast('已重置教學狀態！進入全新 Run 1 漸進引導。', true);
-  showCampaignMap(null, '遠征啟程！單擊發光的【Act I · 奧林匹斯】進入星界祭壇，開始 4 步基礎佈陣！');
+  showToast('已重置教學狀態！直接進入 Run 1 星界祭壇 4 步引導。', true);
+  renderAll();
 };
 document.getElementById('sbReset').onclick = () => {
   document.getElementById('sandboxBar').classList.remove('show');
@@ -2731,6 +2972,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     if (state.targeting) { state.targeting = null; renderAll(); }
     else if (modalOpen && document.getElementById('btnCloseCodex')) document.getElementById('btnCloseCodex').click();
+    else if (modalOpen && document.getElementById('btnCloseSettings')) document.getElementById('btnCloseSettings').click();
     else if (modalOpen && document.getElementById('btnCloseMap')) document.getElementById('btnCloseMap').click();
     else if (modalOpen && document.getElementById('btnCloseBr')) { document.getElementById('modalOverlay').classList.remove('show'); renderTutGuideBar(); }
     else if (modalOpen && document.getElementById('btnBackBr')) { document.getElementById('btnBackBr').click(); }
@@ -2757,7 +2999,14 @@ if (isPlaytestMode()) {
 }
 
 loadData().then(() => {
-  initNewRun('prometheus');
+  const prefs = loadGamePrefs();
+  if ([1, 2, 3].includes(prefs.defaultBattleSpeed)) {
+    state.battleSpeed = prefs.defaultBattleSpeed;
+    document.getElementById('btnSpeed').textContent = `倍速：${state.battleSpeed}x [X]`;
+  }
+  if (!tryRestoreActiveRun()) {
+    initNewRun('prometheus');
+  }
   showTitleScreen();
 }).catch((err) => {
   const hint = window.location.protocol === 'file:'

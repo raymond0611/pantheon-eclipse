@@ -348,8 +348,34 @@ for (const sc of scenarios) {
   assert.ok(engTut.snapChargeMult > engNorm.snapChargeMult, 'Tutorial Wave 1 snapChargeMult must exceed normal Run 2 rate');
 }
 
+// Verify Task 006 (Wave 1 two-phase reinforcements spawn all 6 enemies) & Task 007 (Spatial Conduit Contribution report)
+{
+  const engW1 = new BattleEngine({ boardState: naked4, waveDef: waves[0], zodiacsDef: zodiacs, corruption: 18, avatarId: 'prometheus', tutorialSnapBoost: true });
+  assert.strictEqual(engW1.enemies.length, 3, 'Task 006: Wave 1 must open with 3 vanguard enemies');
+  assert.strictEqual(engW1.pendingReinforcements.length, 1, 'Task 006: Wave 1 must stage 1 Phase 2 reinforcement batch');
+  assert.strictEqual(engW1.pendingReinforcements[0].enemies.length, 3, 'Task 006: Phase 2 batch must contain 3 reinforcement enemies');
+  let sawReinforceFx = false;
+  let steps = 0;
+  while (!engW1.finished && steps < 2500) {
+    engW1.step(0.05);
+    if (engW1.fxEvents.some(fx => fx.type === 'reinforce')) sawReinforceFx = true;
+    steps++;
+  }
+  assert.ok(engW1.finished, 'Task 006: Wave 1 reinforcement battle must terminate cleanly');
+  assert.ok(sawReinforceFx, 'Task 006: Wave 1 must emit a reinforce FX event when Phase 2 arrives');
+  assert.strictEqual(engW1.enemies.length, 6, 'Task 006: Wave 1 must have spawned all 6 enemies across Phase 1 + Phase 2');
+  assert.ok(engW1.pendingReinforcements.every(r => r.spawned), 'Task 006: All reinforcements must have spawned by Wave 1 end');
+
+  const engConduit = new BattleEngine({ boardState: thunderEnd, waveDef: waves[3], zodiacsDef: zodiacs, corruption: 25, avatarId: 'thunder' });
+  for (let s = 0; s < 400 && !engConduit.finished; s++) engConduit.step(0.05);
+  const rep = engConduit.getConduitReport();
+  assert.ok(rep.bonusDmg > 0, `Task 007: Linked thunderEnd board must report conduit bonusDmg > 0 (got ${rep.bonusDmg})`);
+  assert.ok(rep.topHubName && rep.topHubName.length > 0, 'Task 007: Conduit report must identify topHubName');
+  console.log(`✅ Task 006 (Wave 1 2-Phase Reinforcements: 3+3 enemies) & Task 007 (Conduit Telemetry: +${rep.bonusDmg} dmg, +${rep.bonusShield} shield, +${rep.bonusHp} HP, MVP=${rep.topHubName}) PASSED!`);
+}
+
 if (failedGates.length > 0) {
   console.error('\n❌ Balance gates need tuning:\n - ' + failedGates.join('\n - '));
   process.exit(1);
 }
-console.log('\n🎉 ALL 1,000 battles & ALL Task 001–003 + 6-Agent acceptance balance gates PASSED!');
+console.log('\n🎉 ALL 1,000 battles & ALL Task 001–007 + 6-Agent acceptance balance gates PASSED!');

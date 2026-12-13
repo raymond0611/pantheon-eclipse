@@ -357,6 +357,22 @@ export function computeBoardState(grid, {
       onKillResetCd: (mods.onKillResetCd || 0) > 0,
       dodgeChance: (domainTierMap.trickster >= 1 && p.def.domains.includes('trickster')) ? domainValMap.trickster : 0,
       damageDealt: 0,
+      // Task 007: Transparent Spatial Conduit Contribution Attribution (ZERO combat math impact!)
+      conduitShare: (() => {
+        if (sources.length === 0 || p.def.isRelicTile) return 0;
+        const boostFactor =
+          Math.max(0, mods.atkPct || 0) +
+          Math.max(0, mods.atkSpeedPct || 0) * 0.85 +
+          Math.max(0, mods.critChance || 0) * 0.65 +
+          Math.max(0, mods.executeBonusPct || 0) * 0.45 +
+          (mods.bonusChain || 0) * 0.22 +
+          (mods.bonusBurn || 0) * 0.012 +
+          (mods.bonusPoison || 0) * 0.010;
+        return boostFactor > 0 ? Math.min(0.72, boostFactor / (1 + boostFactor)) : 0;
+      })(),
+      conduitShieldGranted: Math.round(mods.shield || 0),
+      conduitHpGranted: Math.round(mods.flatHp || 0),
+      conduitSourceNames: sources.map(s => s.fromName),
       breakdown: {
         baseAtk: baseStarAtk,
         bonusAtk: Math.max(0, atk - baseStarAtk),
@@ -447,7 +463,7 @@ export class BattleEngine {
       chronosSpdBonus: 0,
     }));
 
-    this.enemies = waveDef.enemies.map(e => ({
+    this.createEnemyRuntime = (e) => ({
       uid: `E_${e.id}`,
       id: e.id,
       name: e.name,
@@ -482,7 +498,30 @@ export class BattleEngine {
       bossExecuted: false,
       bonusBattleAtk: 0,
       chronosSpdBonus: 0,
-    }));
+    });
+
+    this.enemies = waveDef.enemies.map(e => this.createEnemyRuntime(e));
+    this.pendingReinforcements = (waveDef.reinforcements || []).map(r => ({ ...r, spawned: false }));
+
+    // Task 007: Spatial Conduit Contribution Tracking
+    this.conduitBonusDamage = 0;
+    this.conduitBonusShield = 0;
+    this.conduitBonusHp = 0;
+    this.conduitBySource = {};
+    for (const a of this.allies) {
+      if (a.conduitShieldGranted > 0) this.conduitBonusShield += a.conduitShieldGranted;
+      if (a.conduitHpGranted > 0) this.conduitBonusHp += a.conduitHpGranted;
+      const srcs = a.conduitSourceNames || [];
+      if (srcs.length > 0) {
+        const shPer = (a.conduitShieldGranted || 0) / srcs.length;
+        const hpPer = (a.conduitHpGranted || 0) / srcs.length;
+        for (const nm of srcs) {
+          if (!this.conduitBySource[nm]) this.conduitBySource[nm] = { dmg: 0, shield: 0, hp: 0 };
+          this.conduitBySource[nm].shield += shPer;
+          this.conduitBySource[nm].hp += hpPer;
+        }
+      }
+    }
 
     this.dotTimer = 0;
     const introLine = banterOverride || waveDef.banter;
@@ -767,10 +806,29 @@ export class BattleEngine {
       }
     }
 
+    // 6.5 Task 006: Wave Reinforcement Spawner (triggers when Phase 1 clears OR triggerAt arrives!)
+    const preAliveEnemies = this.enemies.filter(e => e.alive);
+    for (const reinf of this.pendingReinforcements) {
+      if (reinf.spawned) continue;
+      if (preAliveEnemies.length === 0 || (reinf.triggerAt > 0 && this.time >= reinf.triggerAt)) {
+        reinf.spawned = true;
+        const newUids = [];
+        for (const ed of reinf.enemies) {
+          const rt = this.createEnemyRuntime(ed);
+          this.enemies.push(rt);
+          newUids.push(rt.uid);
+        }
+        const msg = reinf.banner || '敵方增援部隊投入戰場！';
+        this.log.unshift(`⚠ ${msg}`);
+        this.fxEvents.push({ type: 'reinforce', banner: msg, uids: newUids });
+      }
+    }
+
     // 7. Win/Loss Termination Check
     const aliveAllies = this.allies.filter(a => a.alive && !a.def.isRelicTile);
     const aliveEnemies = this.enemies.filter(e => e.alive);
-    if (aliveEnemies.length === 0) {
+    const hasPendingReinf = this.pendingReinforcements.some(r => !r.spawned);
+    if (aliveEnemies.length === 0 && !hasPendingReinf) {
       this.finished = true;
       this.winner = 'player';
     } else if (aliveAllies.length === 0) {
@@ -1072,6 +1130,17 @@ export class BattleEngine {
 
     if (attacker && attacker.side === 'player') {
       attacker.damageDealt += dmg;
+      if (attacker.conduitShare > 0 && attacker.conduitSourceNames?.length > 0) {
+        const extraDmg = Math.round(dmg * attacker.conduitShare);
+        if (extraDmg > 0) {
+          this.conduitBonusDamage += extraDmg;
+          const perSrc = extraDmg / attacker.conduitSourceNames.length;
+          for (const nm of attacker.conduitSourceNames) {
+            if (!this.conduitBySource[nm]) this.conduitBySource[nm] = { dmg: 0, shield: 0, hp: 0 };
+            this.conduitBySource[nm].dmg += perSrc;
+          }
+        }
+      }
       if (dmg > this.maxSingleHit) this.maxSingleHit = dmg;
       if (attacker.lifesteal > 0 && dmg > 0) {
         this.healUnit(attacker, Math.round(dmg * attacker.lifesteal));
@@ -1170,6 +1239,22 @@ export class BattleEngine {
       this.snapReady = true;
       this.log.unshift('右觸手斬斷！星使干預瞬間充能完畢 [SPACE]！');
     }
+  }
+
+  getConduitReport() {
+    let topHubName = '';
+    let topScore = 0;
+    for (const [nm, rec] of Object.entries(this.conduitBySource)) {
+      const score = (rec.dmg || 0) + (rec.shield || 0) * 1.4 + (rec.hp || 0) * 1.2;
+      if (score > topScore) { topScore = score; topHubName = nm; }
+    }
+    return {
+      bonusDmg: Math.round(this.conduitBonusDamage),
+      bonusShield: Math.round(this.conduitBonusShield),
+      bonusHp: Math.round(this.conduitBonusHp),
+      topHubName,
+      linkCount: this.boardState.links?.length || 0,
+    };
   }
 
   consumeFx() {

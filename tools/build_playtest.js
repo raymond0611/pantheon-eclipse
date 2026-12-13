@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { GAME_VERSION, GAME_VERSION_TAG } from '../engine/version.js';
 
@@ -16,12 +17,17 @@ const zipPath = path.join(distRoot, `pantheon-eclipse-playtest-${GAME_VERSION_TA
 const COPY_FILES = ['index.html', 'main.js', 'styles.css', 'server.js', 'package.json'];
 const COPY_DIRS = ['assets', 'data', 'engine', 'ui'];
 
-function copyRecursive(src, dst) {
+const EXCLUDE_REL_PREFIXES = ['assets/bg/capsules', 'assets/bg/title_bg_legacy'];
+
+function copyRecursive(src, dst, relBase = '') {
   const stat = fs.statSync(src);
+  const normRel = relBase.replace(/\\/g, '/');
+  if (EXCLUDE_REL_PREFIXES.some(p => normRel === p || normRel.startsWith(p + '/') || normRel.startsWith(p))) return;
   if (stat.isDirectory()) {
     fs.mkdirSync(dst, { recursive: true });
     for (const entry of fs.readdirSync(src)) {
-      copyRecursive(path.join(src, entry), path.join(dst, entry));
+      const nextRel = normRel ? `${normRel}/${entry}` : entry;
+      copyRecursive(path.join(src, entry), path.join(dst, entry), nextRel);
     }
   } else {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
@@ -33,10 +39,41 @@ fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
 for (const f of COPY_FILES) {
-  copyRecursive(path.join(rootDir, f), path.join(outDir, f));
+  copyRecursive(path.join(rootDir, f), path.join(outDir, f), f);
 }
 for (const d of COPY_DIRS) {
-  copyRecursive(path.join(rootDir, d), path.join(outDir, d));
+  copyRecursive(path.join(rootDir, d), path.join(outDir, d), d);
+}
+
+// Task 008a: Slim down dist/ runtime JPEGs (512px portraits, 1280px backdrops) without touching full-res git masters!
+let imgOptimized = false;
+{
+  const pyCode = [
+    'import glob, os, sys',
+    'from PIL import Image',
+    'root = sys.argv[1]',
+    'n = 0',
+    'for f in glob.glob(os.path.join(root, "assets", "portraits", "*.jpg")):',
+    '    im = Image.open(f).convert("RGB")',
+    '    if im.width > 512: im = im.resize((512, 512), Image.Resampling.LANCZOS)',
+    '    im.save(f, "JPEG", quality=82, optimize=True)',
+    '    n += 1',
+    'for f in glob.glob(os.path.join(root, "assets", "bg", "*.jpg")):',
+    '    im = Image.open(f).convert("RGB")',
+    '    if im.width > 1280:',
+    '        nh = int(im.height * (1280 / im.width))',
+    '        im = im.resize((1280, nh), Image.Resampling.LANCZOS)',
+    '    im.save(f, "JPEG", quality=84, optimize=True)',
+    '    n += 1',
+    'print(f"Optimized {n} runtime JPEGs")',
+  ].join('\n');
+  for (const pyBin of ['python', 'python3']) {
+    const res = spawnSync(pyBin, ['-c', pyCode, outDir], { encoding: 'utf8' });
+    if (res.status === 0) {
+      imgOptimized = true;
+      break;
+    }
+  }
 }
 
 // Flip IS_PLAYTEST_BUILD = true inside the exported bundle only (dev repo stays false!)

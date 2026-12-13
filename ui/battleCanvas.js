@@ -201,6 +201,24 @@ export class BattleCanvasRenderer {
         pushCapped(this.bursts, { x: a.x, y: a.y, maxR: 190, color: '#20C997', life: 0.42, maxLife: 0.42 }, 4);
         this.screenFlash = 0.28;
         this.screenFlashColor = '#20C997';
+      } else if (fx.type === 'reinforce') {
+        this.primeCoords(engine);
+        if (sfx) sfx.playBossWarn();
+        this.screenFlash = 0.20;
+        this.screenFlashColor = '#FF6B6B';
+        this.zodiacBanner = {
+          name: '增援來襲',
+          effect: fx.banner || '敵方增援登陸戰場！',
+          color: '#FF6B6B',
+          life: 2.1,
+          maxLife: 2.1,
+        };
+        for (const uid of (fx.uids || [])) {
+          const ep = this.unitCoords.get(uid);
+          if (ep) {
+            pushCapped(this.bursts, { x: ep.x, y: ep.y, maxR: 82, color: '#38D9A9', life: 0.42, maxLife: 0.42 }, 4);
+          }
+        }
       } else if (fx.type === 'zodiacShift') {
         // Sleek top-center activation banner + localized star glints (ZERO screen-covering wireframe lines!)
         if (sfx) sfx.playZodiac();
