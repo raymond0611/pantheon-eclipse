@@ -621,7 +621,7 @@ html, body {
 .shop-buy-bar {
   background: var(--amber); color: var(--ink);
   border: 2px solid var(--ink); border-radius: 7px;
-  text-align: center; font-weight: 900; font-size: 11px; padding: 4px 4px;
+  text-align: center; font-weight: 900; font-size: 10.5px; padding: 4px 2px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .shop-buy-bar.cant-afford { background: #5C3A33; color: #FF8787; }

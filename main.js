@@ -259,7 +259,7 @@ function buildRunExportData(outcome) {
       const s = state.grid[r][c];
       if (!s) continue;
       const def = DATA.unitsById[s.unitId];
-      lineup.push({ id: s.unitId, name: def?.name || s.unitId, star: s.star, pos: [r, c], rot: s.rot || 0 });
+      lineup.push({ id: s.unitId, name: locUnitName(def) || s.unitId, star: s.star, pos: [r, c], rot: s.rot || 0 });
     }
   }
   return {
@@ -667,14 +667,23 @@ function rebuildRealmsForWave(waveIdx, announce = true) {
 
   if (announce && waveIdx === 1 && !prevNorse) {
     state.banishLeft += 2;
-    return 'Act II 阿斯加德解封！北歐神明加入商店（格 1 必出高星援軍）、封印 +2，紫色【縛狼鎖裂隙】已開啟！';
+    return pick(
+      'Act II 阿斯加德解封！北歐神明加入商店（格 1 必出高星援軍）、封印 +2，紫色【縛狼鎖裂隙】已開啟！',
+      'Act II Asgard Unlocked! Norse gods enter the shop (Slot 1 guarantees a realm ally), Banish +2, and Gleipnir Rift is open!'
+    );
   }
   if (announce && waveIdx === 2 && !prevEgypt) {
     state.banishLeft += 2;
-    return 'Act III 杜阿特解封！埃及九柱神與王名圈刻印加入商店、封印 +2，金色【杜阿特審判】支線已開啟！';
+    return pick(
+      'Act III 杜阿特解封！埃及九柱神與王名圈刻印加入商店、封印 +2，金色【杜阿特審判】支線已開啟！',
+      'Act III Duat Unlocked! Egyptian gods & Cartouche Engravings join the shop, Banish +2, and the Hall of Ma\'at Rift is open!'
+    );
   }
   if (announce && waveIdx === 3) {
-    return '宿命終戰開啟！沉沒拉萊耶浮出海面——克蘇魯正在甦醒，切記留好 [SPACE] 打斷牠的【夢境坍縮】！';
+    return pick(
+      '宿命終戰開啟！沉沒拉萊耶浮出海面——克蘇魯正在甦醒，切記留好 [SPACE] 打斷牠的【夢境坍縮】！',
+      'Final Boss Awakens! Sunken R\'lyeh rises—save [SPACE] to interrupt Cthulhu\'s [Dream Collapse]!'
+    );
   }
   return '';
 }
@@ -722,7 +731,7 @@ function getMaxedUnitIds() {
 
 function rollShop(free = false) {
   if (!free) {
-    if (state.gold < 2) { sfx.playReject(); showToast('神幣不足！刷新需要 2G'); return; }
+    if (state.gold < 2) { sfx.playReject(); showToast(pick('神幣不足！刷新需要 2G', 'Not enough Gold! Rolling costs 2G.')); return; }
     state.gold -= 2;
     sfx.playCoin();
   }
@@ -747,7 +756,7 @@ function upgradeAltar() {
   const cost = getUpgradeCost();
   if (state.gold < cost) {
     sfx.playReject();
-    showToast(`神幣不足！升級祭壇需要 ${cost}G（每勝一場減價 2G）`);
+    showToast(pick(`神幣不足！升級祭壇需要 ${cost}G（每勝一場減價 2G）`, `Not enough Gold! Altar upgrade needs ${cost}G (-2G per main win).`));
     return;
   }
   state.gold -= cost;
@@ -755,27 +764,29 @@ function upgradeAltar() {
   state.upgradeDiscount = 0;
   sfx.playMerge();
   const cfg = getAltarConfig(state.altarLevel);
-  showToast(`★ 星界祭壇覺醒 Lv.${state.altarLevel}！部署上限 ${cfg.deployCap} · 解鎖 ${cfg.tileCount} 格！`, true);
+  showToast(pick(`★ 星界祭壇覺醒 Lv.${state.altarLevel}！部署上限 ${cfg.deployCap} · 解鎖 ${cfg.tileCount} 格！`, `★ Astral Altar Lv.${state.altarLevel}! Deploy Cap ${cfg.deployCap} · ${cfg.tileCount} Tiles Unlocked!`), true);
   if (!state.shopFrozen) rollShop(true);
   else renderAll();
 }
 
 function adjustCorruption(delta) {
-  if (!tutAllows('corr')) { sfx.playReject(); showToast('深淵之血沉睡中（Wave 2 解鎖侵蝕調律）'); return; }
-  if (state.gold < 3) { sfx.playReject(); showToast('神幣不足！調整侵蝕需要 3G'); return; }
+  if (!tutAllows('corr')) { sfx.playReject(); showToast(pick('深淵之血沉睡中（Wave 2 解鎖侵蝕調律）', 'Abyssal Blood dormant (unlocks at Wave 2).')); return; }
+  if (state.gold < 3) { sfx.playReject(); showToast(pick('神幣不足！調整侵蝕需要 3G', 'Not enough Gold! Tuning Corruption costs 3G.')); return; }
   const next = Math.max(0, Math.min(100, state.corruption + delta));
-  if (next === state.corruption) { sfx.playReject(); showToast('侵蝕度已達極限'); return; }
+  if (next === state.corruption) { sfx.playReject(); showToast(pick('侵蝕度已達極限', 'Corruption is already at its limit.')); return; }
   state.gold -= 3;
   state.corruption = next;
   sfx.playDrop();
-  showToast(delta > 0 ? `獻祭深淵！侵蝕升至 ${state.corruption}%` : `聖泉淨化！侵蝕降至 ${state.corruption}%`, true);
+  showToast(delta > 0
+    ? pick(`獻祭深淵！侵蝕升至 ${state.corruption}%`, `Abyssal Sacrifice! Corruption rose to ${state.corruption}%.`)
+    : pick(`聖泉淨化！侵蝕降至 ${state.corruption}%`, `Purified! Corruption dropped to ${state.corruption}%.`), true);
   renderAll();
 }
 
 function banishShopSlot(idx, evt) {
   evt.stopPropagation();
   if (!tutAllows('banish')) return;
-  if (state.banishLeft <= 0) { sfx.playReject(); showToast('本局封印驅逐次數已用完'); return; }
+  if (state.banishLeft <= 0) { sfx.playReject(); showToast(pick('本局封印驅逐次數已用完', 'No Banishes left this run.')); return; }
   const item = state.shop[idx];
   if (!item || item.sold || item.banished) return;
   const def = DATA.unitsById[item.unitId];
@@ -783,7 +794,7 @@ function banishShopSlot(idx, evt) {
   state.banishLeft--;
   item.banished = true; // Does NOT grant a free reroll (prevents Banish-as-free-roll exploit!)
   sfx.playDrop();
-  showToast(`已封印驅逐【${def.name}】！本局不再出現於商店`, true);
+  showToast(pick(`已封印驅逐【${def.name}】！本局不再出現於商店`, `Banished [${locUnitName(def)}]! Removed from this run's shop pool.`), true);
   hideTooltip();
   renderAll();
 }
@@ -838,7 +849,7 @@ function tryAutoMerge(unitId) {
         else state.bench[m.i] = null;
       }
       sfx.playMerge();
-      showToast(`★ 三合一自動升星！${DATA.unitsById[unitId].name} 晉升 ${'★'.repeat(star + 1)}`, true);
+      showToast(pick(`★ 三合一自動升星！${DATA.unitsById[unitId].name} 晉升 ${'★'.repeat(star + 1)}`, `★ Auto-Merged! ${locUnitName(DATA.unitsById[unitId])} promoted to ${'★'.repeat(star + 1)}!`), true);
       tryAutoMerge(unitId);
       return true;
     }
@@ -874,7 +885,7 @@ function atomicDirectMerge(unitId, incomingStar, incomingObj) {
   else state.bench[second.i] = null;
 
   sfx.playMerge();
-  showToast(`★ 滿席直合升星！${DATA.unitsById[unitId].name} 晉升 ${'★'.repeat(incomingStar + 1)}`, true);
+  showToast(pick(`★ 滿席直合升星！${DATA.unitsById[unitId].name} 晉升 ${'★'.repeat(incomingStar + 1)}`, `★ Direct Merge! ${locUnitName(DATA.unitsById[unitId])} promoted to ${'★'.repeat(incomingStar + 1)}!`), true);
   tryAutoMerge(unitId);
   return true;
 }
@@ -899,7 +910,7 @@ function handleTargetingClick(targetSlot) {
 
   if (state.targeting.type === 'duplicator') {
     if (state.duplicators <= 0) { state.targeting = null; return false; }
-    if (targetSlot.star >= 3) { sfx.playReject(); showToast('該單位已達最高 ★★★ 滿星！'); return false; }
+    if (targetSlot.star >= 3) { sfx.playReject(); showToast(pick('該單位已達最高 ★★★ 滿星！', 'Unit is already max ★★★!')); return false; }
 
     // Strict Anti-Exploit Duplicator: ALWAYS spawns a 1★ copy!
     const owned = getOwnedCounts()[def.id] || { 1: 0, 2: 0 };
@@ -910,7 +921,7 @@ function handleTargetingClick(targetSlot) {
 
     if (!emptyCell && freeBenchIdx === -1 && !canInstantMerge) {
       sfx.playReject();
-      showToast('祭壇與備戰席皆滿！請先清出 1 格備戰席再複製。');
+      showToast(pick('祭壇與備戰席皆滿！請先清出 1 格備戰席再複製。', 'Altar & Bench are full! Free 1 slot before cloning.'));
       return false;
     }
 
@@ -928,7 +939,7 @@ function handleTargetingClick(targetSlot) {
       tryAutoMerge(def.id);
     }
     sfx.playMerge();
-    showToast(`★ 星界複製器生效！已產出 1★【${def.name}】`, true);
+    showToast(pick(`★ 星界複製器生效！已產出 1★【${def.name}】`, `★ Astral Duplicator! Cloned 1★ [${locUnitName(def)}]`), true);
     renderAll();
     return true;
   }
@@ -936,7 +947,7 @@ function handleTargetingClick(targetSlot) {
   if (state.targeting.type === 'engrave') {
     if (def.isRelicTile) {
       sfx.playReject();
-      showToast('神器祭壇格（0攻）無法裝備刻印！請點選戰鬥神明。');
+      showToast(pick('神器祭壇格（0攻）無法裝備刻印！請點選戰鬥神明。', 'Relic Tiles (0 ATK) cannot hold Engravings—click a combat god!'));
       return false;
     }
     const idx = state.targeting.bagIndex;
@@ -947,7 +958,7 @@ function handleTargetingClick(targetSlot) {
     if (!targetSlot.engravings) targetSlot.engravings = [];
     targetSlot.engravings.push(spoil);
     sfx.playMerge();
-    showToast(`✦ 已為【${def.name}】裝備【${spoil.name}】！`, true);
+    showToast(pick(`✦ 已為【${def.name}】裝備【${spoil.name}】！`, `✦ Equipped [${locSpoil(spoil).name}] onto [${locUnitName(def)}]!`), true);
     renderAll();
     return true;
   }
@@ -974,7 +985,7 @@ function buyShopSlot(idx) {
 
   if (!emptyCell && freeBenchIdx === -1 && !canDirectMerge) {
     sfx.playReject();
-    showToast(`祭壇 (${deployCap}/${deployCap}) 與備戰席 (${BENCH_SIZE}/${BENCH_SIZE}) 皆已滿！請升級祭壇或出售單位。`);
+    showToast(pick(`祭壇 (${deployCap}/${deployCap}) 與備戰席 (${BENCH_SIZE}/${BENCH_SIZE}) 皆已滿！請升級祭壇或出售單位。`, `Altar (${deployCap}/${deployCap}) & Bench (${BENCH_SIZE}/${BENCH_SIZE}) full! Upgrade Altar or sell a unit.`));
     return;
   }
 
@@ -1021,7 +1032,7 @@ function buyShopSlot(idx) {
 }
 
 function rotateSelected() {
-  if (!state.selectedCell) { sfx.playReject(); showToast('請先點選祭壇上的單位再按 [R] 旋轉導流！'); return; }
+  if (!state.selectedCell) { sfx.playReject(); showToast(pick('請先點選祭壇上的單位再按 [R] 旋轉導流！', 'Select a unit on the Altar first, then press [R] to rotate!')); return; }
   const [r, c] = state.selectedCell;
   const slot = state.grid[r]?.[c];
   if (!slot) return;
@@ -1081,7 +1092,7 @@ function sellSelected() {
   const refundEngravings = (slot) => {
     if (slot.engravings?.length > 0) {
       state.engraveBag.push(...slot.engravings);
-      return `（已退還 ${slot.engravings.length} 件刻印至背包！）`;
+      return pick(`（已退還 ${slot.engravings.length} 件刻印至背包！）`, ` (Refunded ${slot.engravings.length} Engraving(s) to bag!)`);
     }
     return '';
   };
@@ -1095,7 +1106,7 @@ function sellSelected() {
     state.bench[state.selectedBench] = null;
     state.selectedBench = null;
     sfx.playCoin();
-    showToast(`已出售備戰席 ${def.name} (+${refund}G)${engNote}`, true);
+    showToast(pick(`已出售備戰席 ${def.name} (+${refund}G)${engNote}`, `Sold bench ${locUnitName(def)} (+${refund}G)${engNote}`), true);
     renderAll();
     return;
   }
@@ -1110,7 +1121,7 @@ function sellSelected() {
   state.grid[r][c] = null;
   state.selectedCell = null;
   sfx.playCoin();
-  showToast(`已出售 ${def.name} (+${refund}G)${engNote}`, true);
+  showToast(pick(`已出售 ${def.name} (+${refund}G)${engNote}`, `Sold ${locUnitName(def)} (+${refund}G)${engNote}`), true);
   renderAll();
 }
 
@@ -1137,7 +1148,7 @@ function moveBenchToGrid(bi, r, c) {
   const cap = getAltarConfig(state.altarLevel).deployCap;
   if (!target && countPlaced() >= cap) {
     sfx.playReject();
-    showToast(`祭壇部署上限為 ${cap} 隻！請拖曳至場上單位互換，或升級祭壇。`);
+    showToast(pick(`祭壇部署上限為 ${cap} 隻！請拖曳至場上單位互換，或升級祭壇。`, `Deploy cap is ${cap}! Drag onto an existing unit to swap, or upgrade Altar.`));
     return;
   }
   const prevLinks = getCurrentBoardState().links.length;
@@ -1756,9 +1767,9 @@ function renderAll() {
     }).join(' ');
     const buyLabel = item.banished ? pick('已封印', 'Banished')
       : item.sold ? pick('已招募', 'Owned')
-      : cantAfford ? pick(`缺幣 ${price}G`, `Need ${price}G`)
-      : isMergeReady ? pick(`升星 ${price}G`, `Merge ${price}G`)
-      : altarFull ? pick(`入備戰 ${price}G`, `Bench ${price}G`)
+      : cantAfford ? pick(`缺幣 ${price}G`, `${price}G!`)
+      : isMergeReady ? pick(`升星 ${price}G`, `★ ${price}G`)
+      : altarFull ? pick(`入備戰 ${price}G`, `${price}G (B)`)
       : `${price}G [${idx + 1}]`;
 
     const badgeLoc = locShopBadge(item.badge);
@@ -2230,8 +2241,8 @@ function showSideBranchMenu() {
   card.querySelectorAll('[data-br]').forEach(el => {
     el.onclick = () => {
       const br = DATA.sideBranches.find(x => x.id === el.dataset.br);
-      if (!state.unlockedRealms.has(br.realm)) { sfx.playReject(); showToast('尚未踏足該神域！請推進主線波次後解鎖。'); return; }
-      if (state.completedBranchesThisRun.has(br.id)) { sfx.playReject(); showToast('本局已完成此支線裂隙！'); return; }
+      if (!state.unlockedRealms.has(br.realm)) { sfx.playReject(); showToast(pick('尚未踏足該神域！請推進主線波次後解鎖。', 'Realm not unlocked yet! Advance main waves to unlock.')); return; }
+      if (state.completedBranchesThisRun.has(br.id)) { sfx.playReject(); showToast(pick('本局已完成此支線裂隙！', 'Already cleared this Side Rift this run!')); return; }
       openSideBranchChapter(br);
     };
   });
@@ -2246,29 +2257,31 @@ function grantSideBranchReward(br, grantUnit = true) {
   let unitMsg = '';
   if (grantUnit && br.unlockUnitId) {
     const uDef = DATA.unitsById[br.unlockUnitId];
+    const uName = locUnitName(uDef);
     const star = br.rewardUnitStar || 2;
     const rewardObj = { unitId: br.unlockUnitId, star, rot: 0, engravings: [] };
     const empty = countPlaced() < getAltarConfig(state.altarLevel).deployCap ? findEmptyUnlockedCell() : null;
     if (empty) {
       state.grid[empty[0]][empty[1]] = rewardObj;
-      unitMsg = `與 ${'★'.repeat(star)} ${uDef.name}`;
+      unitMsg = pick(`與 ${'★'.repeat(star)} ${uName}`, ` + ${'★'.repeat(star)} ${uName}`);
       tryAutoMerge(br.unlockUnitId);
     } else {
       const fb = state.bench.findIndex(b => !b);
       if (fb !== -1) {
         state.bench[fb] = rewardObj;
-        unitMsg = `與 ${'★'.repeat(star)} ${uDef.name}（入備戰席）`;
+        unitMsg = pick(`與 ${'★'.repeat(star)} ${uName}（入備戰席）`, ` + ${'★'.repeat(star)} ${uName} (Bench)`);
         tryAutoMerge(br.unlockUnitId);
       } else if (atomicDirectMerge(br.unlockUnitId, star, rewardObj)) {
-        unitMsg = `與 ${'★'.repeat(star)} ${uDef.name}（滿席直合升星！）`;
+        unitMsg = pick(`與 ${'★'.repeat(star)} ${uName}（滿席直合升星！）`, ` + ${'★'.repeat(star)} ${uName} (Auto-Merged!)`);
       } else {
         state.gold += 12;
-        unitMsg = '（席位已滿折現 +12G）';
+        unitMsg = pick('（席位已滿折現 +12G）', ' (Full slots -> +12G)');
       }
     }
   }
-  const pactNote = newStep === 3 ? '【已締結永久跨局秘契！】' : '';
-  showToast(`★ ${br.name} 完成 (跨局 ${newStep}/3)！獲得【${br.rewardRelic.name}】${unitMsg} ${pactNote}`, true);
+  const lBr = locBranch(br);
+  const pactNote = newStep === 3 ? pick('【已締結永久跨局秘契！】', ' [Permanent Meta Pact Sealed!]') : '';
+  showToast(pick(`★ ${lBr.name} 完成 (跨局 ${newStep}/3)！獲得【${lBr.rewardRelic.name}】${unitMsg} ${pactNote}`, `★ ${lBr.name} Cleared (${newStep}/3)! Gained [${lBr.rewardRelic.name}]${unitMsg}${pactNote}`), true);
   renderAll();
 }
 
@@ -2464,8 +2477,8 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
         if (!showRift) return;
         const br = DATA.sideBranches.find(x => x.id === enterBrBtn.dataset.brid);
         if (!br) return;
-        if (!state.unlockedRealms.has(br.realm)) { sfx.playReject(); showToast('尚未踏足該神域！推進主線波次後解鎖。'); return; }
-        if (state.completedBranchesThisRun.has(br.id)) { sfx.playReject(); showToast('本局已完成此支線裂隙！'); return; }
+        if (!state.unlockedRealms.has(br.realm)) { sfx.playReject(); showToast(pick('尚未踏足該神域！推進主線波次後解鎖。', 'Realm not unlocked yet! Advance main waves to unlock.')); return; }
+        if (state.completedBranchesThisRun.has(br.id)) { sfx.playReject(); showToast(pick('本局已完成此支線裂隙！', 'Already cleared this Side Rift this run!')); return; }
         card.classList.remove('wide');
         openSideBranchChapter(br);
       };
@@ -2495,7 +2508,7 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
       if (key.startsWith('br_')) {
         if (!showRift) {
           setPreview(key);
-          showToast('支線裂隙將於教學局 Wave 3 解鎖（跳過教學或第 2 局起開局全開）！');
+          showToast(pick('支線裂隙將於教學局 Wave 3 解鎖（跳過教學或第 2 局起開局全開）！', 'Side Rifts unlock at Wave 3 in Run 1 (or right away if Tutorial is skipped)!'));
           return;
         }
         const br = DATA.sideBranches.find(x => x.id === key.replace('br_', ''));
@@ -2732,12 +2745,16 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
       // Advance directly to World Map unless player needs to click a god to equip an Engraving first!
       if (sp.kind !== 'engrave') {
         const extraMapMsg = (isTutRunActive() && state.waveIndex >= 2 && !state.tutAnnounced.has('side_rift'))
-          ? (() => { state.tutAnnounced.add('side_rift'); return `${mapBanner ? mapBanner + ' ｜ ' : ''}支線裂隙已解鎖：可單擊紫色／金色裂隙額外拿遺物與援軍！`; })()
+          ? (() => {
+              state.tutAnnounced.add('side_rift');
+              const riftMsg = pick('支線裂隙已解鎖：可單擊紫色／金色裂隙額外拿遺物與援軍！', 'Side Rifts Unlocked! Click purple/gold Rifts for bonus relics & elite allies!');
+              return `${mapBanner ? mapBanner + ' ｜ ' : ''}${riftMsg}`;
+            })()
           : mapBanner;
         showCampaignMap(null, extraMapMsg);
       } else {
         onEnterWavePrep();
-        if (mapBanner) showToast(`${mapBanner}（裝完刻印後按 [星圖] 可選路線！）`, true);
+        if (mapBanner) showToast(pick(`${mapBanner}（裝完刻印後按 [星圖] 可選路線！）`, `${mapBanner} (Click [Map] after equipping Engraving!)`), true);
       }
     };
   });
@@ -2745,21 +2762,22 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
 
 function applySpoil(sp) {
   sfx.playMerge();
+  const lSp = locSpoil(sp);
   if (sp.kind === 'global_relic') {
     state.globalRelics.push(sp);
     if (sp.grantGold) state.gold += sp.grantGold;
     if (sp.healPlayer) { state.maxHp += sp.healPlayer; state.hp += sp.healPlayer; }
     if (sp.addCorruption) state.corruption = Math.min(100, state.corruption + sp.addCorruption);
-    showToast(`✦ 獲得全局遺物：【${sp.name}】！`, true);
+    showToast(pick(`✦ 獲得全局遺物：【${lSp.name}】！`, `✦ Global Relic Acquired: [${lSp.name}]!`), true);
   } else if (sp.kind === 'engrave') {
     // Enter safe Targeting Mode instead of blind-slapping onto selectedCell/Relic!
     state.engraveBag.push(sp);
     state.targeting = { type: 'engrave', bagIndex: state.engraveBag.length - 1 };
-    showToast(`✦ 獲得【${sp.name}】！請點選祭壇或備戰席的戰鬥神明裝備（ESC 暫存背包）`, true);
+    showToast(pick(`✦ 獲得【${lSp.name}】！請點選祭壇或備戰席的戰鬥神明裝備（ESC 暫存背包）`, `✦ Got [${lSp.name}]! Click any combat god to equip (ESC to store in bag).`), true);
   } else if (sp.kind === 'consumable') {
     if (sp.grantDuplicators) state.duplicators += sp.grantDuplicators;
     if (sp.grantGold) state.gold += sp.grantGold;
-    showToast(`★ 獲得【星界複製器 ×${sp.grantDuplicators || 1}】與 +${sp.grantGold || 0}G！`, true);
+    showToast(pick(`★ 獲得【星界複製器 ×${sp.grantDuplicators || 1}】與 +${sp.grantGold || 0}G！`, `★ Got [Astral Duplicator ×${sp.grantDuplicators || 1}] + ${sp.grantGold || 0}G!`), true);
   }
 }
 
@@ -2818,11 +2836,11 @@ function triggerPlayerSnap() {
   if (!eng || eng.finished) return;
   if (eng.triggerVesselSnap()) {
     state.usedSpaceThisRun = true;
-    const av = AVATARS.find(a => a.id === state.avatarId) || AVATARS[0];
+    const av = locAvatar(AVATARS.find(a => a.id === state.avatarId) || AVATARS[0]);
     if (battleTutState?.active) {
       battleTutState.used = true;
       battleTutState.hitHideAt = eng.time + 2.6;
-      setBattleTutPill(`★ 星使干預命中！【${av.snapName}】爆發生效！`, 'hit');
+      setBattleTutPill(pick(`★ 星使干預命中！【${av.snapName}】爆發生效！`, `★ HERALD SNAP HIT! [${av.snapName}] unleashed!`), 'hit');
     }
   }
 }
@@ -2832,7 +2850,7 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
   const boardState = getCurrentBoardState();
   if (!boardState.computedUnits.some(u => !u.def.isRelicTile)) {
     sfx.playReject();
-    showToast('請至少部署 1 位可戰鬥神明再開戰！');
+    showToast(pick('請至少部署 1 位可戰鬥神明再開戰！', 'Deploy at least 1 combat god before starting battle!'));
     return;
   }
 
@@ -3246,8 +3264,8 @@ document.getElementById('btnSettings').onclick = () => showSettingsModal(false);
 document.getElementById('btnTitleMenu').onclick = showTitleScreen;
 document.getElementById('btnDuplicator').onclick = () => {
   if (!tutAllows('duplicator')) return;
-  if (isTutRunActive()) triggerUnlockHintOnce('dup', '星界複製器', '點選場上或備戰席任一 1★/2★ 單位，立刻複製 1★ 分身加速三合一升星！');
-  if (state.duplicators <= 0) { sfx.playReject(); showToast('目前沒有星界複製器（可於戰利品三選一取得）'); return; }
+  if (isTutRunActive()) triggerUnlockHintOnce('dup', pick('星界複製器', 'Astral Duplicator'), pick('點選場上或備戰席任一 1★/2★ 單位，立刻複製 1★ 分身加速三合一升星！', 'Click any 1★/2★ unit on the Altar or Bench to clone a 1★ copy for faster merges!'));
+  if (state.duplicators <= 0) { sfx.playReject(); showToast(pick('目前沒有星界複製器（可於戰利品三選一取得）', 'No Astral Duplicators left (available from post-wave Spoils).')); return; }
   state.targeting = state.targeting?.type === 'duplicator' ? null : { type: 'duplicator' };
   renderAll();
 };
@@ -3294,7 +3312,7 @@ document.getElementById('sbResetTut').onclick = () => {
   document.getElementById('sandboxBar').classList.remove('show');
   resetTutorialState();
   initNewRun(state.avatarId);
-  showToast('已重置教學狀態！直接進入 Run 1 星界祭壇 4 步引導。', true);
+  showToast(pick('已重置教學狀態！直接進入 Run 1 星界祭壇 4 步引導。', 'Tutorial reset! Entering Run 1 4-step Altar onboarding.'), true);
   renderAll();
 };
 document.getElementById('sbReset').onclick = () => {
