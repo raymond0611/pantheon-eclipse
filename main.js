@@ -1220,11 +1220,7 @@ function rotateSelected() {
   state.cellDeltas = newDeltas;
   clearTimeout(cellDeltaTimer);
   if (Object.keys(newDeltas).length > 0) {
-    cellDeltaTimer = setTimeout(() => { state.cellDeltas = {}; renderAll(); }, 2500);
-    showToast(pick(`★ 導流生效！${deltaSummary.join(' ｜ ')}`, `★ Conduit Linked! ${deltaSummary.join(' | ')}`), true);
-  } else if (isTutRunActive() && state.waveIndex === 0) {
-    const def = DATA.unitsById[slot.unitId];
-    showToast(pick(`已旋轉導流：${formatConduitDesc(def, slot.rot)}（對準隊友即觸發增幅！）`, `Rotated: ${formatConduitDesc(def, slot.rot)} (aim at allies!)`), true);
+    cellDeltaTimer = setTimeout(() => { state.cellDeltas = {}; renderAll(); }, 2200);
   }
 
   if (isTutRunActive() && state.waveIndex === 0 && (state.tutStep === 'rotate' || state.tutStep === 'place')) {
@@ -1594,8 +1590,9 @@ function renderAll() {
     : `${UI_ICONS.map(13)} ${pick('星圖', 'Map')}`;
 
   const altarLbl = locAltarLabel(state.altarLevel, cfg.label);
-  document.getElementById('altarCounter').textContent = t('altarCounter', { lv: state.altarLevel, label: altarLbl, dep: boardState.placedCount, cap: cfg.deployCap }, `星界祭壇 Lv.${state.altarLevel} (${altarLbl}) · 部署 ${boardState.placedCount} / ${cfg.deployCap}`);
-  document.getElementById('avatarTag').textContent = t('avatarTag', { name: av.name, snap: av.snapName }, `化身：${av.name} [${av.snapName}]`);
+  document.getElementById('altarCounter').textContent = t('altarCounter', { lv: state.altarLevel, label: altarLbl, dep: boardState.placedCount, cap: cfg.deployCap }, `祭壇 Lv.${state.altarLevel} · ${boardState.placedCount}/${cfg.deployCap}`);
+  document.getElementById('altarCounter').title = pick(`星界祭壇 Lv.${state.altarLevel}（${altarLbl}）· 部署 ${boardState.placedCount}/${cfg.deployCap}`, `Astral Altar Lv.${state.altarLevel} (${altarLbl}) · Deployed ${boardState.placedCount}/${cfg.deployCap}`);
+  document.getElementById('avatarTag').textContent = t('avatarTag', { name: av.name, snap: av.snapName }, av.name);
   const banishEl = document.getElementById('banishBadge');
   banishEl.style.display = showBanish ? 'inline' : 'none';
   banishEl.textContent = t('banishBadge', { n: state.banishLeft }, `封印：${state.banishLeft}次`);
@@ -2204,18 +2201,18 @@ function renderConduitSvg() {
         const targets = linkedNames.join('、');
         const targetsEn = linkedNames.join(', ');
         bar.textContent = pick(
-          `✦ ${uName} 導流生效（→ ${targets}）：${tag}`,
-          `✦ ${uName} Buffing (→ ${targetsEn}): ${tag}`
+          `✦ → ${targets}：${tag}`,
+          `✦ → ${targetsEn}: ${tag}`
         );
       } else {
         bar.className = 'altar-conduit-bar unlinked';
         bar.textContent = wastedCnt > 0
-          ? pick(`⚠ ${uName} 導流指向鎖定格／空位（${tag}）— 按 [R] 旋轉對準隊友！`, `⚠ ${uName} arrow aimed at locked/empty tile (${tag}) — Press [R] to aim at allies!`)
-          : pick(`⚠ ${uName} 導流未命中隊友（${tag}）— 按 [R] 旋轉對準隊友！`, `⚠ ${uName} Conduit unlinked (${tag}) — Press [R] to aim at allies!`);
+          ? pick(`⚠ 指向鎖定／空位 · 按 [R] 旋轉`, `⚠ Aimed at Locked/Empty · Press [R]`)
+          : pick(`⚠ 未指向隊友 · 按 [R] 旋轉`, `⚠ No Ally Linked · Press [R]`);
       }
     } else {
       bar.className = 'altar-conduit-bar idle';
-      bar.textContent = pick('點擊祭壇神明檢視導流 · 按 [R] 旋轉箭頭指向隊友', 'Click any god on the Altar to inspect conduits · Press [R] to aim arrows at allies');
+      bar.textContent = '';
     }
   }
 }

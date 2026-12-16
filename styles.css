@@ -16,6 +16,8 @@
   --vessel: #12B886;
   --text-main: #FFF5EA;
   --text-muted: #DFC9B8;
+  --font-display: "Cinzel", "Noto Serif TC", Georgia, serif;
+  --font-ui: "Fredoka", "Chocolate Classical Sans", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; user-select: none; }
@@ -26,11 +28,27 @@ html, body {
   height: 100%;
   background: var(--bg-letterbox);
   color: var(--text-main);
-  font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  font-family: var(--font-ui);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+button, input, select, textarea {
+  font-family: var(--font-ui);
+}
+
+/* Display / Mythic Serif Headings (Option A: Cinzel + Noto Serif TC) */
+.title-main,
+.title-eyebrow,
+.chevron-header,
+.modal-card h1,
+.modal-card h2,
+.crash-card h2,
+.fight-cta strong {
+  font-family: var(--font-display);
+  letter-spacing: 0.4px;
 }
 
 #gameStage {
@@ -302,9 +320,9 @@ html, body {
   color: #FFA8A8;
 }
 .altar-conduit-bar.idle {
-  border-color: #3D2624;
-  color: #A98F84;
-  font-weight: 700;
+  opacity: 0;
+  border-color: transparent;
+  pointer-events: none;
 }
 
 .altar-stage {
@@ -743,9 +761,9 @@ html, body {
 .spoil-card:hover { border-color: var(--gold); transform: translateY(-4px); }
 
 .toast-banner {
-  position: absolute; top: 108px; left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: 186px; left: 50%; transform: translateX(-50%);
   background: #C92A2A; color: #FFF5EA; border: 3px solid var(--ink); border-radius: 999px;
-  padding: 6px 20px; font-weight: 900; font-size: 13.5px; box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+  padding: 6px 20px; font-weight: 900; font-size: 13px; box-shadow: 0 6px 18px rgba(0,0,0,0.65);
   z-index: 250; opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
 }
 .toast-banner.show { opacity: 1; }
