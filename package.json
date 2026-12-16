@@ -1,6 +1,6 @@
 {
   "name": "pantheon-eclipse-vertical-slice",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "type": "module",
   "description": "Pantheon Eclipse: R'lyeh Reckoning — Data-Driven Playable Vertical Slice Prototype",
   "scripts": {

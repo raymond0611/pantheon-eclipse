@@ -1,0 +1,15 @@
+Kenney Particle Pack (v1.1) — Curated VFX Textures
+Source: https://kenney.nl/assets/particle-pack
+Author: Kenney Vleugels (Kenney.nl)
+Additional filter template credits: Indigo Ray, Craig Nisbet, Zoltan Erdokovy, Heliagon, ThreeDee, Killst4r, and Tim2501
+
+License: Creative Commons Zero (CC0 1.0 Universal — Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+You may copy, modify, distribute, and use these assets in personal and commercial projects without asking permission. Attribution is appreciated though not mandatory.
+
+Included curated & 256x256 alpha-optimized WebP assets (16 files):
+- Slashes & Claws: slash_01.webp, slash_02.webp, slash_03.webp, scratch_01.webp
+- Sparks & Impact Flares: spark_01.webp, spark_04.webp, flare_01.webp, star_07.webp, star_08.webp
+- Magic Rune Circles: magic_02.webp, magic_04.webp, magic_05.webp
+- Rings, Flame & Smoke Wisps: circle_02.webp, circle_05.webp, fire_01.webp, smoke_04.webp

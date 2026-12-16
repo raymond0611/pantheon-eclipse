@@ -130,6 +130,7 @@ const state = {
   tutStep: 'done', // 'buy' | 'place' | 'rotate' | 'fight' | 'wave1_done' | 'done'
   tutAutoDeployedCell: null,
   tutUnlockHint: null, // { tag, text }
+  tutWave2GoalAck: false,
   tutAnnounced: new Set(),
   cellDeltas: {}, // "r,c" -> "+75血" temporary pop on rotate
   // Task 004: Local-only Run Telemetry Export (Zero backend, zero PII)
@@ -306,6 +307,45 @@ async function copyRunExportJson(outcome, btnEl = null) {
   }
 }
 
+function buildRunOneLiner(outcome) {
+  const d = buildRunExportData(outcome);
+  const mins = Math.floor(d.durationSec / 60);
+  const secs = String(d.durationSec % 60).padStart(2, '0');
+  const av = locAvatar(AVATARS.find(a => a.id === d.avatar) || AVATARS[0]);
+  const outcomeTag = outcome === 'victory' ? 'VICTORY' : (outcome === 'defeat_run' ? 'DEFEAT' : 'RETRY');
+  const teamStr = d.finalLineup.slice(0, 6).map(u => `${u.name}${'★'.repeat(u.star)}`).join(', ') || '-';
+  return `Pantheon Eclipse ${d.version} [${d.lang.toUpperCase()}] | ${outcomeTag} (Wave ${d.waveReached}/4, ${mins}m${secs}s) | ${av.name} | Altar Lv.${d.altarLevel} | Corr ${d.corruption}% | [SPACE]: ${d.usedSpace ? 'Yes' : 'No'} | Team: ${teamStr}`;
+}
+
+async function copyRunOneLiner(outcome, btnEl = null) {
+  const line = buildRunOneLiner(outcome);
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(line);
+      copied = true;
+    }
+  } catch {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = line;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {}
+  }
+  if (copied) {
+    if (btnEl) btnEl.textContent = pick('✓ 已複製單行戰報', '✓ Copied 1-Line Report');
+    showToast(pick('★ 已複製單行戰報！可直接貼到留言或問卷。', '★ 1-Line Run Report copied! Ready to paste in comments or feedback.'), true);
+  } else {
+    showToast(pick('無法存取剪貼簿，請手動允許瀏覽器剪貼簿權限。', 'Clipboard access denied—please allow clipboard permissions.'));
+  }
+}
+
 let cellDeltaTimer = null;
 
 function isTutorialCompleted() {
@@ -337,6 +377,7 @@ function resetTutorialState() {
   state.tutStep = 'buy';
   state.tutAutoDeployedCell = null;
   state.tutUnlockHint = null;
+  state.tutWave2GoalAck = false;
   state.tutAnnounced = new Set();
 }
 function triggerUnlockHintOnce(key, tag, text) {
@@ -696,10 +737,10 @@ function showActTransition(title, desc, portraitId, color) {
     <div style="display:flex;gap:20px;align-items:center;text-align:left;">
       <img src="${getPortraitUrl(portraitId)}" style="width:160px;height:160px;border-radius:14px;border:4px solid ${color};object-fit:cover;flex-shrink:0;" />
       <div style="flex:1;">
-        <div style="font-size:12px;font-weight:900;color:${color};letter-spacing:2px;">神域推進 · REALM UNLOCKED</div>
+        <div style="font-size:12px;font-weight:900;color:${color};letter-spacing:2px;">${pick('神域推進 · REALM UNLOCKED', 'REALM UNLOCKED')}</div>
         <h2 style="color:#FFD43B;margin:6px 0;font-size:26px;">${title}</h2>
         <p style="color:#FFF5EA;font-size:13.5px;line-height:1.6;">${desc}</p>
-        <button class="btn-chunky" id="btnActOk" style="background:${color};color:#140B0C;padding:9px 26px;font-size:15px;">踏入新神域</button>
+        <button class="btn-chunky" id="btnActOk" style="background:${color};color:#140B0C;padding:9px 26px;font-size:15px;">${pick('踏入新神域', 'Enter Realm')}</button>
       </div>
     </div>
   `;
@@ -927,7 +968,8 @@ function handleTargetingClick(targetSlot) {
 
     state.duplicators--;
     state.targeting = null;
-    const copyObj = { unitId: def.id, star: 1, rot: 0, engravings: [] };
+    const autoRot = emptyCell ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
+    const copyObj = { unitId: def.id, star: 1, rot: autoRot, engravings: [] };
 
     if (canInstantMerge && !emptyCell && freeBenchIdx === -1) {
       atomicDirectMerge(def.id, 1, copyObj);
@@ -965,6 +1007,107 @@ function handleTargetingClick(targetSlot) {
   return false;
 }
 
+// v0.6 UX Helpers: Short Conduit Stat Tag, Smart Auto-Facing, & Tutorial Step-3 Unit Picker
+const VISIBLE_STAT_CONDUIT_KEYS = ['corruptionScale', 'flatHp', 'shield', 'atkSpeedPct', 'atkPct'];
+
+function formatShortConduitTag(def) {
+  const b = def?.conduitBonus || {};
+  const parts = [];
+  if (b.atkPct) parts.push(pick(`攻+${Math.round(b.atkPct * 100)}%`, `ATK+${Math.round(b.atkPct * 100)}%`));
+  if (b.corruptionScale) parts.push(pick(`侵蝕攻+${Math.round(b.corruptionScale * 100)}%`, `ATK+${Math.round(b.corruptionScale * 100)}%`));
+  if (b.flatHp) parts.push(pick(`血+${b.flatHp}`, `HP+${b.flatHp}`));
+  if (b.shield) parts.push(pick(`盾+${b.shield}`, `SHD+${b.shield}`));
+  if (b.atkSpeedPct) parts.push(pick(`速+${Math.round(b.atkSpeedPct * 100)}%`, `SPD+${Math.round(b.atkSpeedPct * 100)}%`));
+  if (b.critChance) parts.push(pick(`暴+${Math.round(b.critChance * 100)}%`, `CRIT+${Math.round(b.critChance * 100)}%`));
+  if (b.lifesteal) parts.push(pick(`吸血+${Math.round(b.lifesteal * 100)}%`, `LEECH+${Math.round(b.lifesteal * 100)}%`));
+  if (b.bonusPoison) parts.push(pick(`劇毒+${b.bonusPoison}`, `PSN+${b.bonusPoison}`));
+  if (b.bonusBurn) parts.push(pick(`灼燒+${b.bonusBurn}`, `BURN+${b.bonusBurn}`));
+  if (b.bonusChain) parts.push(pick(`雷鏈+${b.bonusChain}`, `CHAIN+${b.bonusChain}`));
+  if (b.frostSlow) parts.push(pick('冰緩', 'FROST'));
+  if (b.zodiacHaste) parts.push(pick('星象加速', 'ZODIAC+'));
+  if (b.onCritTeamShield) parts.push(pick('暴擊全盾', 'CRIT SHD'));
+  if (b.onCritBurn) parts.push(pick('暴擊灼燒', 'CRIT BURN'));
+  if (b.onKillAtk) parts.push(pick(`斬殺攻+${b.onKillAtk}`, `KILL ATK+`));
+  if (b.executeBonusPct) parts.push(pick(`斬殺+${Math.round(b.executeBonusPct * 100)}%`, `EXEC+${Math.round(b.executeBonusPct * 100)}%`));
+  if (b.onKillResetCd) parts.push(pick('擊殺回能', 'KILL CD'));
+  return parts.slice(0, 2).join(' ') || pick('導流', 'BUFF');
+}
+
+function pickBestAutoRotation(r, c, def) {
+  const dirs = def?.conduitDirs || [];
+  if (dirs.length === 0 || dirs.length >= 4) return 0;
+  let bestRot = 0;
+  let bestScore = -9999;
+  for (let rot = 0; rot < 4; rot++) {
+    let score = 0;
+    for (const dir of getRotatedDirs(dirs, rot)) {
+      const [dr, dc] = DIR_OFFSETS[dir];
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) {
+        score -= 8;
+      } else if (isCellLocked(nr, nc, state.altarLevel)) {
+        score -= 6;
+      } else if (state.grid[nr][nc]) {
+        score += 12;
+      } else {
+        score += 2;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestRot = rot;
+    }
+  }
+  return bestRot;
+}
+
+function pickBestTutRotateCell() {
+  let bestCell = null;
+  let bestScore = -9999;
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const slot = state.grid[r][c];
+      if (!slot) continue;
+      const def = DATA.unitsById[slot.unitId];
+      const dirs = def?.conduitDirs || [];
+      if (dirs.length === 0 || dirs.length >= 4) continue;
+      const bKeys = Object.keys(def.conduitBonus || {});
+      const hasVisibleStat = bKeys.some(k => VISIBLE_STAT_CONDUIT_KEYS.includes(k));
+      let adjAllies = 0;
+      let rotCanHitAlly = false;
+      let curHitsAlly = false;
+      for (const [dr, dc] of Object.values(DIR_OFFSETS)) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && state.grid[nr][nc]) adjAllies++;
+      }
+      const curDirs = getRotatedDirs(dirs, slot.rot || 0);
+      for (const dir of curDirs) {
+        const [dr, dc] = DIR_OFFSETS[dir];
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && state.grid[nr][nc]) curHitsAlly = true;
+      }
+      for (let rot = 0; rot < 4; rot++) {
+        if (rot === (slot.rot || 0)) continue;
+        for (const dir of getRotatedDirs(dirs, rot)) {
+          const [dr, dc] = DIR_OFFSETS[dir];
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && state.grid[nr][nc]) rotCanHitAlly = true;
+        }
+      }
+      let score = 0;
+      if (hasVisibleStat) score += 40;
+      if (rotCanHitAlly) score += 25;
+      if (!curHitsAlly && rotCanHitAlly) score += 15; // Pressing [R] will create a brand-new stat jump!
+      score += adjAllies * 4;
+      if (score > bestScore) {
+        bestScore = score;
+        bestCell = [r, c];
+      }
+    }
+  }
+  return bestCell;
+}
+
 function buyShopSlot(idx) {
   const item = state.shop[idx];
   if (!item || item.sold || item.banished) return;
@@ -993,7 +1136,8 @@ function buyShopSlot(idx) {
   item.sold = true;
   sfx.playCoin();
 
-  const newObj = { unitId: def.id, star: item.star || 1, rot: 0, engravings: [] };
+  const autoRot = emptyCell ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
+  const newObj = { unitId: def.id, star: item.star || 1, rot: autoRot, engravings: [] };
 
   let placedOnAltar = null;
   if (canDirectMerge && !emptyCell && freeBenchIdx === -1) {
@@ -1068,8 +1212,9 @@ function rotateSelected() {
       newDeltas[key] = parts.join(' ');
       deltaSummary.push(`${locUnitName(au.def)} ${parts.join(', ')}`);
     } else if (dBuffs > 0) {
-      newDeltas[key] = pick('+導流增幅!', '+Conduit!');
-      deltaSummary.push(pick(`【${locUnitName(au.def)}】獲得導流增幅`, `${locUnitName(au.def)} gained Conduit buff`));
+      const shortTag = formatShortConduitTag(DATA.unitsById[slot.unitId]);
+      newDeltas[key] = shortTag;
+      deltaSummary.push(`${locUnitName(au.def)} ${shortTag}`);
     }
   }
   state.cellDeltas = newDeltas;
@@ -1138,6 +1283,8 @@ function moveOrSwap(r1, c1, r2, c2) {
   else sfx.playDrop();
   if (isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'place') {
     state.tutStep = 'rotate';
+    const best = pickBestTutRotateCell();
+    if (best) { state.selectedCell = best; state.selectedBench = null; }
   }
   renderAll();
 }
@@ -1161,6 +1308,8 @@ function moveBenchToGrid(bi, r, c) {
   else sfx.playDrop();
   if (isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'place') {
     state.tutStep = 'rotate';
+    const best = pickBestTutRotateCell();
+    if (best) { state.selectedCell = best; state.selectedBench = null; }
   }
   renderAll();
 }
@@ -1264,7 +1413,11 @@ function renderTutGuideBar() {
       nxtBtn.onclick = () => {
         if (state.tutStep === 'place') {
           state.tutStep = 'rotate';
-          if (!state.selectedCell) {
+          const best = pickBestTutRotateCell();
+          if (best) {
+            state.selectedCell = best;
+            state.selectedBench = null;
+          } else if (!state.selectedCell) {
             outer: for (let r = 0; r < GRID_SIZE; r++) {
               for (let c = 0; c < GRID_SIZE; c++) {
                 if (state.grid[r][c]) { state.selectedCell = [r, c]; state.selectedBench = null; break outer; }
@@ -1293,6 +1446,21 @@ function renderTutGuideBar() {
     bar.classList.add('show');
     document.getElementById('btnTutAck').onclick = () => {
       state.tutUnlockHint = null;
+      renderTutGuideBar();
+    };
+    return;
+  }
+
+  // Priority 3: Wave 2 Goal Continuity Micro-Guide (prevents post-Wave-1 drop-off!)
+  if (state.waveIndex === 1 && !state.tutWave2GoalAck) {
+    bar.innerHTML = `
+      <span class="tut-step-pill" style="background:#74C0FC;">${pick('Wave 2 目標', 'WAVE 2 GOAL')}</span>
+      <span class="tut-guide-text">${pick('升級祭壇 [U] 解鎖更多格子、湊 3 隻同名自動升 ★★，或試試上方【侵蝕調律】！', 'Upgrade Altar [U] for more slots, buy 3 copies to auto-merge ★★, or try Corruption Tuning above!')}</span>
+      <button class="tut-mini-btn primary" id="btnTutW2Ack">${pick('知道了', 'Got it')}</button>
+    `;
+    bar.classList.add('show');
+    document.getElementById('btnTutW2Ack').onclick = () => {
+      state.tutWave2GoalAck = true;
       renderTutGuideBar();
     };
     return;
@@ -1467,7 +1635,7 @@ function renderAll() {
     row.innerHTML = `
       <span style="display:inline-flex;align-items:center;gap:6px;">${getDomainIcon(d.id, d.color, 17)}${dName}</span>
       <span style="display:inline-flex;align-items:center;">
-        ${isNear1 ? `<span class="syn-near-chip">${pick('差1', '-1!')}</span>` : ''}
+        ${isNear1 ? `<span class="syn-near-chip">${pick('差1啟動', '1 more')}</span>` : ''}
         <span class="syn-badge" style="background:${d.tier > 0 ? d.color : '#6C5A55'}">${d.count}/${nextBp}</span>
       </span>
     `;
@@ -1691,8 +1859,11 @@ function renderAll() {
       ? `<div style="margin-top:4px;color:#74C0FC;font-size:11px;"><b>${pick('神脈格加成：', 'Leyline Tile: ')}</b>${locTerrain(comp.breakdown.tileType, TERRAIN_META[comp.breakdown.tileType]).desc}</div>`
       : '';
 
+    const shortConduit = formatShortConduitTag(def);
+    const loreText = pick(`「${locUnitLore(def)}」`, `"${locUnitLore(def)}"`);
+    const showLoreCard = state.waveIndex >= 1;
     insp.innerHTML = `
-      <div class="inspector-portrait">
+      <div class="inspector-portrait" title="${loreText.replace(/"/g, '&quot;')}">
         <img src="${getPortraitUrl(def.id)}" alt="${uName}" />
         <div class="inspector-portrait-overlay">
           <div>
@@ -1717,12 +1888,12 @@ function renderAll() {
       <div class="info-card" style="display:flex;gap:9px;align-items:center;">
         ${renderDirCompassHtml(activeDirs, def.isRelicTile, true)}
         <div style="flex:1;">
-          <div style="color:#FFD43B;font-weight:900;margin-bottom:2px;">${t('conduitHeader', { dirs: activeDirs.map(getDirLabel).join(' ') }, `空間導流（${activeDirs.map(getDirLabel).join(' ')}）`)}</div>
+          <div style="color:#FFD43B;font-weight:900;margin-bottom:2px;">${t('conduitHeader', { dirs: activeDirs.map(getDirLabel).join(' ') }, `空間導流（${activeDirs.map(getDirLabel).join(' ')}）`)}<span class="conduit-chip-pill">${shortConduit}</span></div>
           <div>${formatConduitDesc(def, selSlot.rot || 0)}</div>
           ${sourcesHtml}${engraveHtml}${tileHtml}
         </div>
       </div>
-      <div class="info-card" style="color:#DFC9B8;font-size:11px;">${pick(`「${locUnitLore(def)}」`, `"${locUnitLore(def)}"`)}</div>
+      ${showLoreCard ? `<div class="info-card" style="color:#DFC9B8;font-size:11px;">${loreText}</div>` : ''}
       <div style="display:flex;gap:7px;margin-top:auto;">
         ${state.selectedBench === null ? `<button class="btn-chunky ${isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'rotate' ? 'tut-highlight' : ''}" id="btnRotateUnit" style="flex:1;background:#339AF0;padding:7px;font-size:12px;">${UI_ICONS.rotate(13)} ${pick('旋轉 [R]', 'Rotate [R]')}</button>` : ''}
         <button class="btn-chunky" id="btnSellUnit" style="flex:1;background:#C92A2A;padding:7px;font-size:12px;">${UI_ICONS.coin(13)} ${pick(`出售 +${refund}G [S]`, `Sell +${refund}G [S]`)}</button>
@@ -1759,7 +1930,7 @@ function renderAll() {
     const isNearSynergy = !item.sold && !item.banished && def.domains.some(id => nearDomainIds.has(id));
     const isTutBuyHi = isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy' && idx === firstAffordableIdx;
     const card = document.createElement('div');
-    card.className = `shop-card tier-${def.tier || 1} ${item.sold ? 'sold' : ''} ${item.banished ? 'banished' : ''} ${item.star >= 2 ? 'two-star-offer' : ''} ${isTutBuyHi ? 'tut-highlight' : ''}`;
+    card.className = `shop-card tier-${def.tier || 1} ${item.sold ? 'sold' : ''} ${item.banished ? 'banished' : ''} ${cantAfford && !item.sold && !item.banished ? 'unaffordable' : ''} ${item.star >= 2 ? 'two-star-offer' : ''} ${isTutBuyHi ? 'tut-highlight' : ''}`;
 
     const dTags = def.domains.map(id => {
       const dd = DATA.domains.find(x => x.id === id);
@@ -1767,7 +1938,7 @@ function renderAll() {
     }).join(' ');
     const buyLabel = item.banished ? pick('已封印', 'Banished')
       : item.sold ? pick('已招募', 'Owned')
-      : cantAfford ? pick(`缺幣 ${price}G`, `${price}G!`)
+      : cantAfford ? pick(`缺 ${price}G`, `Need ${price}G`)
       : isMergeReady ? pick(`升星 ${price}G`, `★ ${price}G`)
       : altarFull ? pick(`入備戰 ${price}G`, `${price}G (B)`)
       : `${price}G [${idx + 1}]`;
@@ -1776,7 +1947,7 @@ function renderAll() {
     const topBadgeHtml = isMergeReady
       ? `<div class="offer-tag merge-ready">${pick(`★ 買即升${'★'.repeat((item.star || 1) + 1)}!`, `★ Merge ${'★'.repeat((item.star || 1) + 1)}!`)}</div>`
       : (isNearSynergy
-        ? `<div class="offer-tag bias">${pick('★ 差1共鳴!', '★ 1 Away!')}</div>`
+        ? `<div class="offer-tag synergy-near">${pick('神域 差1', 'Synergy -1')}</div>`
         : (item.badge && !item.sold && !item.banished
           ? `<div class="offer-tag ${item.badge === '共鳴推薦' ? 'bias' : ''}">${item.star >= 2 ? '★★ ' : ''}${badgeLoc}</div>`
           : (ownedCount === 1 && !item.sold && !item.banished ? `<div class="offer-tag" style="background:#74C0FC;">${pick('持有 1/3', 'Own 1/3')}</div>` : '')));
@@ -1950,18 +2121,43 @@ function renderConduitSvg() {
           svgParts.push(
             `<polygon points="${p1} ${p2} ${tip}" fill="${activeColor}" stroke="#140B0C" stroke-width="3" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px ${activeColor});"/>`
           );
-        } else if (inBounds) {
-          const fill = isSelectedSource ? activeColor : (lockedTarget ? '#3A2624' : '#7A5B32');
-          const opacity = isSelectedSource ? '1' : (lockedTarget ? '0.52' : '0.92');
+          if (isSelectedSource) {
+            const shortTag = formatShortConduitTag(def);
+            const pillW = Math.max(46, shortTag.length * 7.2 + 12);
+            const lx = Math.max(pillW / 2 + 4, Math.min(556 - pillW / 2 - 4, cx + dc * 58 + ox));
+            const ly = Math.max(14, Math.min(542, cy + dr * 58 + oy + (dr === 0 ? -16 : 0)));
+            svgParts.push(
+              `<g><rect x="${lx - pillW / 2}" y="${ly - 10}" width="${pillW}" height="19" rx="6" fill="#140B0C" fill-opacity="0.92" stroke="${activeColor}" stroke-width="1.8"/><text x="${lx}" y="${ly + 3.5}" text-anchor="middle" fill="${activeColor}" font-size="10.5" font-weight="900" font-family="system-ui,sans-serif">${shortTag}</text></g>`
+            );
+          }
+        } else if (inBounds && !lockedTarget) {
+          const fill = isSelectedSource ? '#E0A948' : '#7A5B32';
+          const opacity = isSelectedSource ? '0.92' : '0.82';
           svgParts.push(
             `<polygon points="${p1} ${p2} ${tip}" fill="${fill}" fill-opacity="${opacity}" stroke="#140B0C" stroke-width="2.4" stroke-linejoin="round"/>`
           );
+        } else if (inBounds && lockedTarget) {
+          // Wasted arrow pointing into a locked tile: dim grey + dashed crimson warning!
+          svgParts.push(
+            `<polygon points="${p1} ${p2} ${tip}" fill="#3A2828" fill-opacity="${isSelectedSource ? '0.68' : '0.42'}" stroke="${isSelectedSource ? '#FF6B6B' : '#6B4242'}" stroke-width="2.2" stroke-dasharray="3 2" stroke-linejoin="round"/>`
+          );
+          if (isSelectedSource) {
+            svgParts.push(
+              `<g><circle cx="${tipX}" cy="${tipY}" r="7.5" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${tipX}" y="${tipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
+            );
+          }
         } else {
+          // Wasted arrow pointing off-board: dim red dashed warning!
           const edgeTipX = cx + dc * 56;
           const edgeTipY = cy + dr * 56;
           svgParts.push(
-            `<polygon points="${baseX + px * 0.72},${baseY + py * 0.72} ${baseX - px * 0.72},${baseY - py * 0.72} ${edgeTipX},${edgeTipY}" fill="#6B3030" fill-opacity="0.7" stroke="#140B0C" stroke-width="2" stroke-linejoin="round"/>`
+            `<polygon points="${baseX + px * 0.72},${baseY + py * 0.72} ${baseX - px * 0.72},${baseY - py * 0.72} ${edgeTipX},${edgeTipY}" fill="#4A2424" fill-opacity="${isSelectedSource ? '0.75' : '0.5'}" stroke="${isSelectedSource ? '#FF6B6B' : '#6B3030'}" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>`
           );
+          if (isSelectedSource) {
+            svgParts.push(
+              `<g><circle cx="${edgeTipX}" cy="${edgeTipY}" r="7" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${edgeTipX}" y="${edgeTipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
+            );
+          }
         }
       }
     }
@@ -3087,13 +3283,16 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
           ${formatConduitSummaryHtml(engine.getConduitReport())}
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
             <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 30px;font-size:16px;">${pick('開啟新輪迴（換化身挑戰新流派！）', 'Start New Cycle (Try a New Vessel!)')}</button>
-            <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 18px;font-size:13.5px;">${pick('複製本局數據 (JSON)', 'Copy Run Data (JSON)')}</button>
+            <button class="btn-chunky" id="btnCopyOneLiner" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:10px 16px;font-size:13.5px;">${pick('複製單行戰報', 'Copy 1-Line Report')}</button>
+            <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 16px;font-size:13.5px;">${pick('複製數據 (JSON)', 'Copy JSON')}</button>
             ${getFeedbackFormUrl() ? `<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:10px 18px;font-size:13.5px;">${pick('✎ 提供意見', '✎ Give Feedback')}</button>` : ''}
           </div>
         </div>
       `;
       modal.classList.add('show');
       document.getElementById('btnOk').onclick = () => { modal.classList.remove('show'); showStoryPrologue(); };
+      const oneLineBtn = document.getElementById('btnCopyOneLiner');
+      if (oneLineBtn) oneLineBtn.onclick = () => copyRunOneLiner('victory', oneLineBtn);
       const copyBtn = document.getElementById('btnCopyRunData');
       if (copyBtn) copyBtn.onclick = () => copyRunExportJson('victory', copyBtn);
       const fbBtn = document.getElementById('btnResultFeedback');
@@ -3149,7 +3348,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
         <p style="color:#DFC9B8;font-size:12px;">${consolationNote} ${pick('你的跨局支線進度皆已永久保留。', 'All cross-run Side Rift progress is saved.')}</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
           <button class="btn-chunky" id="btnOk" style="background:#E03131;padding:10px 28px;font-size:15.5px;">${dead ? pick('重燃火種（選擇新化身）', 'Rekindle Ember (New Run)') : pick('返回祭壇整軍', 'Return to Altar')}</button>
-          <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:9px 16px;font-size:13px;">${pick('複製本局數據 (JSON)', 'Copy Run Data (JSON)')}</button>
+          <button class="btn-chunky" id="btnCopyOneLiner" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:9px 15px;font-size:13px;">${pick('複製單行戰報', 'Copy 1-Line Report')}</button>
+          <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:9px 15px;font-size:13px;">${pick('複製數據 (JSON)', 'Copy JSON')}</button>
           ${getFeedbackFormUrl() ? `<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:9px 16px;font-size:13px;">${pick('✎ 提供意見', '✎ Give Feedback')}</button>` : ''}
         </div>
       </div>
@@ -3159,6 +3359,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       modal.classList.remove('show');
       if (dead) showStoryPrologue();
     };
+    const oneLineBtn = document.getElementById('btnCopyOneLiner');
+    if (oneLineBtn) oneLineBtn.onclick = () => copyRunOneLiner(dead ? 'defeat_run' : 'defeat_wave', oneLineBtn);
     const copyBtn = document.getElementById('btnCopyRunData');
     if (copyBtn) copyBtn.onclick = () => copyRunExportJson(dead ? 'defeat_run' : 'defeat_wave', copyBtn);
     const fbBtn = document.getElementById('btnResultFeedback');
@@ -3364,6 +3566,11 @@ if (versionTagEl) versionTagEl.textContent = versionLabel;
 if (isPlaytestMode()) {
   const sbBtn = document.getElementById('btnSandbox');
   if (sbBtn) sbBtn.style.display = 'none';
+}
+// Safe right-side inset when embedded on itch.io or in playtest builds so Follow/Collection bar never overlaps Settings/Audio
+if (isPlaytestMode() || (window.self !== window.top)) {
+  const topBar = document.querySelector('.top-bar');
+  if (topBar) topBar.classList.add('embed-safe');
 }
 
 loadData().then(() => {

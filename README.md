@@ -1,6 +1,6 @@
 # 《神蝕：逆弒拉萊耶》(*PANTHEON ECLIPSE: R'lyeh Reckoning*)
 
-> **Phase 0 Playable Vertical Slice (v0.5.3)** — Dark-Mythic 5×5 Spatial Altar Autobattler & Engine-Builder Roguelike for Steam (Solo Dev + AI Pipeline).
+> **Phase 0 Playable Vertical Slice (v0.6.0)** — Dark-Mythic 5×5 Spatial Altar Autobattler & Engine-Builder Roguelike for Steam (Solo Dev + AI Pipeline).
 
 ## 完整企劃與長遠規劃文件（Documentation）
 | 文件 | 說明 |

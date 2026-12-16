@@ -58,6 +58,10 @@ html, body {
   justify-content: space-between;
   flex-shrink: 0;
 }
+/* Safe right inset so itch.io's floating Follow / Collection bar never overlaps Settings / Audio */
+.top-bar.embed-safe {
+  padding-right: 190px;
+}
 
 .hud-group { display: flex; align-items: center; gap: 7px; }
 
@@ -538,8 +542,14 @@ html, body {
   transition: transform 0.1s ease, border-color 0.1s ease;
   min-width: 0;
 }
-.shop-card:hover:not(.sold):not(.banished) { border-color: var(--gold); transform: translateY(-3px); }
+.shop-card:hover:not(.sold):not(.banished):not(.unaffordable) { border-color: var(--gold); transform: translateY(-3px); }
 .shop-card.sold, .shop-card.banished { opacity: 0.25; pointer-events: none; }
+.shop-card.unaffordable {
+  opacity: 0.62;
+  filter: saturate(0.45);
+  border-color: #3A2624;
+}
+.shop-card.unaffordable:hover { border-color: #8A4A44; transform: none; }
 .shop-card.two-star-offer {
   border-color: var(--gold);
   background: linear-gradient(180deg, #5A3F26, #3B251D);
@@ -565,6 +575,10 @@ html, body {
   font-size: 9.5px; font-weight: 900; padding: 1px 7px; z-index: 5;
 }
 .offer-tag.bias { background: #FFD43B; }
+.offer-tag.synergy-near {
+  background: #22B8CF; color: #140B0C;
+  box-shadow: 0 0 8px rgba(34, 184, 207, 0.55);
+}
 .offer-tag.merge-ready {
   background: #FF6B6B; color: #FFF;
   animation: pulseSnap 0.7s infinite alternate;
@@ -1286,11 +1300,23 @@ html, body {
   object-fit: cover; flex-shrink: 0;
 }
 
-/* Task 010: Language Switcher + Bench Stronger-Unit Swap + 1-Away Domain Highlight */
+/* Task 010 / v0.6: Language Switcher (top-left so itch.io top-right overlay never covers it!) + Badges */
 .title-lang-btn {
-  position: absolute; top: 22px; right: 28px; z-index: 12;
+  position: absolute; top: 22px; left: 26px; z-index: 12;
   background: rgba(27, 16, 17, 0.92); color: #FFD43B; border-color: #FFD43B;
   padding: 7px 14px; font-size: 13px; letter-spacing: 0.5px;
+}
+.conduit-chip-pill {
+  display: inline-block;
+  background: rgba(255, 212, 59, 0.16);
+  border: 1.5px solid #FFD43B;
+  color: #FFD43B;
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 900;
+  margin-left: 5px;
+  vertical-align: middle;
 }
 .syn-row.near-active {
   border-color: rgba(255, 212, 59, 0.7);

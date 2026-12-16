@@ -1,11 +1,19 @@
-// 60fps Canvas2D Real-Time Battle Renderer v0.5.1
-// Clean, Sleek, Zero-Clutter VFX:
+// 60fps Canvas2D Real-Time Battle Renderer v0.6
+// Commercial-Grade Mythic Combat Presentation:
 // - 4 Illustrated Biome Arena Backdrops (Olympus / Asgard Bifrost / Duat Temple / Sunken R'lyeh)
-// - Subtle Cinematic Camera Zoom + Slow-Mo (never obscures battlefield!)
-// - Density-Capped, Sleek Translucent Elemental Effects (NO giant wireframe ellipses, NO screen-covering SVG web!)
+// - True Melee vs. Ranged Combat Acting (4-phase Dash-Lunge-Slash + Afterimages + Knockback Recoil)
+// - Hades-Style 3-Layer Thick-Ink Slash Arcs + Curated Kenney CC0 High-Res VFX Textures
+// - pixelfx-Inspired Hitstop Director + Directional Damped-Spring Screen Shake
+// - 4-Layer Spell Cadence for [SPACE] Herald Snap & Boss Casts (Zero Screen-Blocking Clutter!)
 
 import { getPortraitImage } from '../assets/portraits.js';
 import { pick, locUnitName } from '../engine/i18n.js';
+import {
+  VfxEngine,
+  preloadVfxTextures,
+  resolvePalette,
+  getTintedTexture,
+} from './vfxEngine.js';
 
 const ARENA_BG_PATHS = {
   greek: './assets/bg/arena_greek.jpg',
@@ -65,8 +73,88 @@ const ZODIAC_CONSTELLATIONS = {
     edges: [[0, 1], [1, 2], [2, 3], [3, 0], [2, 4], [4, 5], [5, 6], [6, 7]],
   },
 };
+
+// ==================== TRUE MELEE VS. RANGED CLASSIFICATION ====================
+// Maps every player hero (data/units.json) and enemy archetype (data/waves.json)
+// to accurate combat style, Hades slash variant, and mythic palette.
+
+const HERO_COMBAT_PROFILES = {
+  // Greek Melee
+  achilles: { style: 'melee', slash: 'spear', palette: 'greek' },
+  heracles: { style: 'melee', slash: 'heavy', palette: 'greek', heavy: true },
+  athena: { style: 'melee', slash: 'spear', palette: 'greek' },
+  hephaestus: { style: 'melee', slash: 'heavy', palette: 'egypt', heavy: true },
+  poseidon: { style: 'melee', slash: 'spear', palette: 'tempest' },
+  hades: { style: 'melee', slash: 'sword', palette: 'underworld' },
+  ares: { style: 'melee', slash: 'spear', palette: 'war' },
+  cerberus: { style: 'melee', slash: 'claw', palette: 'underworld' },
+  minotaur: { style: 'melee', slash: 'heavy', palette: 'greek', heavy: true },
+
+  // Norse Melee
+  einherjar: { style: 'melee', slash: 'sword', palette: 'norse' },
+  loki: { style: 'melee', slash: 'sword', palette: 'trickster' },
+  thor: { style: 'melee', slash: 'heavy', palette: 'norse', heavy: true },
+  fenrir: { style: 'melee', slash: 'claw', palette: 'norse' },
+  tyr: { style: 'melee', slash: 'heavy', palette: 'norse', heavy: true },
+  valkyrie: { style: 'melee', slash: 'spear', palette: 'norse' },
+
+  // Egypt Melee
+  mummy_guard: { style: 'melee', slash: 'sword', palette: 'egypt' },
+  bastet: { style: 'melee', slash: 'claw', palette: 'egypt' },
+  anubis: { style: 'melee', slash: 'sword', palette: 'underworld' },
+  sekhmet: { style: 'melee', slash: 'claw', palette: 'egypt', heavy: true },
+  sobek: { style: 'melee', slash: 'heavy', palette: 'egypt', heavy: true },
+  osiris: { style: 'melee', slash: 'sword', palette: 'egypt' },
+
+  // Ranged / Casters
+  herald_vessel: { style: 'ranged', bolt: 'eldritch', rune: 'magic_02', palette: 'vessel' },
+  severed_herald: { style: 'ranged', bolt: 'eldritch', rune: 'magic_02', palette: 'vessel' },
+  artemis: { style: 'ranged', bolt: 'lance', rune: 'magic_05', palette: 'lunar' },
+  aphrodite: { style: 'ranged', bolt: 'orb', rune: 'magic_02', palette: 'charm' },
+  medusa: { style: 'ranged', bolt: 'orb', rune: 'magic_02', palette: 'plague' },
+  apollo: { style: 'ranged', bolt: 'lance', rune: 'magic_04', palette: 'egypt' },
+  zeus: { style: 'ranged', bolt: 'lightning', rune: 'magic_05', palette: 'greek' },
+  hela: { style: 'ranged', bolt: 'orb', rune: 'magic_05', palette: 'norse' },
+  odin: { style: 'ranged', bolt: 'lance', rune: 'magic_05', palette: 'norse' },
+  thoth: { style: 'ranged', bolt: 'orb', rune: 'magic_04', palette: 'egypt' },
+  isis: { style: 'ranged', bolt: 'orb', rune: 'magic_04', palette: 'egypt' },
+  ra: { style: 'ranged', bolt: 'solar', rune: 'magic_04', palette: 'egypt' },
+};
+
+const ENEMY_COMBAT_PROFILES = {
+  deep_one: { style: 'melee', slash: 'spear', palette: 'cthulhu' },
+  jotunn: { style: 'melee', slash: 'heavy', palette: 'norse', heavy: true },
+  ammit: { style: 'melee', slash: 'claw', palette: 'egypt', heavy: true },
+  tentacle: { style: 'melee', slash: 'heavy', palette: 'cthulhu', heavy: true },
+  berserker: { style: 'melee', slash: 'heavy', palette: 'cthulhu', heavy: true },
+  guardian: { style: 'melee', slash: 'sword', palette: 'cthulhu' },
+  cultist: { style: 'ranged', bolt: 'eldritch', rune: 'magic_02', palette: 'cthulhu' },
+  cthulhu: { style: 'ranged', bolt: 'eldritch', rune: 'magic_02', palette: 'cthulhu', heavy: true },
+};
+
+export function classifyUnitCombat(unit) {
+  if (!unit) return { style: 'ranged', bolt: 'orb', rune: 'magic_02', palette: 'greek' };
+  if (unit.side === 'player') {
+    const id = unit.def?.id || '';
+    if (HERO_COMBAT_PROFILES[id]) return HERO_COMBAT_PROFILES[id];
+    const domains = unit.def?.domains || [];
+    const pantheon = unit.def?.pantheon || 'greek';
+    if (domains.includes('war') || domains.includes('behemoth') || domains.includes('bastion') || domains.includes('forge')) {
+      return { style: 'melee', slash: domains.includes('behemoth') ? 'heavy' : 'sword', palette: pantheon };
+    }
+    return { style: 'ranged', bolt: 'orb', rune: 'magic_04', palette: pantheon };
+  }
+  const sprite = (unit.sprite || '').toLowerCase();
+  if (ENEMY_COMBAT_PROFILES[sprite]) return ENEMY_COMBAT_PROFILES[sprite];
+  if (sprite.includes('cult') || sprite.includes('priest') || sprite.includes('mage') || sprite.includes('cthulhu')) {
+    return { style: 'ranged', bolt: 'eldritch', rune: 'magic_02', palette: 'cthulhu' };
+  }
+  return { style: 'melee', slash: 'sword', palette: 'cthulhu' };
+}
+
 const arenaBgCache = new Map();
 function getArenaBg(realm) {
+  if (typeof Image === 'undefined') return null;
   const key = ARENA_BG_PATHS[realm] ? realm : 'greek';
   if (!arenaBgCache.has(key)) {
     const img = new Image();
@@ -76,9 +164,11 @@ function getArenaBg(realm) {
   }
   return arenaBgCache.get(key);
 }
-// Eagerly preload all 4 biome arena backdrops so Frame 1 of battle renders with ZERO delay!
+
+// Eagerly preload all 4 biome arena backdrops + all 16 Kenney VFX textures so Frame 1 renders with ZERO delay!
 export function preloadArenaBackdrops() {
   for (const key of Object.keys(ARENA_BG_PATHS)) getArenaBg(key);
+  preloadVfxTextures();
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -100,21 +190,43 @@ function pushCapped(arr, item, maxLen) {
   arr.push(item);
 }
 
+function easeOutCubic(t) {
+  const inv = 1 - Math.max(0, Math.min(1, t));
+  return 1 - inv * inv * inv;
+}
+
+function easeOutBack(t) {
+  const c = Math.max(0, Math.min(1, t));
+  const c1 = 1.45;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+}
+
+// 4-phase melee lunge timings (seconds)
+const WINDUP_DUR = 0.065;
+const DASH_DUR = 0.11;
+const RETURN_DUR = 0.14;
+const TOTAL_LUNGE_DUR = WINDUP_DUR + DASH_DUR + RETURN_DUR;
+
 export class BattleCanvasRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.vfx = new VfxEngine();
     preloadArenaBackdrops();
     this.reset();
   }
 
   reset() {
+    this.vfx.reset();
     this.particles = [];
     this.bolts = [];
     this.projectiles = [];
     this.slashes = [];
     this.popups = [];
     this.bursts = [];
+    this.afterimages = [];
+    this.unitAnim = new Map(); // Per-unit 4-phase melee lunge, cast pose, recoil spring, hit-flash!
     this.hpTrails = new Map(); // Task 005: Delayed white hit-trail per unit uid!
     this.zodiacBanner = null; // Sleek top-center non-blocking Zodiac activation banner!
     this.zodiacStarMap = null; // Ethereal background constellation star-chart in center sky!
@@ -131,6 +243,39 @@ export class BattleCanvasRenderer {
     this.camHoldTimer = 0;
     this.slowMoTimer = 0;
     this.unitCoords = new Map();
+    this.unitBaseCoords = new Map();
+  }
+
+  _getAnim(uid) {
+    if (!this.unitAnim.has(uid)) {
+      this.unitAnim.set(uid, {
+        // 4-phase melee lunge state
+        lunge: null,
+        // Ranged cast animation timer
+        castTimer: 0,
+        castDirX: 1,
+        castDirY: 0,
+        // Target knockback recoil damped spring
+        recoilX: 0,
+        recoilY: 0,
+        recoilVx: 0,
+        recoilVy: 0,
+        squashTimer: 0,
+        flashTimer: 0,
+      });
+    }
+    return this.unitAnim.get(uid);
+  }
+
+  _triggerRecoil(uid, dirX, dirY, power = 14) {
+    const anim = this._getAnim(uid);
+    const len = Math.hypot(dirX, dirY) || 1;
+    const nx = dirX / len;
+    const ny = dirY / len;
+    anim.recoilVx += nx * power * 18;
+    anim.recoilVy += ny * power * 18;
+    anim.squashTimer = 0.16;
+    anim.flashTimer = 0.15;
   }
 
   triggerCameraFocus(x, y, zoom = 1.08, hold = 0.35, slowMo = 0.20) {
@@ -147,8 +292,11 @@ export class BattleCanvasRenderer {
 
   primeCoords(engine) {
     this.unitCoords.clear();
+    this.unitBaseCoords.clear();
     for (const u of [...engine.allies, ...engine.enemies]) {
-      this.unitCoords.set(u.uid, this.getPos(u));
+      const pos = this.getPos(u);
+      this.unitCoords.set(u.uid, pos);
+      this.unitBaseCoords.set(u.uid, pos);
     }
   }
 
@@ -164,42 +312,124 @@ export class BattleCanvasRenderer {
     return { x, y };
   }
 
-  spawnLocalImpact(p, element, isCrit) {
-    const col = element === 'war' ? '#FF6B6B'
-      : element === 'underworld' ? '#CC5DE8'
-      : element === 'frost' ? '#66D9E8'
-      : element === 'tempest' ? '#339AF0'
-      : element === 'solar' ? '#FF922B'
-      : element === 'plague' ? '#51CF66'
-      : '#FFD43B';
+  _findUnit(engine, uid) {
+    if (!engine || !uid) return null;
+    for (const u of engine.allies) if (u.uid === uid) return u;
+    for (const u of engine.enemies) if (u.uid === uid) return u;
+    return null;
+  }
 
-    if (element === 'war' || element === 'underworld' || element === 'tempest' || isCrit) {
-      pushCapped(this.slashes, {
-        x: p.x, y: p.y,
-        r: isCrit ? 34 : 26,
-        angle: -0.8 + (Math.random() - 0.5) * 0.9,
-        color: col,
-        life: 0.20, maxLife: 0.20,
-      }, 4);
-    } else if (element === 'frost' || element === 'solar' || element === 'plague') {
-      pushCapped(this.bursts, { x: p.x, y: p.y, maxR: 46, color: col, life: 0.26, maxLife: 0.26 }, 4);
+  _fireMeleeApex(lunge) {
+    if (!lunge || lunge.impactFired) return;
+    lunge.impactFired = true;
+
+    const pal = resolvePalette(lunge.paletteKey);
+    const dx = lunge.targetX - lunge.startX;
+    const dy = lunge.targetY - lunge.startY;
+    const angle = Math.atan2(dy, dx);
+
+    // 1. Hades 3-Layer Thick-Ink Slash Arc at target
+    this.vfx.spawnInkSlash({
+      x: lunge.targetX - Math.cos(angle) * 10,
+      y: lunge.targetY - Math.sin(angle) * 10,
+      angle,
+      variant: lunge.slashVariant,
+      palette: pal,
+      scale: lunge.isBoss ? 1.32 : 1.0,
+      flip: lunge.flip,
+      isCrit: lunge.isCrit,
+    });
+
+    // 2. Kenney Radial Impact Burst + Sparks
+    this.vfx.spawnImpactBurst({
+      x: lunge.targetX,
+      y: lunge.targetY,
+      palette: pal,
+      isCrit: lunge.isCrit,
+      heavy: lunge.heavy,
+      dirX: dx,
+      dirY: dy,
+    });
+
+    // 3. Target White Hit-Flash + Directional Knockback Recoil Spring & Squash
+    this._triggerRecoil(lunge.targetUid, dx, dy, lunge.isCrit ? 19 : lunge.heavy ? 16 : 12);
+
+    // 4. Directional Screen Shake + Brief Hitstop on Crits / Heavy Strikes
+    this.vfx.addShake(lunge.isCrit ? 6.5 : lunge.heavy ? 4.4 : 2.6, dx, dy);
+    if (lunge.isCrit || lunge.heavy) {
+      this.vfx.triggerHitstop(lunge.isCrit ? 40 : 34);
     }
   }
 
+  spawnLocalImpact(p, element, isCrit) {
+    const pal = resolvePalette(element, 'greek');
+    this.vfx.spawnImpactBurst({
+      x: p.x,
+      y: p.y,
+      palette: pal,
+      isCrit: !!isCrit,
+      heavy: element === 'solar' || element === 'underworld',
+      dirX: 1,
+      dirY: 0,
+    });
+  }
+
   ingestFx(fxList, engine, sfx) {
+    // Pre-scan batch so melee attackArc knows if its matching hit was a crit / execute,
+    // and damageText knows to align its popup timing with the melee blade impact!
+    const critByTarget = new Map();
+    const meleeDelayByTarget = new Map();
+
+    for (const fx of fxList) {
+      if (fx.type === 'damageText' && !fx.isDot && (fx.isCrit || fx.isExecute)) {
+        critByTarget.set(fx.targetUid, true);
+      }
+    }
+
     for (const fx of fxList) {
       if (fx.type === 'screenShake') {
-        this.shake = Math.max(this.shake, Math.min(10, fx.power || 5));
+        this.vfx.addShake(Math.min(11, fx.power || 5), 0, -1);
       } else if (fx.type === 'bossWarn') {
         if (sfx) sfx.playBossWarn();
-        const bp = this.unitCoords.get(fx.from);
-        if (bp) this.triggerCameraFocus(bp.x - 90, bp.y, 1.07, 0.45, 0.0);
+        const bp = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from);
+        if (bp) {
+          this.triggerCameraFocus(bp.x - 90, bp.y, 1.07, 0.45, 0.0);
+          this.vfx.spawnTextureEffect({
+            texture: 'magic_02',
+            x: bp.x,
+            y: bp.y,
+            color: '#FA5252',
+            sizeStart: 130,
+            sizeEnd: 235,
+            rotation: 0,
+            rotSpeed: 1.4,
+            alpha: 0.78,
+            life: 0.85,
+            blend: 'lighter',
+            layer: 'bg',
+          });
+        }
+        this.vfx.addShake(5.5, -1, 0);
         this.screenFlash = 0.22;
         this.screenFlashColor = '#FA5252';
       } else if (fx.type === 'bossWave') {
-        const a = this.unitCoords.get(fx.from) || { x: this.canvas.width * 0.78, y: this.canvas.height * 0.5 };
+        const a = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from) || { x: this.canvas.width * 0.78, y: this.canvas.height * 0.5 };
         this.triggerCameraFocus(this.canvas.width * 0.50, this.canvas.height * 0.5, 1.07, 0.38, 0.20);
-        pushCapped(this.bursts, { x: a.x, y: a.y, maxR: 190, color: '#20C997', life: 0.42, maxLife: 0.42 }, 4);
+        this.vfx.spawnSpellBurst({
+          x: a.x,
+          y: a.y,
+          palette: 'cthulhu',
+          radius: 210,
+          runeTexture: 'magic_02',
+          withEmbers: true,
+          withSmoke: true,
+          emberCount: 14,
+          hitstopMs: 52,
+          shake: 11,
+        });
+        for (const ally of engine.allies.filter(u => u.alive && !u.def?.isRelicTile)) {
+          this._triggerRecoil(ally.uid, -1, 0, 15);
+        }
         this.screenFlash = 0.28;
         this.screenFlashColor = '#20C997';
       } else if (fx.type === 'reinforce') {
@@ -207,6 +437,7 @@ export class BattleCanvasRenderer {
         if (sfx) sfx.playBossWarn();
         this.screenFlash = 0.20;
         this.screenFlashColor = '#FF6B6B';
+        this.vfx.addShake(5.0, -1, 0);
         this.zodiacBanner = {
           name: pick('增援來襲', 'REINFORCEMENTS'),
           effect: fx.banner || pick('敵方增援登陸戰場！', 'Enemy reinforcements have arrived!'),
@@ -215,13 +446,31 @@ export class BattleCanvasRenderer {
           maxLife: 2.1,
         };
         for (const uid of (fx.uids || [])) {
-          const ep = this.unitCoords.get(uid);
+          const ep = this.unitBaseCoords.get(uid) || this.unitCoords.get(uid);
           if (ep) {
-            pushCapped(this.bursts, { x: ep.x, y: ep.y, maxR: 82, color: '#38D9A9', life: 0.42, maxLife: 0.42 }, 4);
+            this.vfx.spawnCastRune({
+              x: ep.x,
+              y: ep.y,
+              palette: 'cthulhu',
+              size: 105,
+              texture: 'magic_05',
+              life: 0.52,
+            });
+            this.vfx.spawnTextureEffect({
+              texture: 'circle_02',
+              x: ep.x,
+              y: ep.y,
+              color: '#38D9A9',
+              sizeStart: 30,
+              sizeEnd: 120,
+              alpha: 0.72,
+              life: 0.40,
+              blend: 'lighter',
+              layer: 'bg',
+            });
           }
         }
       } else if (fx.type === 'zodiacShift') {
-        // Sleek top-center activation banner + localized star glints (ZERO screen-covering wireframe lines!)
         if (sfx) sfx.playZodiac();
         const col = fx.zodiac?.color || '#FFD43B';
         this.screenFlash = 0.16;
@@ -241,87 +490,249 @@ export class BattleCanvasRenderer {
         };
         const targets = engine.allies.filter(a => a.alive && !a.def?.isRelicTile);
         for (const u of targets) {
-          const up = this.unitCoords.get(u.uid);
+          const up = this.unitBaseCoords.get(u.uid) || this.unitCoords.get(u.uid);
           if (!up) continue;
-          for (let k = 0; k < 2; k++) {
-            const ang = Math.random() * Math.PI * 2;
-            const spd = 38 + Math.random() * 62;
-            pushCapped(this.particles, {
-              x: up.x + (Math.random() - 0.5) * 28,
-              y: up.y + (Math.random() - 0.5) * 28,
-              vx: Math.cos(ang) * spd,
-              vy: Math.sin(ang) * spd - 24,
-              r: 4.2,
-              color: col,
-              shape: 'diamond',
-              life: 0.55,
-              maxLife: 0.55,
-            }, 42);
-          }
+          this.vfx.spawnTextureEffect({
+            texture: 'star_07',
+            x: up.x,
+            y: up.y - 12,
+            color: col,
+            sizeStart: 20,
+            sizeEnd: 54,
+            rotation: Math.random() * Math.PI,
+            rotSpeed: 1.8,
+            alpha: 0.72,
+            life: 0.36,
+            blend: 'lighter',
+            layer: 'fg',
+          });
         }
       } else if (fx.type === 'solarDetonate') {
-        const p = this.unitCoords.get(fx.targetUid);
+        const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
         if (p) {
           this.triggerCameraFocus(p.x, p.y, 1.07, 0.30, 0.14);
-          pushCapped(this.bursts, { x: p.x, y: p.y, maxR: 120, color: '#FF922B', life: 0.36, maxLife: 0.36 }, 4);
-          for (let i = 0; i < 12; i++) {
-            const ang = (i / 12) * Math.PI * 2;
-            const spd = 85 + Math.random() * 120;
-            pushCapped(this.particles, { x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4.5, color: i % 2 ? '#FFD43B' : '#FF6B6B', shape: 'circle', life: 0.42, maxLife: 0.42 }, 42);
-          }
+          this.vfx.spawnSpellBurst({
+            x: p.x,
+            y: p.y,
+            palette: 'egypt',
+            radius: 138,
+            runeTexture: 'magic_04',
+            withEmbers: true,
+            withSmoke: false,
+            emberCount: 14,
+            hitstopMs: 42,
+            shake: 7.5,
+          });
         }
       } else if (fx.type === 'unitDeath') {
-        const p = this.unitCoords.get(fx.uid);
+        const p = this.unitBaseCoords.get(fx.uid) || this.unitCoords.get(fx.uid);
         if (p) {
-          pushCapped(this.bursts, { x: p.x, y: p.y, maxR: 72, color: fx.side === 'player' ? '#FF8787' : '#FFD43B', life: 0.32, maxLife: 0.32 }, 4);
-          for (let i = 0; i < 12; i++) {
-            const ang = Math.random() * Math.PI * 2;
-            const spd = 50 + Math.random() * 130;
-            pushCapped(this.particles, { x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4, color: fx.side === 'player' ? '#FF8787' : '#38D9A9', shape: 'diamond', life: 0.46, maxLife: 0.46 }, 42);
-          }
+          const pal = fx.side === 'player' ? resolvePalette('war') : resolvePalette('cthulhu');
+          const deadUnit = this._findUnit(engine, fx.uid);
+          const isBoss = !!deadUnit?.isBossUnit;
+          this.vfx.spawnSpellBurst({
+            x: p.x,
+            y: p.y,
+            palette: pal,
+            radius: isBoss ? 185 : 86,
+            runeTexture: 'magic_05',
+            withEmbers: true,
+            withSmoke: true,
+            emberCount: isBoss ? 16 : 9,
+            hitstopMs: isBoss ? 55 : (fx.side === 'enemy' ? 35 : 0),
+            shake: isBoss ? 11 : 4.5,
+          });
         }
       } else if (fx.type === 'lightningArc') {
-        const a = this.unitCoords.get(fx.from);
-        const b = this.unitCoords.get(fx.to);
+        const a = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from);
+        const b = this.unitBaseCoords.get(fx.to) || this.unitCoords.get(fx.to);
         if (a && b) {
-          pushCapped(this.bolts, { x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: '#FFD43B', life: 0.18, maxLife: 0.18 }, 4);
+          pushCapped(this.bolts, {
+            x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+            color: '#74C0FC',
+            secondary: '#FFE066',
+            life: 0.20, maxLife: 0.20,
+          }, 6);
+          this.vfx.spawnImpactBurst({
+            x: b.x,
+            y: b.y,
+            palette: 'thunder',
+            isCrit: false,
+            heavy: false,
+            dirX: b.x - a.x,
+            dirY: b.y - a.y,
+          });
         }
       } else if (fx.type === 'attackArc') {
-        const a = this.unitCoords.get(fx.from);
-        const b = this.unitCoords.get(fx.to);
-        if (a && b) {
-          const el = fx.element || 'physical';
-          if (el === 'thunder') {
-            pushCapped(this.bolts, { x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: '#FFD43B', life: 0.18, maxLife: 0.18 }, 4);
+        const attacker = this._findUnit(engine, fx.from);
+        const target = this._findUnit(engine, fx.to);
+        const a = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from);
+        const b = this.unitBaseCoords.get(fx.to) || this.unitCoords.get(fx.to);
+        if (!a || !b) continue;
+
+        const profile = classifyUnitCombat(attacker);
+        const el = fx.element || 'physical';
+        const pal = resolvePalette(profile.palette || el, 'greek');
+        const isCrit = !!critByTarget.get(fx.to);
+
+        if (profile.style === 'melee') {
+          // TRUE MELEE 4-PHASE LUNGE-SLASH ANIMATION (ZERO FLOATING ORBS!)
+          const anim = this._getAnim(fx.from);
+          // Flush any previous in-flight lunge apex so rapid attacks never drop hits
+          if (anim.lunge && !anim.lunge.impactFired) {
+            this._fireMeleeApex(anim.lunge);
+          }
+
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          // Dash 68-74% toward target, stopping just in front of their hitbox for clean readability
+          const stopGap = (attacker?.isBossUnit ? 64 : 44) + (target?.isBossUnit ? 26 : 0);
+          const travel = Math.max(dist * 0.52, Math.min(dist * 0.74, dist - stopGap));
+          const apexX = a.x + (dx / dist) * travel;
+          const apexY = a.y + (dy / dist) * travel;
+
+          // Speed up slightly for ultra-high attack speed buffs so animation never lags cadence
+          const speedScale = attacker && attacker.atkSpeed > 2.2 ? Math.min(1.65, attacker.atkSpeed / 2.0) : 1.0;
+
+          anim.lunge = {
+            elapsed: 0,
+            speedScale,
+            startX: a.x,
+            startY: a.y,
+            apexX,
+            apexY,
+            targetX: b.x,
+            targetY: b.y,
+            targetUid: fx.to,
+            slashVariant: profile.slash || 'sword',
+            paletteKey: profile.palette || el,
+            heavy: !!profile.heavy || (el === 'war' && isCrit),
+            isCrit,
+            isBoss: !!attacker?.isBossUnit,
+            flip: ((attacker?.hitCount || 0) % 2) === 1,
+            impactFired: false,
+            afterimageMarks: [false, false, false],
+            spriteKey: attacker ? (attacker.side === 'player' ? attacker.def.id : attacker.sprite) : null,
+            unitSize: attacker?.isBossUnit ? 120 : 68,
+          };
+
+          // Phase 1 Wind-up spark glint at weapon shoulder
+          this.vfx.spawnTextureEffect({
+            texture: 'star_07',
+            x: a.x - (dx / dist) * 14,
+            y: a.y - 10,
+            color: pal.core,
+            sizeStart: 16,
+            sizeEnd: 38,
+            rotation: Math.random() * Math.PI,
+            rotSpeed: 4.5,
+            alpha: 0.85,
+            life: 0.11,
+            blend: 'lighter',
+            layer: 'fg',
+          });
+
+          // Delay matching damage popup briefly so numbers pop right at blade impact!
+          meleeDelayByTarget.set(fx.to, (WINDUP_DUR + DASH_DUR * 0.88) / speedScale);
+        } else {
+          // RANGED / CASTER ATTACK: Cast Rune + Glowing Additive Bolt / Lightning!
+          const anim = this._getAnim(fx.from);
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const len = Math.hypot(dx, dy) || 1;
+          anim.castTimer = 0.18;
+          anim.castDirX = dx / len;
+          anim.castDirY = dy / len;
+
+          // Rotating Kenney magic cast rune behind caster
+          this.vfx.spawnCastRune({
+            x: a.x,
+            y: a.y,
+            palette: pal,
+            size: attacker?.isBossUnit ? 132 : 76,
+            texture: profile.rune || 'magic_02',
+            life: 0.30,
+          });
+
+          if (profile.bolt === 'lightning' || el === 'thunder') {
+            pushCapped(this.bolts, {
+              x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+              color: pal.primary,
+              secondary: pal.secondary,
+              life: 0.21, maxLife: 0.21,
+            }, 6);
+            this.vfx.spawnImpactBurst({
+              x: b.x,
+              y: b.y,
+              palette: pal,
+              isCrit,
+              heavy: !!profile.heavy,
+              dirX: dx,
+              dirY: dy,
+            });
+            this._triggerRecoil(fx.to, dx, dy, isCrit ? 15 : 9);
+            if (isCrit) {
+              this.vfx.addShake(5.0, dx, dy);
+              this.vfx.triggerHitstop(34);
+            }
           } else {
-            const col = el === 'solar' ? '#FF922B'
-              : el === 'plague' ? '#51CF66'
-              : el === 'eldritch' ? '#20C997'
-              : el === 'underworld' ? '#CC5DE8'
-              : el === 'frost' ? '#66D9E8'
-              : el === 'tempest' ? '#339AF0'
-              : el === 'war' ? '#FF6B6B' : '#FFD43B';
+            const boltStyle = profile.bolt || 'orb';
+            const travelLife = boltStyle === 'lance' ? 0.14 : 0.19;
             pushCapped(this.projectiles, {
               x1: a.x, y1: a.y, x2: b.x, y2: b.y,
-              arcH: -18 - Math.random() * 14,
-              color: col,
-              size: el === 'solar' ? 6.5 : 5,
-              life: 0.18, maxLife: 0.18,
-            }, 6);
+              arcH: boltStyle === 'lance' ? -6 : (-16 - Math.random() * 12),
+              boltStyle,
+              palette: pal,
+              targetUid: fx.to,
+              isCrit,
+              heavy: !!profile.heavy,
+              size: boltStyle === 'solar' ? 7.5 : boltStyle === 'eldritch' ? 6.8 : 5.6,
+              life: travelLife,
+              maxLife: travelLife,
+            }, 8);
           }
         }
       } else if (fx.type === 'damageText') {
-        const p = this.unitCoords.get(fx.targetUid);
+        const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
         if (p) {
-          if (fx.isExecute) this.triggerCameraFocus(p.x, p.y, 1.07, 0.30, 0.16);
-          if (!fx.isDot && fx.amount > 0) this.spawnLocalImpact(p, fx.element || 'war', fx.isCrit);
+          const meleeDelay = !fx.isDot && !fx.isDodge && meleeDelayByTarget.has(fx.targetUid)
+            ? meleeDelayByTarget.get(fx.targetUid)
+            : 0;
+
+          if (fx.isExecute) {
+            this.triggerCameraFocus(p.x, p.y, 1.07, 0.30, 0.16);
+            this.vfx.spawnInkSlash({
+              x: p.x,
+              y: p.y,
+              angle: -0.4,
+              variant: 'heavy',
+              palette: 'underworld',
+              scale: 1.35,
+              isCrit: true,
+            });
+            this.vfx.spawnImpactBurst({
+              x: p.x,
+              y: p.y,
+              palette: 'underworld',
+              isCrit: true,
+              heavy: true,
+            });
+            this.vfx.triggerHitstop(48, { force: true });
+            this.vfx.addShake(8.0, 1, 0);
+          } else if (!fx.isDot && fx.amount > 0 && meleeDelay === 0) {
+            // Non-melee direct impact (e.g. AoE / Cleave / TidalWave / Thorns)
+            this.spawnLocalImpact(p, fx.element || 'war', fx.isCrit);
+            this._triggerRecoil(fx.targetUid, 1, 0, fx.isCrit ? 13 : 7);
+          }
+
           const text = fx.isDodge ? pick('閃避!', 'DODGE!')
             : fx.isExecute ? (fx.amount > 0 ? pick(`處決 ${fx.amount}!`, `EXEC ${fx.amount}!`) : pick('處決!', 'EXECUTE!'))
             : (fx.isCrit ? `${fx.amount}!` : `${fx.amount}`);
           const color = fx.isDodge ? '#66D9E8'
-            : fx.isExecute ? '#CC5DE8'
+            : fx.isExecute ? '#DA77F2'
             : fx.isDot ? (fx.element === 'solar' ? '#FFA94D' : '#69DB7C')
-            : fx.isCrit ? '#FFD43B'
+            : fx.isCrit ? '#FFE066'
             : fx.element === 'eldritch' ? '#38D9A9' : '#FFFFFF';
           const amt = fx.amount || 0;
           const fontSize = fx.isDot ? 12
@@ -337,57 +748,221 @@ export class BattleCanvasRenderer {
             isCrit: fx.isCrit || fx.isExecute,
             isDot: !!fx.isDot,
             color: fx.isCrit ? '#FFE066' : color,
+            delay: meleeDelay,
             life: fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78),
             maxLife: fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78),
           }, 28);
           if (sfx && !fx.isDot && fx.amount > 0) sfx.playHit(fx.combo || 1, fx.isCrit);
-          if (!fx.isDot) {
-            for (let i = 0; i < (fx.isCrit ? 5 : 2); i++) {
-              const ang = Math.random() * Math.PI * 2;
-              const spd = 55 + Math.random() * 115;
-              pushCapped(this.particles, {
-                x: p.x, y: p.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-                r: fx.isCrit ? 3.8 : 2.8, color: fx.isCrit ? '#FFD43B' : '#FFF3BF', shape: 'circle',
-                life: 0.30, maxLife: 0.30,
-              }, 42);
-            }
-          }
         }
       } else if (fx.type === 'snapBurst') {
+        // [SPACE] SOLAR SUPERNOVA / HERALD SNAP — 4-Layer Dark-Mythic Cadence!
         if (sfx) sfx.playSnap();
-        this.hitstop = 0.06;
         this.triggerCameraFocus(this.canvas.width * 0.54, this.canvas.height * 0.5, 1.09, 0.42, 0.22);
-        const col = fx.style === 'solar' ? '#FF922B' : fx.style === 'order' ? '#74C0FC' : fx.style === 'eldritch' ? '#20C997' : '#FFD43B';
+        const snapPalKey = fx.style === 'solar' ? 'egypt'
+          : fx.style === 'order' ? 'order'
+          : fx.style === 'eldritch' ? 'cthulhu'
+          : 'greek';
+        const snapPal = resolvePalette(snapPalKey);
+        const runeTex = fx.style === 'eldritch' ? 'magic_02'
+          : fx.style === 'thunder' ? 'magic_05'
+          : 'magic_04';
+
         this.screenFlash = 0.30;
-        this.screenFlashColor = col;
+        this.screenFlashColor = snapPal.primary;
+
+        // Center-arena 4-layer cadence (rotating magic circle -> shockwave -> 55ms hitstop -> ember storm)
+        this.vfx.spawnSpellBurst({
+          x: this.canvas.width * 0.52,
+          y: this.canvas.height * 0.50,
+          palette: snapPal,
+          radius: 230,
+          runeTexture: runeTex,
+          withEmbers: true,
+          withSmoke: fx.style === 'eldritch',
+          emberCount: 18,
+          hitstopMs: 55,
+          shake: 11,
+        });
+
         for (const e of engine.enemies.filter(x => x.alive)) {
-          const ep = this.unitCoords.get(e.uid);
+          const ep = this.unitBaseCoords.get(e.uid) || this.unitCoords.get(e.uid);
           if (ep) {
-            pushCapped(this.bursts, { x: ep.x, y: ep.y, maxR: 88, color: col, life: 0.36, maxLife: 0.36 }, 4);
-            pushCapped(this.bolts, { x1: ep.x, y1: 0, x2: ep.x, y2: ep.y, color: col, life: 0.26, maxLife: 0.26 }, 4);
+            pushCapped(this.bolts, {
+              x1: ep.x + (Math.random() - 0.5) * 34,
+              y1: 0,
+              x2: ep.x,
+              y2: ep.y,
+              color: snapPal.primary,
+              secondary: snapPal.secondary,
+              life: 0.28,
+              maxLife: 0.28,
+            }, 6);
+            this.vfx.spawnImpactBurst({
+              x: ep.x,
+              y: ep.y,
+              palette: snapPal,
+              isCrit: true,
+              heavy: true,
+              dirX: 1,
+              dirY: 0,
+            });
+            this._triggerRecoil(e.uid, 1, 0, 18);
           }
-        }
-        for (let i = 0; i < 18; i++) {
-          const ang = (i / 18) * Math.PI * 2;
-          pushCapped(this.particles, {
-            x: this.canvas.width * 0.5, y: this.canvas.height * 0.5,
-            vx: Math.cos(ang) * (150 + Math.random() * 180),
-            vy: Math.sin(ang) * (150 + Math.random() * 180),
-            r: 4.5, color: i % 2 === 0 ? col : '#FFFFFF', shape: 'diamond',
-            life: 0.45, maxLife: 0.45,
-          }, 42);
         }
       }
     }
   }
 
+  _stepUnitAnimations(engine, dt) {
+    if (dt <= 0) return;
+
+    for (const [uid, anim] of this.unitAnim.entries()) {
+      // 1. Damped spring recoil back to 0
+      if (Math.abs(anim.recoilX) > 0.05 || Math.abs(anim.recoilVx) > 0.5 || Math.abs(anim.recoilY) > 0.05 || Math.abs(anim.recoilVy) > 0.5) {
+        const k = 280;
+        const c = 22;
+        anim.recoilVx += (-k * anim.recoilX - c * anim.recoilVx) * dt;
+        anim.recoilVy += (-k * anim.recoilY - c * anim.recoilVy) * dt;
+        anim.recoilX += anim.recoilVx * dt;
+        anim.recoilY += anim.recoilVy * dt;
+        if (Math.abs(anim.recoilX) < 0.1 && Math.abs(anim.recoilVx) < 0.8) { anim.recoilX = 0; anim.recoilVx = 0; }
+        if (Math.abs(anim.recoilY) < 0.1 && Math.abs(anim.recoilVy) < 0.8) { anim.recoilY = 0; anim.recoilVy = 0; }
+      }
+      if (anim.squashTimer > 0) anim.squashTimer = Math.max(0, anim.squashTimer - dt);
+      if (anim.flashTimer > 0) anim.flashTimer = Math.max(0, anim.flashTimer - dt);
+      if (anim.castTimer > 0) anim.castTimer = Math.max(0, anim.castTimer - dt);
+
+      // 2. 4-Phase Melee Dash-Lunge State Machine
+      const lg = anim.lunge;
+      if (lg) {
+        lg.elapsed += dt * (lg.speedScale || 1.0);
+        const dashEnd = WINDUP_DUR + DASH_DUR;
+
+        // Spawn 3 pantheon-tinted portrait afterimages during Dash-Lunge phase
+        if (lg.elapsed >= WINDUP_DUR && lg.elapsed <= dashEnd) {
+          const dashProg = (lg.elapsed - WINDUP_DUR) / DASH_DUR;
+          const marks = [0.22, 0.52, 0.82];
+          for (let m = 0; m < marks.length; m++) {
+            if (!lg.afterimageMarks[m] && dashProg >= marks[m]) {
+              lg.afterimageMarks[m] = true;
+              const eProg = easeOutCubic(dashProg);
+              const ax = lg.startX + (lg.apexX - lg.startX) * eProg;
+              const ay = lg.startY + (lg.apexY - lg.startY) * eProg - Math.sin(dashProg * Math.PI) * 14;
+              const pal = resolvePalette(lg.paletteKey);
+              pushCapped(this.afterimages, {
+                x: ax,
+                y: ay,
+                size: lg.unitSize,
+                spriteKey: lg.spriteKey,
+                color: pal.primary,
+                life: 0.18,
+                maxLife: 0.18,
+              }, 14);
+            }
+          }
+        }
+
+        // Fire apex slash & impact cleanly at end of Dash-Lunge!
+        if (!lg.impactFired && lg.elapsed >= dashEnd) {
+          this._fireMeleeApex(lg);
+        }
+
+        if (lg.elapsed >= TOTAL_LUNGE_DUR) {
+          anim.lunge = null;
+        }
+      }
+    }
+
+    // Update dash afterimages
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      this.afterimages[i].life -= dt;
+      if (this.afterimages[i].life <= 0) this.afterimages.splice(i, 1);
+    }
+  }
+
+  _computeUnitTransform(u, base, engine) {
+    const anim = this.unitAnim.get(u.uid);
+    const breath = Math.sin(engine.time * 4.5 + u.r * 2 + u.c) * 0.032;
+    let x = base.x;
+    let y = base.y;
+    let scaleX = 1 + breath;
+    let scaleY = 1 - breath;
+    let rot = 0;
+    let isLunging = false;
+
+    if (anim) {
+      // 4-phase melee lunge transform
+      const lg = anim.lunge;
+      if (lg) {
+        isLunging = true;
+        const dx = lg.apexX - lg.startX;
+        const dy = lg.apexY - lg.startY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const sign = nx >= 0 ? 1 : -1;
+
+        if (lg.elapsed < WINDUP_DUR) {
+          // Phase 1: Wind-up pull-back + squash
+          const p = easeOutCubic(lg.elapsed / WINDUP_DUR);
+          x -= nx * 15 * p;
+          y -= ny * 6 * p;
+          scaleX *= (1 - 0.10 * p);
+          scaleY *= (1 + 0.11 * p);
+          rot = -sign * 0.11 * p;
+        } else if (lg.elapsed < WINDUP_DUR + DASH_DUR) {
+          // Phase 2: Dash-Lunge rapid ease-out with forward stretch
+          const p = (lg.elapsed - WINDUP_DUR) / DASH_DUR;
+          const e = easeOutCubic(p);
+          const pullStart = 1 - Math.min(1, p * 3.5);
+          x = lg.startX - nx * 15 * pullStart + dx * e;
+          y = lg.startY - ny * 6 * pullStart + dy * e - Math.sin(p * Math.PI) * 16;
+          scaleX *= (1 + 0.15 * Math.sin(p * Math.PI));
+          scaleY *= (1 - 0.10 * Math.sin(p * Math.PI));
+          rot = sign * (0.14 * Math.sin(p * Math.PI));
+        } else {
+          // Phase 4: Elastic Spring Return to altar tile
+          const p = (lg.elapsed - (WINDUP_DUR + DASH_DUR)) / RETURN_DUR;
+          const e = easeOutBack(p);
+          x = lg.apexX + (lg.startX - lg.apexX) * e;
+          y = lg.apexY + (lg.startY - lg.apexY) * e - Math.sin(p * Math.PI) * 7;
+          const settle = Math.sin(p * Math.PI);
+          scaleX *= (1 - 0.05 * settle);
+          scaleY *= (1 + 0.06 * settle);
+        }
+      } else if (anim.castTimer > 0) {
+        // Ranged cast lift & subtle lean
+        const p = anim.castTimer / 0.18;
+        const pulse = Math.sin(p * Math.PI);
+        x += anim.castDirX * 7 * pulse;
+        y -= 6 * pulse;
+        scaleX *= (1 + 0.06 * pulse);
+        scaleY *= (1 + 0.06 * pulse);
+      }
+
+      // Target knockback recoil & hit-squash
+      x += anim.recoilX;
+      y += anim.recoilY;
+      if (anim.squashTimer > 0) {
+        const sp = anim.squashTimer / 0.16;
+        scaleX *= (1 - 0.14 * sp);
+        scaleY *= (1 + 0.16 * sp);
+      }
+    }
+
+    return { x, y, scaleX, scaleY, rot, isLunging };
+  }
+
   render(engine, rawDt) {
+    // Sync legacy hitstop field + vfxEngine hitstop director
     if (this.hitstop > 0) {
       this.hitstop = Math.max(0, this.hitstop - rawDt);
     }
+    const vfxFrozen = this.vfx.stepHitstop(rawDt);
+    const frozen = this.hitstop > 0 || vfxFrozen;
 
     if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
-    const dt = this.hitstop > 0 ? 0 : rawDt * this.getTimeScale();
+    const dt = frozen ? 0 : rawDt * this.getTimeScale();
 
     if (this.camHoldTimer > 0) {
       this.camHoldTimer = Math.max(0, this.camHoldTimer - rawDt);
@@ -401,13 +976,19 @@ export class BattleCanvasRenderer {
     this.camX += (this.targetCamX - this.camX) * lerp;
     this.camY += (this.targetCamY - this.camY) * lerp;
 
+    // Step animations and VFX layers
+    this._stepUnitAnimations(engine, dt);
+    this.vfx.update(dt);
+
     const ctx = this.ctx;
     const w = this.canvas.width;
     const h = this.canvas.height;
 
+    // Directional damped-spring screen shake (merged with any legacy this.shake)
     this.shake = Math.max(0, this.shake - rawDt * 32);
-    const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
-    const sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
+    const shakeOff = this.vfx.updateShake(rawDt);
+    const sx = shakeOff.x + (this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0);
+    const sy = shakeOff.y + (this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0);
 
     ctx.save();
     ctx.clearRect(0, 0, w, h);
@@ -418,7 +999,7 @@ export class BattleCanvasRenderer {
 
     // 1. Illustrated Biome Arena Backdrop
     const bgImg = getArenaBg(engine.waveDef.realm || (engine.waveDef.isBoss ? 'cthulhu' : 'greek'));
-    if (bgImg.complete && bgImg.naturalWidth > 0) {
+    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
       ctx.drawImage(bgImg, -30, -20, w + 60, h + 40);
       const glaze = ctx.createRadialGradient(w * 0.5, h * 0.5, 100, w * 0.5, h * 0.5, w * 0.65);
       glaze.addColorStop(0, 'rgba(20, 11, 12, 0.22)');
@@ -457,7 +1038,6 @@ export class BattleCanvasRenderer {
         const radius = 152 * (0.90 + 0.14 * (age / zm.maxLife));
 
         ctx.save();
-        // Soft celestial nebula aura
         const aura = ctx.createRadialGradient(cx, cy, 12, cx, cy, radius * 1.25);
         aura.addColorStop(0, zm.color);
         aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -465,7 +1045,6 @@ export class BattleCanvasRenderer {
         ctx.fillStyle = aura;
         ctx.beginPath(); ctx.arc(cx, cy, radius * 1.25, 0, Math.PI * 2); ctx.fill();
 
-        // Delicate slowly-rotating outer astrolabe ring
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(age * 0.12);
@@ -477,7 +1056,6 @@ export class BattleCanvasRenderer {
         ctx.setLineDash([]);
         ctx.restore();
 
-        // Constellation connecting star-lines
         ctx.globalAlpha = env * 0.38;
         ctx.strokeStyle = zm.color;
         ctx.lineWidth = 2.0;
@@ -491,7 +1069,6 @@ export class BattleCanvasRenderer {
         }
         ctx.stroke();
 
-        // Glowing 4-point star nodes
         for (let i = 0; i < chart.stars.length; i++) {
           const sxp = cx + chart.stars[i][0] * radius;
           const syp = cy + chart.stars[i][1] * radius;
@@ -518,7 +1095,10 @@ export class BattleCanvasRenderer {
       }
     }
 
-    // Soft Radial Energy Bursts (replaces harsh giant wireframe ovals!)
+    // Background VFX Layer (Ground Magic Runes & Shockwave Rings drawn BEHIND units!)
+    this.vfx.renderBackground(ctx);
+
+    // Legacy Soft Radial Energy Bursts (if any)
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
       b.life -= dt;
@@ -536,28 +1116,60 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
-    // 2. Render Units (Y-depth sorted)
+    // 1.8 Translucent Pantheon-Tinted Melee Dash Afterimages (drawn just behind active units)
+    for (const ai of this.afterimages) {
+      const ratio = Math.max(0, ai.life / ai.maxLife);
+      const img = ai.spriteKey ? getPortraitImage(ai.spriteKey) : null;
+      const sz = ai.size;
+      ctx.save();
+      ctx.translate(ai.x, ai.y);
+      ctx.globalAlpha = ratio * 0.42;
+      ctx.save();
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 12);
+      ctx.clip();
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+      }
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = ai.color;
+      ctx.globalAlpha = ratio * 0.55;
+      ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ratio * 0.65;
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 12);
+      ctx.strokeStyle = ai.color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Render Units (Y-depth sorted, with actively lunging attackers drawn on top for crisp overlap!)
     const drawList = [...engine.allies, ...engine.enemies]
       .filter(u => u.alive)
-      .sort((a, b) => this.getPos(a).y - this.getPos(b).y);
+      .sort((a, b) => {
+        const aLunging = this.unitAnim.get(a.uid)?.lunge ? 1 : 0;
+        const bLunging = this.unitAnim.get(b.uid)?.lunge ? 1 : 0;
+        if (aLunging !== bLunging) return aLunging - bLunging;
+        return this.getPos(a).y - this.getPos(b).y;
+      });
 
     for (const u of drawList) {
       const base = this.getPos(u);
-      const lungeDir = u.side === 'player' ? 1 : -1;
-      const x = base.x + lungeDir * u.lunge * 24;
-      const y = base.y - Math.sin(u.lunge * Math.PI) * 12;
+      this.unitBaseCoords.set(u.uid, base);
+      const tf = this._computeUnitTransform(u, base, engine);
+      const { x, y, scaleX, scaleY, rot } = tf;
       this.unitCoords.set(u.uid, { x, y });
 
       const size = u.isBossUnit ? 120 : 68;
-      const breath = Math.sin(engine.time * 4.5 + u.r * 2 + u.c) * 0.032;
-      const scaleX = 1 + breath - u.lunge * 0.07;
-      const scaleY = 1 - breath + u.lunge * 0.10;
+      const anim = this.unitAnim.get(u.uid);
 
-      // Ground Shadow
+      // Ground Shadow (tracks x slightly during lunge for grounded 3D weight!)
       ctx.save();
       ctx.fillStyle = 'rgba(10, 4, 6, 0.55)';
       ctx.beginPath();
-      ctx.ellipse(base.x, base.y + size * 0.50, size * 0.46, size * 0.13, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, base.y + size * 0.50, size * 0.46, size * 0.13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -566,6 +1178,7 @@ export class BattleCanvasRenderer {
 
       ctx.save();
       ctx.translate(x, y);
+      if (rot !== 0) ctx.rotate(rot);
       ctx.scale(scaleX, scaleY);
 
       ctx.save();
@@ -573,9 +1186,10 @@ export class BattleCanvasRenderer {
       ctx.clip();
       ctx.fillStyle = '#2D1B1A';
       ctx.fillRect(-size / 2, -size / 2, size, size);
-      if (img.complete && img.naturalWidth > 0) ctx.drawImage(img, -size / 2, -size / 2, size, size);
-      if (u.hitFlash > 0.2) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.65, u.hitFlash * 0.6)})`;
+      if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      const flashStrength = Math.max(u.hitFlash > 0.2 ? u.hitFlash * 0.55 : 0, anim?.flashTimer ? (anim.flashTimer / 0.15) * 0.72 : 0);
+      if (flashStrength > 0.05) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.76, flashStrength)})`;
         ctx.fillRect(-size / 2, -size / 2, size, size);
       }
       if (u.slowTimer > 0) {
@@ -597,7 +1211,7 @@ export class BattleCanvasRenderer {
 
       if (u.isBossUnit && u.ability?.type === 'DreamCollapse' && engine.bossTelegraphTimer > 0) {
         const tw = 160, th = 15;
-        const tx = x - tw / 2, ty = y - size / 2 - 25;
+        const tx = base.x - tw / 2, ty = base.y - size / 2 - 25;
         const prog = 1 - (engine.bossTelegraphTimer / engine.bossTelegraphMax);
         ctx.fillStyle = '#140B0C';
         roundRect(ctx, tx - 2, ty - 2, tw + 4, th + 4, 5); ctx.fill();
@@ -609,7 +1223,7 @@ export class BattleCanvasRenderer {
         ctx.fillText(pick(
           `夢境坍縮 ${engine.bossTelegraphTimer.toFixed(1)}s [SPACE斷招!]`,
           `Dream Collapse ${engine.bossTelegraphTimer.toFixed(1)}s [SPACE!]`
-        ), x, ty + th / 2);
+        ), base.x, ty + th / 2);
         ctx.textBaseline = 'alphabetic';
       }
 
@@ -627,8 +1241,8 @@ export class BattleCanvasRenderer {
       if (u.slowTimer > 0) badges.push({ txt: pick('霜', 'ICE'), bg: '#15AABF' });
       if (u.vulnerable > 1.05) badges.push({ txt: pick('易傷', 'VUL'), bg: '#C92A2A' });
       if (badges.length > 0) {
-        let bxOff = x - size / 2 + 2;
-        const byTop = y - size / 2 + 3;
+        let bxOff = base.x - size / 2 + 2;
+        const byTop = base.y - size / 2 + 3;
         ctx.font = '900 9px "Noto Sans TC", sans-serif';
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
         for (const b of badges.slice(0, 3)) {
@@ -643,10 +1257,11 @@ export class BattleCanvasRenderer {
         ctx.textBaseline = 'alphabetic';
       }
 
+      // Anchor HP bar & nameplate cleanly to altar base tile so dashing heroes never drag UI clutter across the arena!
       const bw = u.isBossUnit ? 160 : 88;
       const bh = u.isBossUnit ? 17 : 14;
-      const bx = x - bw / 2;
-      const by = y + size * 0.5 + 3;
+      const bx = base.x - bw / 2;
+      const by = base.y + size * 0.5 + 3;
 
       ctx.fillStyle = '#140B0C';
       roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, 5); ctx.fill();
@@ -692,25 +1307,60 @@ export class BattleCanvasRenderer {
       ctx.font = u.isBossUnit ? '900 11px "Noto Sans TC", sans-serif' : '900 9.5px "Noto Sans TC", sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3;
-      ctx.strokeText(hpStr, x, by + bh * 0.5 + 0.5);
+      ctx.strokeText(hpStr, base.x, by + bh * 0.5 + 0.5);
       ctx.fillStyle = u.shield > 0 ? '#E7F5FF' : '#FFFFFF';
-      ctx.fillText(hpStr, x, by + bh * 0.5 + 0.5);
+      ctx.fillText(hpStr, base.x, by + bh * 0.5 + 0.5);
 
       ctx.textBaseline = 'alphabetic';
       ctx.font = '900 11px "Noto Sans TC", sans-serif';
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3.5;
       const starTxt = (u.side === 'player' && u.star > 1) ? ` ${'★'.repeat(u.star)}` : '';
       const label = u.side === 'player' ? `${locUnitName(u.def)}${starTxt}` : u.name;
-      ctx.strokeText(label, x, by + bh + 12);
+      ctx.strokeText(label, base.x, by + bh + 12);
       ctx.fillStyle = u.side === 'player' ? '#FFF3BF' : '#FFC9C9';
-      ctx.fillText(label, x, by + bh + 12);
+      ctx.fillText(label, base.x, by + bh + 12);
     }
 
-    // 3. Sleek Energy Orbs (compact & translucent — zero clutter!)
+    // 3. Upgraded Ranged Projectiles (Ranged/Caster units ONLY — glowing additive trails + Kenney halo!)
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.life -= dt;
-      if (pr.life <= 0) { this.projectiles.splice(i, 1); continue; }
+      if (pr.life <= 0) {
+        // Elemental Kenney impact burst on arrival!
+        this.vfx.spawnImpactBurst({
+          x: pr.x2,
+          y: pr.y2,
+          palette: pr.palette,
+          isCrit: pr.isCrit,
+          heavy: pr.heavy || pr.boltStyle === 'solar',
+          dirX: pr.x2 - pr.x1,
+          dirY: pr.y2 - pr.y1,
+        });
+        if (pr.boltStyle === 'solar') {
+          this.vfx.spawnTextureEffect({
+            texture: 'fire_01',
+            x: pr.x2,
+            y: pr.y2,
+            color: pr.palette.secondary,
+            sizeStart: 30,
+            sizeEnd: 82,
+            alpha: 0.72,
+            life: 0.28,
+            blend: 'lighter',
+            layer: 'fg',
+          });
+        }
+        if (pr.targetUid) {
+          this._triggerRecoil(pr.targetUid, pr.x2 - pr.x1, pr.y2 - pr.y1, pr.isCrit ? 14 : 8);
+        }
+        if (pr.isCrit) {
+          this.vfx.addShake(4.8, pr.x2 - pr.x1, pr.y2 - pr.y1);
+          this.vfx.triggerHitstop(34);
+        }
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
       const t = 1 - pr.life / pr.maxLife;
       const evalPt = (u) => {
         const mx = (pr.x1 + pr.x2) * 0.5;
@@ -722,65 +1372,125 @@ export class BattleCanvasRenderer {
         };
       };
       const head = evalPt(t);
-      const tail = evalPt(Math.max(0, t - 0.16));
-      ctx.save();
-      ctx.strokeStyle = pr.color;
-      ctx.lineWidth = pr.size * 0.65;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.45;
-      ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
-      ctx.globalAlpha = 0.92;
-      ctx.fillStyle = pr.color;
-      ctx.beginPath(); ctx.arc(head.x, head.y, pr.size * 0.85, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath(); ctx.arc(head.x, head.y, pr.size * 0.4, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
+      const mid = evalPt(Math.max(0, t - 0.10));
+      const tail = evalPt(Math.max(0, t - 0.24));
+      const ang = Math.atan2(head.y - mid.y, head.x - mid.x);
+      const pal = pr.palette;
 
-    // 4. Compact Tapered Slash Crescents (max 4 on screen!)
-    for (let i = this.slashes.length - 1; i >= 0; i--) {
-      const sl = this.slashes[i];
-      sl.life -= dt;
-      if (sl.life <= 0) { this.slashes.splice(i, 1); continue; }
-      const prog = 1 - sl.life / sl.maxLife;
       ctx.save();
-      ctx.translate(sl.x, sl.y);
-      ctx.rotate(sl.angle + prog * 1.1);
-      ctx.globalAlpha = (1 - prog) * 0.72;
-      ctx.strokeStyle = sl.color;
-      ctx.lineWidth = 4.2 * (1 - prog) + 1;
+      // Glowing additive ribbon trail
+      ctx.globalCompositeOperation = 'lighter';
+      const trailGrad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+      trailGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      trailGrad.addColorStop(0.55, pal.secondary);
+      trailGrad.addColorStop(1, pal.core);
+      ctx.strokeStyle = trailGrad;
+      ctx.lineWidth = pr.size * 1.15;
       ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.78;
       ctx.beginPath();
-      ctx.arc(0, 0, sl.r, -0.7, 0.7);
+      ctx.moveTo(tail.x, tail.y);
+      ctx.quadraticCurveTo(mid.x, mid.y, head.x, head.y);
       ctx.stroke();
+
+      // Kenney halo texture around projectile head
+      const halo = getTintedTexture(pr.boltStyle === 'lance' ? 'spark_01' : 'circle_05', pal.primary);
+      if (halo) {
+        const hs = pr.size * 5.2;
+        ctx.save();
+        ctx.translate(head.x, head.y);
+        ctx.rotate(ang);
+        ctx.globalAlpha = 0.72;
+        ctx.drawImage(halo, -hs * 0.5, -hs * 0.5, hs, hs);
+        ctx.restore();
+      }
+
+      if (pr.boltStyle === 'lance') {
+        // Piercing starlight arrow / Gungnir lance silhouette
+        ctx.translate(head.x, head.y);
+        ctx.rotate(ang);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 0.96;
+        ctx.fillStyle = '#140B0C';
+        ctx.beginPath();
+        ctx.moveTo(15, 0); ctx.lineTo(-10, -5.5); ctx.lineTo(-5, 0); ctx.lineTo(-10, 5.5);
+        ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = pal.primary;
+        ctx.beginPath();
+        ctx.moveTo(13, 0); ctx.lineTo(-8, -3.5); ctx.lineTo(-4, 0); ctx.lineTo(-8, 3.5);
+        ctx.closePath(); ctx.fill();
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = pal.core;
+        ctx.beginPath();
+        ctx.ellipse(2, 0, 7, 2.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Dark-ink rimmed mythic energy bolt + blazing white core
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = '#140B0C';
+        ctx.beginPath(); ctx.arc(head.x, head.y, pr.size * 1.15, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = pal.primary;
+        ctx.beginPath(); ctx.arc(head.x, head.y, pr.size * 0.88, 0, Math.PI * 2); ctx.fill();
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = pal.core;
+        ctx.beginPath(); ctx.arc(head.x, head.y, pr.size * 0.48, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
     }
 
-    // 5. Razor-Thin Glowing Lightning Bolts (max 4!)
+    // 4. Razor-Thin Glowing Lightning Bolts (Upgraded with additive aura + crisp jagged core!)
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       const b = this.bolts[i];
       b.life -= dt;
       if (b.life <= 0) { this.bolts.splice(i, 1); continue; }
-      ctx.save();
-      ctx.globalAlpha = (b.life / b.maxLife) * 0.82;
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(b.x1, b.y1);
-      for (let s = 1; s < 5; s++) {
-        const t = s / 5;
-        ctx.lineTo(b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * 18, b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * 18);
+      const ratio = b.life / b.maxLife;
+      const pts = [{ x: b.x1, y: b.y1 }];
+      for (let s = 1; s < 6; s++) {
+        const t = s / 6;
+        pts.push({
+          x: b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * 20,
+          y: b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * 20,
+        });
       }
-      ctx.lineTo(b.x2, b.y2);
+      pts.push({ x: b.x2, y: b.y2 });
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Outer dark-ink backing for clarity on bright backgrounds
+      ctx.globalAlpha = ratio * 0.60;
+      ctx.strokeStyle = '#140B0C';
+      ctx.lineWidth = 6.2;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
       ctx.stroke();
+
+      // Additive pantheon electric aura
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = ratio * 0.90;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+
+      // Blazing white inner arc
+      ctx.globalAlpha = ratio * 0.98;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.7;
       ctx.stroke();
       ctx.restore();
     }
 
-    // 6. Particles
+    // 5. Foreground VFX Engine Layer (Hades Thick-Ink Slash Arcs + Kenney Impacts + Sparks + Flipbooks!)
+    this.vfx.renderForeground(ctx);
+
+    // 6. Legacy Particles (if any)
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -799,9 +1509,13 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
-    // 7. Floating Damage Numbers
+    // 7. Floating Damage Numbers (synchronized with melee blade impact!)
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
+      if (pop.delay > 0) {
+        pop.delay -= dt;
+        continue;
+      }
       pop.life -= dt;
       if (pop.life <= 0) { this.popups.splice(i, 1); continue; }
       pop.y += pop.vy * dt;
