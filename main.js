@@ -1888,7 +1888,7 @@ function renderAll() {
       <div class="info-card" style="display:flex;gap:9px;align-items:center;">
         ${renderDirCompassHtml(activeDirs, def.isRelicTile, true)}
         <div style="flex:1;">
-          <div style="color:#FFD43B;font-weight:900;margin-bottom:2px;">${t('conduitHeader', { dirs: activeDirs.map(getDirLabel).join(' ') }, `空間導流（${activeDirs.map(getDirLabel).join(' ')}）`)}<span class="conduit-chip-pill">${shortConduit}</span></div>
+          <div style="color:#FFD43B;font-weight:900;margin-bottom:3px;display:flex;flex-wrap:wrap;align-items:center;gap:5px;"><span>${t('conduitHeader', { dirs: activeDirs.map(getDirLabel).join(' ') }, `空間導流（${activeDirs.map(getDirLabel).join(' ')}）`)}</span><span class="conduit-chip-pill">${shortConduit}</span></div>
           <div>${formatConduitDesc(def, selSlot.rot || 0)}</div>
           ${sourcesHtml}${engraveHtml}${tileHtml}
         </div>
@@ -2079,7 +2079,9 @@ function renderAll() {
 function renderConduitSvg() {
   const svg = document.getElementById('conduitSvg');
   const cellCenter = (i) => i * 114 + 50;
-  const svgParts = [];
+  const dimParts = [];
+  const activeParts = [];
+  const selectedParts = [];
 
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
@@ -2118,31 +2120,22 @@ function renderConduitSvg() {
         const tip = `${tipX},${tipY}`;
 
         if (hasTarget) {
-          svgParts.push(
-            `<polygon points="${p1} ${p2} ${tip}" fill="${activeColor}" stroke="#140B0C" stroke-width="3" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px ${activeColor});"/>`
-          );
-          if (isSelectedSource) {
-            const shortTag = formatShortConduitTag(def);
-            const pillW = Math.max(46, shortTag.length * 7.2 + 12);
-            const lx = Math.max(pillW / 2 + 4, Math.min(556 - pillW / 2 - 4, cx + dc * 58 + ox));
-            const ly = Math.max(14, Math.min(542, cy + dr * 58 + oy + (dr === 0 ? -16 : 0)));
-            svgParts.push(
-              `<g><rect x="${lx - pillW / 2}" y="${ly - 10}" width="${pillW}" height="19" rx="6" fill="#140B0C" fill-opacity="0.92" stroke="${activeColor}" stroke-width="1.8"/><text x="${lx}" y="${ly + 3.5}" text-anchor="middle" fill="${activeColor}" font-size="10.5" font-weight="900" font-family="system-ui,sans-serif">${shortTag}</text></g>`
-            );
-          }
+          const poly = `<polygon points="${p1} ${p2} ${tip}" fill="${activeColor}" stroke="#140B0C" stroke-width="3" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px ${activeColor});"/>`;
+          if (isSelectedSource) selectedParts.push(poly);
+          else activeParts.push(poly);
         } else if (inBounds && !lockedTarget) {
           const fill = isSelectedSource ? '#E0A948' : '#7A5B32';
           const opacity = isSelectedSource ? '0.92' : '0.82';
-          svgParts.push(
+          dimParts.push(
             `<polygon points="${p1} ${p2} ${tip}" fill="${fill}" fill-opacity="${opacity}" stroke="#140B0C" stroke-width="2.4" stroke-linejoin="round"/>`
           );
         } else if (inBounds && lockedTarget) {
           // Wasted arrow pointing into a locked tile: dim grey + dashed crimson warning!
-          svgParts.push(
-            `<polygon points="${p1} ${p2} ${tip}" fill="#3A2828" fill-opacity="${isSelectedSource ? '0.68' : '0.42'}" stroke="${isSelectedSource ? '#FF6B6B' : '#6B4242'}" stroke-width="2.2" stroke-dasharray="3 2" stroke-linejoin="round"/>`
+          dimParts.push(
+            `<polygon points="${p1} ${p2} ${tip}" fill="#3A2828" fill-opacity="${isSelectedSource ? '0.72' : '0.42'}" stroke="${isSelectedSource ? '#FF6B6B' : '#6B4242'}" stroke-width="2.2" stroke-dasharray="3 2" stroke-linejoin="round"/>`
           );
           if (isSelectedSource) {
-            svgParts.push(
+            selectedParts.push(
               `<g><circle cx="${tipX}" cy="${tipY}" r="7.5" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${tipX}" y="${tipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
             );
           }
@@ -2150,11 +2143,11 @@ function renderConduitSvg() {
           // Wasted arrow pointing off-board: dim red dashed warning!
           const edgeTipX = cx + dc * 56;
           const edgeTipY = cy + dr * 56;
-          svgParts.push(
+          dimParts.push(
             `<polygon points="${baseX + px * 0.72},${baseY + py * 0.72} ${baseX - px * 0.72},${baseY - py * 0.72} ${edgeTipX},${edgeTipY}" fill="#4A2424" fill-opacity="${isSelectedSource ? '0.75' : '0.5'}" stroke="${isSelectedSource ? '#FF6B6B' : '#6B3030'}" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>`
           );
           if (isSelectedSource) {
-            svgParts.push(
+            selectedParts.push(
               `<g><circle cx="${edgeTipX}" cy="${edgeTipY}" r="7" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${edgeTipX}" y="${edgeTipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
             );
           }
@@ -2173,13 +2166,58 @@ function renderConduitSvg() {
       if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
       const sx = cx + dc * 48, sy = cy + dr * 48;
       const ex = cx + dc * 66, ey = cy + dr * 66;
-      svgParts.push(
+      selectedParts.push(
         `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#38D9A9" stroke-width="5" stroke-linecap="round" class="conduit-flow-line"/>`
       );
     }
   }
 
-  svg.innerHTML = svgParts.join('');
+  // Strict z-order: dim/wasted arrows bottom -> active arrows mid -> selected unit arrows & warnings top!
+  svg.innerHTML = [...dimParts, ...activeParts, ...selectedParts].join('');
+
+  // Update clean zero-overlap Live Selected Conduit Readout Bar directly above the 5×5 grid!
+  const bar = document.getElementById('altarConduitBar');
+  if (bar) {
+    let sr, sc, def, rot;
+    if (state.hoverPreview) {
+      ({ r: sr, c: sc, def, rot } = state.hoverPreview);
+    } else if (state.selectedCell) {
+      [sr, sc] = state.selectedCell;
+      const s = state.grid[sr]?.[sc];
+      if (s) { def = DATA.unitsById[s.unitId]; rot = s.rot || 0; }
+    }
+    if (def) {
+      const dirs = getRotatedDirs(def.conduitDirs || [], rot);
+      let linkedNames = [];
+      let wastedCnt = 0;
+      for (const dir of dirs) {
+        const [dr, dc] = DIR_OFFSETS[dir];
+        const nr = sr + dr, nc = sc + dc;
+        const inB = nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE;
+        if (!inB || isCellLocked(nr, nc, state.altarLevel)) wastedCnt++;
+        else if (state.grid[nr][nc]) linkedNames.push(locUnitName(DATA.unitsById[state.grid[nr][nc].unitId]));
+      }
+      const tag = formatShortConduitTag(def);
+      const uName = locUnitName(def);
+      if (linkedNames.length > 0) {
+        bar.className = 'altar-conduit-bar linked';
+        const targets = linkedNames.join('、');
+        const targetsEn = linkedNames.join(', ');
+        bar.textContent = pick(
+          `✦ ${uName} 導流生效（→ ${targets}）：${tag}`,
+          `✦ ${uName} Buffing (→ ${targetsEn}): ${tag}`
+        );
+      } else {
+        bar.className = 'altar-conduit-bar unlinked';
+        bar.textContent = wastedCnt > 0
+          ? pick(`⚠ ${uName} 導流指向鎖定格／空位（${tag}）— 按 [R] 旋轉對準隊友！`, `⚠ ${uName} arrow aimed at locked/empty tile (${tag}) — Press [R] to aim at allies!`)
+          : pick(`⚠ ${uName} 導流未命中隊友（${tag}）— 按 [R] 旋轉對準隊友！`, `⚠ ${uName} Conduit unlinked (${tag}) — Press [R] to aim at allies!`);
+      }
+    } else {
+      bar.className = 'altar-conduit-bar idle';
+      bar.textContent = pick('點擊祭壇神明檢視導流 · 按 [R] 旋轉箭頭指向隊友', 'Click any god on the Altar to inspect conduits · Press [R] to aim arrows at allies');
+    }
+  }
 }
 
 // ============================================================================
