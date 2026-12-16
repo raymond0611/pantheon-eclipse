@@ -202,11 +202,12 @@ function easeOutBack(t) {
   return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
 }
 
-// 4-phase melee lunge timings (seconds)
+// 4-phase melee lunge timings (seconds): Wind-up -> Dash-Lunge -> Apex Contact Hold -> Spring Return
 const WINDUP_DUR = 0.065;
 const DASH_DUR = 0.11;
+const APEX_HOLD_DUR = 0.045;
 const RETURN_DUR = 0.14;
-const TOTAL_LUNGE_DUR = WINDUP_DUR + DASH_DUR + RETURN_DUR;
+const TOTAL_LUNGE_DUR = WINDUP_DUR + DASH_DUR + APEX_HOLD_DUR + RETURN_DUR;
 
 export class BattleCanvasRenderer {
   constructor(canvas) {
@@ -304,7 +305,7 @@ export class BattleCanvasRenderer {
     const w = this.canvas.width;
     if (u.side === 'player') {
       const x = 96 + u.c * 102 + (u.r - 2) * 5;
-      const y = 68 + u.r * 101;
+      const y = 54 + u.r * 108;
       return { x, y };
     }
     const x = w - 268 + (u.c - 0.5) * 164 - (u.r - 1) * 8;
@@ -328,10 +329,10 @@ export class BattleCanvasRenderer {
     const dy = lunge.targetY - lunge.startY;
     const angle = Math.atan2(dy, dx);
 
-    // 1. Hades 3-Layer Thick-Ink Slash Arc at target
+    // 1. Hades 3-Layer Thick-Ink Slash Arc centered cleanly through target
     this.vfx.spawnInkSlash({
-      x: lunge.targetX - Math.cos(angle) * 10,
-      y: lunge.targetY - Math.sin(angle) * 10,
+      x: lunge.targetX,
+      y: lunge.targetY,
       angle,
       variant: lunge.slashVariant,
       palette: pal,
@@ -614,7 +615,7 @@ export class BattleCanvasRenderer {
             impactFired: false,
             afterimageMarks: [false, false, false],
             spriteKey: attacker ? (attacker.side === 'player' ? attacker.def.id : attacker.sprite) : null,
-            unitSize: attacker?.isBossUnit ? 120 : 68,
+            unitSize: attacker?.isBossUnit ? 120 : (attacker?.side === 'player' ? 62 : 68),
           };
 
           // Phase 1 Wind-up spark glint at weapon shoulder
@@ -700,6 +701,8 @@ export class BattleCanvasRenderer {
             ? meleeDelayByTarget.get(fx.targetUid)
             : 0;
 
+          const isBlocked = !fx.isDodge && !fx.isExecute && (fx.isBlocked || fx.amount <= 0);
+
           if (fx.isExecute) {
             this.triggerCameraFocus(p.x, p.y, 1.07, 0.30, 0.16);
             this.vfx.spawnInkSlash({
@@ -720,6 +723,21 @@ export class BattleCanvasRenderer {
             });
             this.vfx.triggerHitstop(48, { force: true });
             this.vfx.addShake(8.0, 1, 0);
+          } else if (isBlocked) {
+            // Subtle translucent cyan shield ring pulse on blocked/shield-absorbed hits
+            this.vfx.spawnTextureEffect({
+              texture: 'circle_02',
+              x: p.x,
+              y: p.y,
+              color: '#74C0FC',
+              sizeStart: 36,
+              sizeEnd: 82,
+              alpha: 0.58,
+              life: 0.24,
+              delay: meleeDelay,
+              blend: 'lighter',
+              layer: 'fg',
+            });
           } else if (!fx.isDot && fx.amount > 0 && meleeDelay === 0) {
             // Non-melee direct impact (e.g. AoE / Cleave / TidalWave / Thorns)
             this.spawnLocalImpact(p, fx.element || 'war', fx.isCrit);
@@ -728,29 +746,33 @@ export class BattleCanvasRenderer {
 
           const text = fx.isDodge ? pick('閃避!', 'DODGE!')
             : fx.isExecute ? (fx.amount > 0 ? pick(`處決 ${fx.amount}!`, `EXEC ${fx.amount}!`) : pick('處決!', 'EXECUTE!'))
+            : isBlocked ? pick('格擋', 'BLOCK')
             : (fx.isCrit ? `${fx.amount}!` : `${fx.amount}`);
           const color = fx.isDodge ? '#66D9E8'
             : fx.isExecute ? '#DA77F2'
+            : isBlocked ? '#74C0FC'
             : fx.isDot ? (fx.element === 'solar' ? '#FFA94D' : '#69DB7C')
             : fx.isCrit ? '#FFE066'
             : fx.element === 'eldritch' ? '#38D9A9' : '#FFFFFF';
           const amt = fx.amount || 0;
-          const fontSize = fx.isDot ? 12
+          const fontSize = isBlocked ? 13
+            : fx.isDot ? 12
             : fx.isExecute ? 26
             : fx.isCrit ? (amt >= 220 ? 28 : amt >= 110 ? 25 : 22)
             : (amt >= 220 ? 22 : amt >= 110 ? 19 : amt >= 55 ? 16.5 : 14.5);
+          const popupLife = isBlocked ? 0.62 : (fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78));
           pushCapped(this.popups, {
             x: p.x + (Math.random() - 0.5) * 30,
             y: Math.max(28, p.y - 34),
-            vy: fx.isCrit ? -68 : (fx.isDot ? -26 : -44),
+            vy: isBlocked ? -34 : (fx.isCrit ? -68 : (fx.isDot ? -26 : -44)),
             text,
             fontSize,
-            isCrit: fx.isCrit || fx.isExecute,
+            isCrit: !isBlocked && (fx.isCrit || fx.isExecute),
             isDot: !!fx.isDot,
-            color: fx.isCrit ? '#FFE066' : color,
+            color: (fx.isCrit && !fx.isExecute && !isBlocked) ? '#FFE066' : color,
             delay: meleeDelay,
-            life: fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78),
-            maxLife: fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78),
+            life: popupLife,
+            maxLife: popupLife,
           }, 28);
           if (sfx && !fx.isDot && fx.amount > 0) sfx.playHit(fx.combo || 1, fx.isCrit);
         }
@@ -885,13 +907,14 @@ export class BattleCanvasRenderer {
     const breath = Math.sin(engine.time * 4.5 + u.r * 2 + u.c) * 0.032;
     let x = base.x;
     let y = base.y;
+    let groundY = base.y;
     let scaleX = 1 + breath;
     let scaleY = 1 - breath;
     let rot = 0;
     let isLunging = false;
 
     if (anim) {
-      // 4-phase melee lunge transform
+      // 4-phase melee lunge transform (Wind-up -> Dash -> 45ms Apex Hold -> Spring Return)
       const lg = anim.lunge;
       if (lg) {
         isLunging = true;
@@ -907,6 +930,7 @@ export class BattleCanvasRenderer {
           const p = easeOutCubic(lg.elapsed / WINDUP_DUR);
           x -= nx * 15 * p;
           y -= ny * 6 * p;
+          groundY = y;
           scaleX *= (1 - 0.10 * p);
           scaleY *= (1 + 0.11 * p);
           rot = -sign * 0.11 * p;
@@ -916,16 +940,28 @@ export class BattleCanvasRenderer {
           const e = easeOutCubic(p);
           const pullStart = 1 - Math.min(1, p * 3.5);
           x = lg.startX - nx * 15 * pullStart + dx * e;
-          y = lg.startY - ny * 6 * pullStart + dy * e - Math.sin(p * Math.PI) * 16;
+          groundY = lg.startY - ny * 6 * pullStart + dy * e;
+          y = groundY - Math.sin(p * Math.PI) * 16;
           scaleX *= (1 + 0.15 * Math.sin(p * Math.PI));
           scaleY *= (1 - 0.10 * Math.sin(p * Math.PI));
           rot = sign * (0.14 * Math.sin(p * Math.PI));
+        } else if (lg.elapsed < WINDUP_DUR + DASH_DUR + APEX_HOLD_DUR) {
+          // Phase 3: 45ms Apex Contact Hold while slash slices through target
+          const p = (lg.elapsed - (WINDUP_DUR + DASH_DUR)) / APEX_HOLD_DUR;
+          x = lg.apexX;
+          groundY = lg.apexY;
+          y = lg.apexY;
+          const settle = 1 - p;
+          scaleX *= (1 + 0.06 * settle);
+          scaleY *= (1 - 0.05 * settle);
+          rot = sign * (0.08 * settle);
         } else {
           // Phase 4: Elastic Spring Return to altar tile
-          const p = (lg.elapsed - (WINDUP_DUR + DASH_DUR)) / RETURN_DUR;
+          const p = (lg.elapsed - (WINDUP_DUR + DASH_DUR + APEX_HOLD_DUR)) / RETURN_DUR;
           const e = easeOutBack(p);
           x = lg.apexX + (lg.startX - lg.apexX) * e;
-          y = lg.apexY + (lg.startY - lg.apexY) * e - Math.sin(p * Math.PI) * 7;
+          groundY = lg.apexY + (lg.startY - lg.apexY) * e;
+          y = groundY - Math.sin(p * Math.PI) * 7;
           const settle = Math.sin(p * Math.PI);
           scaleX *= (1 - 0.05 * settle);
           scaleY *= (1 + 0.06 * settle);
@@ -943,6 +979,7 @@ export class BattleCanvasRenderer {
       // Target knockback recoil & hit-squash
       x += anim.recoilX;
       y += anim.recoilY;
+      groundY += anim.recoilY;
       if (anim.squashTimer > 0) {
         const sp = anim.squashTimer / 0.16;
         scaleX *= (1 - 0.14 * sp);
@@ -950,7 +987,7 @@ export class BattleCanvasRenderer {
       }
     }
 
-    return { x, y, scaleX, scaleY, rot, isLunging };
+    return { x, y, groundY, scaleX, scaleY, rot, isLunging };
   }
 
   render(engine, rawDt) {
@@ -1116,31 +1153,29 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
-    // 1.8 Translucent Pantheon-Tinted Melee Dash Afterimages (drawn just behind active units)
+    // 1.8 Crisp Portrait Motion-Trail Ghosts during Melee Dashes (drawn behind active units)
     for (const ai of this.afterimages) {
-      const ratio = Math.max(0, ai.life / ai.maxLife);
+      const ratio = Math.max(0, Math.min(1, ai.life / ai.maxLife));
       const img = ai.spriteKey ? getPortraitImage(ai.spriteKey) : null;
-      const sz = ai.size;
+      if (!img || !img.complete || img.naturalWidth <= 0) continue;
+      const scale = 0.84 + 0.10 * ratio;
+      const sz = ai.size * scale;
+      const rad = Math.max(8, Math.round(12 * scale));
+
       ctx.save();
       ctx.translate(ai.x, ai.y);
-      ctx.globalAlpha = ratio * 0.42;
+
       ctx.save();
-      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 12);
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, rad);
       ctx.clip();
-      if (img && img.complete && img.naturalWidth > 0) {
-        ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
-      }
-      ctx.globalCompositeOperation = 'source-atop';
-      ctx.fillStyle = ai.color;
-      ctx.globalAlpha = ratio * 0.55;
-      ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+      ctx.globalAlpha = ratio * 0.34;
+      ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
       ctx.restore();
 
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = ratio * 0.65;
-      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, 12);
+      ctx.globalAlpha = ratio * 0.35;
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, rad);
       ctx.strokeStyle = ai.color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
       ctx.restore();
     }
@@ -1159,17 +1194,17 @@ export class BattleCanvasRenderer {
       const base = this.getPos(u);
       this.unitBaseCoords.set(u.uid, base);
       const tf = this._computeUnitTransform(u, base, engine);
-      const { x, y, scaleX, scaleY, rot } = tf;
+      const { x, y, groundY, scaleX, scaleY, rot } = tf;
       this.unitCoords.set(u.uid, { x, y });
 
-      const size = u.isBossUnit ? 120 : 68;
+      const size = u.isBossUnit ? 120 : (u.side === 'player' ? 62 : 68);
       const anim = this.unitAnim.get(u.uid);
 
-      // Ground Shadow (tracks x slightly during lunge for grounded 3D weight!)
+      // Ground Shadow (anchored to non-hopped ground-plane Y so diagonal lunges stay grounded!)
       ctx.save();
       ctx.fillStyle = 'rgba(10, 4, 6, 0.55)';
       ctx.beginPath();
-      ctx.ellipse(x, base.y + size * 0.50, size * 0.46, size * 0.13, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, groundY + size * 0.50, size * 0.46, size * 0.13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -1259,9 +1294,9 @@ export class BattleCanvasRenderer {
 
       // Anchor HP bar & nameplate cleanly to altar base tile so dashing heroes never drag UI clutter across the arena!
       const bw = u.isBossUnit ? 160 : 88;
-      const bh = u.isBossUnit ? 17 : 14;
+      const bh = u.isBossUnit ? 17 : 13;
       const bx = base.x - bw / 2;
-      const by = base.y + size * 0.5 + 3;
+      const by = base.y + size * 0.5 + 2;
 
       ctx.fillStyle = '#140B0C';
       roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, 5); ctx.fill();
@@ -1316,9 +1351,9 @@ export class BattleCanvasRenderer {
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3.5;
       const starTxt = (u.side === 'player' && u.star > 1) ? ` ${'★'.repeat(u.star)}` : '';
       const label = u.side === 'player' ? `${locUnitName(u.def)}${starTxt}` : u.name;
-      ctx.strokeText(label, base.x, by + bh + 12);
+      ctx.strokeText(label, base.x, by + bh + 11);
       ctx.fillStyle = u.side === 'player' ? '#FFF3BF' : '#FFC9C9';
-      ctx.fillText(label, base.x, by + bh + 12);
+      ctx.fillText(label, base.x, by + bh + 11);
     }
 
     // 3. Upgraded Ranged Projectiles (Ranged/Caster units ONLY — glowing additive trails + Kenney halo!)

@@ -409,10 +409,18 @@ export class VfxEngine {
     const life = variant === 'heavy' ? 0.24 : variant === 'spear' ? 0.17 : 0.20;
     const radius = (variant === 'heavy' ? 56 : variant === 'claw' ? 44 : variant === 'spear' ? 62 : 46) * scale * critMult;
 
+    // For crescent arcs ('sword' / 'heavy'), shift origin back along the attack vector and apply a
+    // bold ±25° diagonal cleave angle so the bright blade visibly slices right through the target's center.
+    const isCrescent = variant === 'sword' || variant === 'heavy';
+    const cleaveTilt = isCrescent ? (flip ? -1 : 1) * (25 * Math.PI / 180) : 0;
+    const slashAngle = angle + cleaveTilt;
+    const originX = isCrescent ? x - Math.cos(angle) * radius * 0.45 : x;
+    const originY = isCrescent ? y - Math.sin(angle) * radius * 0.45 : y;
+
     pushCapped(this.inkSlashes, {
-      x,
-      y,
-      angle,
+      x: originX,
+      y: originY,
+      angle: slashAngle,
       variant,
       palette: pal,
       radius,

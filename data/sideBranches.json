@@ -58,7 +58,7 @@
       }
     ],
     "choices": [
-      { "id": "fight_cerb", "label": "[格 2] 討伐菁英：污染三頭犬・刻耳柏洛斯", "sub": "勝利必得【冥王隱身頭盔】＋ ★★ 哈迪斯 ＋ 16G ＋ 推進跨局進度！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 0 }
+      { "id": "fight_cerb", "label": "⚔ 討伐菁英：污染三頭犬・刻耳柏洛斯", "sub": "勝利必得【冥王隱身頭盔】＋ ★★ 哈迪斯 ＋ 16G ＋ 推進跨局進度！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 0 }
     ]
   },
   {
@@ -117,7 +117,7 @@
       }
     ],
     "choices": [
-      { "id": "fight_jotunn", "label": "[格 2] 鎮壓菁英：霜巨統領與縛狼鎖破壞者", "sub": "勝利必得【德羅普尼爾黃金指環】＋【妙爾尼爾神器格】＋ 20G！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 0 }
+      { "id": "fight_jotunn", "label": "⚔ 鎮壓菁英：霜巨統領與縛狼鎖破壞者", "sub": "勝利必得【德羅普尼爾黃金指環】＋【妙爾尼爾神器格】＋ 20G！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 0 }
     ]
   },
   {
@@ -180,7 +180,7 @@
     ],
     "choices": [
       { "id": "purify_pay",  "label": "[1] 獻金秤心淨化（支付 8G・秩序線）", "sub": "侵蝕歸零；立刻獲得【阿努比斯真理天平】(全隊 +95 盾/+10% 暴擊) 並推進進度！", "action": "purify_relic", "goldCost": 8, "corruptionDelta": -100 },
-      { "id": "flip_trial",  "label": "[2] 傾倒天平・迎戰吞心魔獸阿米特（侵蝕 +20%）", "sub": "進入格 2 菁英試煉！勝利必得 ★★ 阿努比斯 ＋【真理天平】＋ 22G！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 20 }
+      { "id": "flip_trial",  "label": "[2] 傾倒天平・迎戰吞心魔獸阿米特（侵蝕 +20%）", "sub": "進入菁英試煉！勝利必得 ★★ 阿努比斯 ＋【真理天平】＋ 22G！", "action": "elite_battle", "goldCost": 0, "corruptionDelta": 20 }
     ]
   }
 ]

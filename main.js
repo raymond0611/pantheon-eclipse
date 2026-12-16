@@ -515,11 +515,15 @@ const toastEl = document.getElementById('toastBanner');
 const renderer = new BattleCanvasRenderer(document.getElementById('battleCanvas'));
 
 let toastTimer = null;
+function hideToast() {
+  clearTimeout(toastTimer);
+  toastEl.classList.remove('show');
+}
 function showToast(msg, ok = false) {
   toastEl.textContent = msg;
   toastEl.className = `toast-banner show ${ok ? 'ok' : ''}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
 }
 
 function loadQuestProgress() {
@@ -563,7 +567,7 @@ function renderDirCompassHtml(dirs = [], isRelic = false, large = false) {
   const has = (d) => dirs.includes(d);
   const cls = (d) => `dc-cell ${has(d) ? `on ${isRelic ? 'relic' : ''}` : ''}`;
   return `
-    <div class="dir-compass ${large ? 'lg' : ''}" title="空間導流方向：${dirs.map(d => DIR_LABELS[d]).join(' ')}">
+    <div class="dir-compass ${large ? 'lg' : ''}" title="${pick('空間導流方向：', 'Conduit Direction: ')}${dirs.map(getDirLabel).join(' ')}">
       <div class="dc-cell"></div>
       <div class="${cls('up')}">${has('up') ? '▲' : '·'}</div>
       <div class="dc-cell"></div>
@@ -708,10 +712,16 @@ function rebuildRealmsForWave(waveIdx, announce = true) {
 
   if (announce && waveIdx === 1 && !prevNorse) {
     state.banishLeft += 2;
-    return pick(
-      'Act II 阿斯加德解封！北歐神明加入商店（格 1 必出高星援軍）、封印 +2，紫色【縛狼鎖裂隙】已開啟！',
-      'Act II Asgard Unlocked! Norse gods enter the shop (Slot 1 guarantees a realm ally), Banish +2, and Gleipnir Rift is open!'
-    );
+    const riftOpen = !isTutRunActive(); // Run 1 unlocks Banish & Side Rifts at Wave 3!
+    return riftOpen
+      ? pick(
+          'Act II 阿斯加德解封！北歐神明加入商店（格 1 必出高星援軍）、封印 +2，紫色【縛狼鎖裂隙】已開啟！',
+          'Act II Asgard Unlocked! Norse gods enter the shop (Slot 1 guarantees a realm ally), Banish +2, and Gleipnir Rift is open!'
+        )
+      : pick(
+          'Act II 阿斯加德解封！北歐神明加入商店（格 1 必出高星援軍），並已解鎖【深淵侵蝕調律】與神殿利息！',
+          'Act II Asgard Unlocked! Norse gods enter the shop (Slot 1 guarantees a realm ally) — Corruption Tuning & Interest are now unlocked!'
+        );
   }
   if (announce && waveIdx === 2 && !prevEgypt) {
     state.banishLeft += 2;
@@ -1139,6 +1149,7 @@ function buyShopSlot(idx) {
   const autoRot = emptyCell ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
   const newObj = { unitId: def.id, star: item.star || 1, rot: autoRot, engravings: [] };
 
+  const isRun1FirstBuy = isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy';
   let placedOnAltar = null;
   if (canDirectMerge && !emptyCell && freeBenchIdx === -1) {
     // Strictly atomic merge — never overflows deployCap!
@@ -1149,7 +1160,10 @@ function buyShopSlot(idx) {
     state.selectedCell = emptyCell; state.selectedBench = null;
     placedOnAltar = emptyCell;
     if (!tryAutoMerge(def.id)) {
-      showToast(pick(`✦ ${locUnitName(def)} 已自動部署於祭壇！`, `✦ ${locUnitName(def)} auto-deployed onto the Altar!`), true);
+      // Suppress redundant toast during Run 1 Step 1 (Step 2 tutorial bar announces auto-deploy!)
+      if (!isRun1FirstBuy) {
+        showToast(pick(`✦ ${locUnitName(def)} 已自動部署於祭壇！`, `✦ ${locUnitName(def)} auto-deployed onto the Altar!`), true);
+      }
     } else {
       placedOnAltar = state.selectedCell;
     }
@@ -1586,7 +1600,7 @@ function renderAll() {
   // Side Branch Availability Indicator (Integrated cleanly into Map button!)
   const availBranches = DATA.sideBranches.filter(b => state.unlockedRealms.has(b.realm) && !state.completedBranchesThisRun.has(b.id));
   document.getElementById('btnMap').innerHTML = (showRift && availBranches.length > 0)
-    ? `${UI_ICONS.map(13)} ${pick(`星圖 · ${availBranches.length}裂隙`, `Map · ${availBranches.length} Rift`)}`
+    ? `${UI_ICONS.map(13)} ${pick(`星圖 · ${availBranches.length}裂隙`, `Map · ${availBranches.length} ${availBranches.length === 1 ? 'Rift' : 'Rifts'}`)}`
     : `${UI_ICONS.map(13)} ${pick('星圖', 'Map')}`;
 
   const altarLbl = locAltarLabel(state.altarLevel, cfg.label);
@@ -1944,7 +1958,7 @@ function renderAll() {
     const topBadgeHtml = isMergeReady
       ? `<div class="offer-tag merge-ready">${pick(`★ 買即升${'★'.repeat((item.star || 1) + 1)}!`, `★ Merge ${'★'.repeat((item.star || 1) + 1)}!`)}</div>`
       : (isNearSynergy
-        ? `<div class="offer-tag synergy-near">${pick('神域 差1', 'Synergy -1')}</div>`
+        ? `<div class="offer-tag synergy-near">${pick('神域 差1', '+1 Synergy!')}</div>`
         : (item.badge && !item.sold && !item.banished
           ? `<div class="offer-tag ${item.badge === '共鳴推薦' ? 'bias' : ''}">${item.star >= 2 ? '★★ ' : ''}${badgeLoc}</div>`
           : (ownedCount === 1 && !item.sold && !item.banished ? `<div class="offer-tag" style="background:#74C0FC;">${pick('持有 1/3', 'Own 1/3')}</div>` : '')));
@@ -1957,21 +1971,22 @@ function renderAll() {
          </div>`;
 
     const hasBanishBtn = showBanish && !item.sold && !item.banished && state.banishLeft > 0;
-    const nameFontPx = isEn() ? (uName.length >= 11 ? 11.5 : 12.5) : 14;
-    const headerRowHtml = isEn()
-      ? `<div style="padding-right:${hasBanishBtn ? 24 : 0}px;">
-           <div style="font-size:${nameFontPx}px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}${item.star >= 2 ? '★★' : ''}</div>
+    const isCompact5 = state.shop.length >= 5;
+    const nameFontPx = isEn() ? (uName.length >= 11 ? 11.5 : 12.5) : (isCompact5 ? 12.5 : 14);
+    const headerRowHtml = (isEn() || isCompact5)
+      ? `<div style="padding-right:${hasBanishBtn ? 22 : 0}px;">
+           <div style="font-size:${nameFontPx}px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}</div>
            <div style="font-size:9.5px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};margin-top:1px;">${uPan}</div>
          </div>`
       : `<div style="display:flex;align-items:center;gap:5px;padding-right:${hasBanishBtn ? 22 : 0}px;">
-           <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}${item.star >= 2 ? '★★' : ''}</span>
+           <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}</span>
            <span style="font-size:10px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${uPan}</span>
          </div>`;
 
     card.innerHTML = `
       ${topBadgeHtml}
       ${hasBanishBtn ? `<button class="banish-btn" title="${pick('封印驅逐：本局不再出現（不補發新卡）', 'Banish: Remove this unit from the shop pool for this run')}">${pick('封', 'Ban')}</button>` : ''}
-      <div class="shop-thumb"><img src="${getPortraitUrl(def.id)}" alt="${uName}" /><span class="tier-pill" style="background:${tMeta.color}">${tLbl}</span></div>
+      <div class="shop-thumb"><img src="${getPortraitUrl(def.id)}" alt="${uName}" />${item.star >= 2 ? `<span class="shop-star-pill">${'★'.repeat(item.star)}</span>` : ''}<span class="tier-pill" style="background:${tMeta.color}">${tLbl}</span></div>
       <div class="shop-meta">
         <div>
           ${headerRowHtml}
@@ -2075,7 +2090,7 @@ function renderAll() {
 
 function renderConduitSvg() {
   const svg = document.getElementById('conduitSvg');
-  const cellCenter = (i) => i * 114 + 50;
+  const cellCenter = (i) => i * 108 + 48;
   const dimParts = [];
   const activeParts = [];
   const selectedParts = [];
@@ -2102,16 +2117,16 @@ function renderConduitSvg() {
         const oppositeDir = { up: 'down', down: 'up', left: 'right', right: 'left' }[dir];
         const targetDirs = targetSlot ? getRotatedDirs(DATA.unitsById[targetSlot.unitId]?.conduitDirs || [], targetSlot.rot || 0) : [];
         const isMutual = hasTarget && targetDirs.includes(oppositeDir);
-        const laneShift = isMutual ? 15 : 0;
+        const laneShift = isMutual ? 14 : 0;
         const ox = -dr * laneShift;
         const oy = dc * laneShift;
 
-        const baseX = cx + dc * 48 + ox;
-        const baseY = cy + dr * 48 + oy;
-        const tipX = cx + dc * (hasTarget ? 64 : 61) + ox;
-        const tipY = cy + dr * (hasTarget ? 64 : 61) + oy;
-        const px = -dr * (isSelectedSource ? 10 : 8.5);
-        const py = dc * (isSelectedSource ? 10 : 8.5);
+        const baseX = cx + dc * 46 + ox;
+        const baseY = cy + dr * 46 + oy;
+        const tipX = cx + dc * (hasTarget ? 60 : 57) + ox;
+        const tipY = cy + dr * (hasTarget ? 60 : 57) + oy;
+        const px = -dr * (isSelectedSource ? 9.5 : 8);
+        const py = dc * (isSelectedSource ? 9.5 : 8);
         const p1 = `${baseX + px},${baseY + py}`;
         const p2 = `${baseX - px},${baseY - py}`;
         const tip = `${tipX},${tipY}`;
@@ -2133,19 +2148,19 @@ function renderConduitSvg() {
           );
           if (isSelectedSource) {
             selectedParts.push(
-              `<g><circle cx="${tipX}" cy="${tipY}" r="7.5" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${tipX}" y="${tipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
+              `<g><circle cx="${tipX}" cy="${tipY}" r="7" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${tipX}" y="${tipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
             );
           }
         } else {
           // Wasted arrow pointing off-board: dim red dashed warning!
-          const edgeTipX = cx + dc * 56;
-          const edgeTipY = cy + dr * 56;
+          const edgeTipX = cx + dc * 53;
+          const edgeTipY = cy + dr * 53;
           dimParts.push(
             `<polygon points="${baseX + px * 0.72},${baseY + py * 0.72} ${baseX - px * 0.72},${baseY - py * 0.72} ${edgeTipX},${edgeTipY}" fill="#4A2424" fill-opacity="${isSelectedSource ? '0.75' : '0.5'}" stroke="${isSelectedSource ? '#FF6B6B' : '#6B3030'}" stroke-width="2" stroke-dasharray="3 2" stroke-linejoin="round"/>`
           );
           if (isSelectedSource) {
             selectedParts.push(
-              `<g><circle cx="${edgeTipX}" cy="${edgeTipY}" r="7" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${edgeTipX}" y="${edgeTipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
+              `<g><circle cx="${edgeTipX}" cy="${edgeTipY}" r="6.5" fill="#140B0C" stroke="#FF6B6B" stroke-width="1.8"/><text x="${edgeTipX}" y="${edgeTipY + 3.5}" text-anchor="middle" fill="#FF6B6B" font-size="10" font-weight="900">×</text></g>`
             );
           }
         }
@@ -2161,8 +2176,8 @@ function renderConduitSvg() {
       const [dr, dc] = DIR_OFFSETS[dir];
       const nr = r + dr, nc = c + dc;
       if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
-      const sx = cx + dc * 48, sy = cy + dr * 48;
-      const ex = cx + dc * 66, ey = cy + dr * 66;
+      const sx = cx + dc * 46, sy = cy + dr * 46;
+      const ex = cx + dc * 62, ey = cy + dr * 62;
       selectedParts.push(
         `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#38D9A9" stroke-width="5" stroke-linecap="round" class="conduit-flow-line"/>`
       );
@@ -2222,6 +2237,7 @@ function renderConduitSvg() {
 // ============================================================================
 function showTitleScreen() {
   stopBattle();
+  hideToast();
   applyStaticI18n();
   document.getElementById('modalOverlay').classList.remove('show');
   document.getElementById('sandboxBar').classList.remove('show');
@@ -2524,11 +2540,12 @@ function openSideBranchChapter(brRaw) {
   const modal = document.getElementById('modalOverlay');
   const card = document.getElementById('modalCard');
 
+  const titleColor = (br.color === '#7950F2' || br.color === '#6741D9' || br.color === '#845EF7') ? '#D0BFFF' : br.color;
   card.innerHTML = `
     <div style="display:flex;gap:20px;text-align:left;">
       <img src="${getPortraitUrl(br.portrait)}" style="width:200px;height:200px;border-radius:14px;border:4px solid #140B0C;object-fit:cover;flex-shrink:0;" />
       <div style="flex:1;">
-        <div style="font-size:12px;color:${br.color};font-weight:900;">${br.name} · ${chap.title}</div>
+        <div style="font-size:12.5px;color:${titleColor};font-weight:900;">${br.name} · ${chap.title}</div>
         <p style="font-size:13.5px;color:#FFF5EA;line-height:1.65;margin:8px 0 12px;">${chap.dialogue}</p>
         ${(br.choices || []).map((ch, i) => `
           <button class="choice-btn" data-ch="${i}" style="border-color:${br.color};">
@@ -2572,6 +2589,7 @@ function openSideBranchChapter(brRaw) {
 
 // Kingdom-Rush Style Interactive Diorama World Map (1-Click Campaign Hub + Hover Intel!)
 function showCampaignMap(selectedKey = null, bannerNote = '') {
+  hideToast();
   const modal = document.getElementById('modalOverlay');
   const card = document.getElementById('modalCard');
   card.classList.add('wide');
@@ -3317,7 +3335,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
           </div>
           ${formatConduitSummaryHtml(engine.getConduitReport())}
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <button class="btn-chunky" id="btnOk" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 30px;font-size:16px;">${pick('開啟新輪迴（換化身挑戰新流派！）', 'Start New Cycle (Try a New Vessel!)')}</button>
+            <button class="btn-chunky" id="btnQuickRetry" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:12px 24px;font-size:15.5px;">${pick('⚡ 立刻再戰（同化身）', '⚡ Quick Retry (Same Vessel)')}</button>
+            <button class="btn-chunky" id="btnOk" style="background:#5C3A33;color:#FFF5EA;padding:11px 20px;font-size:14px;">${pick('換新化身開局', 'Choose New Vessel')}</button>
             <button class="btn-chunky" id="btnCopyOneLiner" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:10px 16px;font-size:13.5px;">${pick('複製單行戰報', 'Copy 1-Line Report')}</button>
             <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:10px 16px;font-size:13.5px;">${pick('複製數據 (JSON)', 'Copy JSON')}</button>
             ${getFeedbackFormUrl() ? `<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:10px 18px;font-size:13.5px;">${pick('✎ 提供意見', '✎ Give Feedback')}</button>` : ''}
@@ -3325,6 +3344,7 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
         </div>
       `;
       modal.classList.add('show');
+      document.getElementById('btnQuickRetry').onclick = () => { modal.classList.remove('show'); initNewRun(state.avatarId); };
       document.getElementById('btnOk').onclick = () => { modal.classList.remove('show'); showStoryPrologue(); };
       const oneLineBtn = document.getElementById('btnCopyOneLiner');
       if (oneLineBtn) oneLineBtn.onclick = () => copyRunOneLiner('victory', oneLineBtn);
@@ -3382,7 +3402,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
         ${tutJustFinished ? `<p style="color:#38D9A9;font-weight:900;font-size:13px;">${pick('★ 全部系統已解鎖，下一局自由構築！', '★ All systems unlocked—full freedom on your next run!')}</p>` : ''}
         <p style="color:#DFC9B8;font-size:12px;">${consolationNote} ${pick('你的跨局支線進度皆已永久保留。', 'All cross-run Side Rift progress is saved.')}</p>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
-          <button class="btn-chunky" id="btnOk" style="background:#E03131;padding:10px 28px;font-size:15.5px;">${dead ? pick('重燃火種（選擇新化身）', 'Rekindle Ember (New Run)') : pick('返回祭壇整軍', 'Return to Altar')}</button>
+          ${dead ? `<button class="btn-chunky" id="btnQuickRetry" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:10px 24px;font-size:15px;">${pick('⚡ 立刻再戰（同化身）', '⚡ Quick Retry (Same Vessel)')}</button>` : ''}
+          <button class="btn-chunky" id="btnOk" style="background:${dead ? '#5C3A33' : '#E03131'};padding:10px ${dead ? 20 : 28}px;font-size:${dead ? 14 : 15.5}px;">${dead ? pick('換新化身開局', 'Choose New Vessel') : pick('返回祭壇整軍', 'Return to Altar')}</button>
           <button class="btn-chunky" id="btnCopyOneLiner" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:9px 15px;font-size:13px;">${pick('複製單行戰報', 'Copy 1-Line Report')}</button>
           <button class="btn-chunky" id="btnCopyRunData" style="background:#3B251D;border-color:#38D9A9;color:#38D9A9;padding:9px 15px;font-size:13px;">${pick('複製數據 (JSON)', 'Copy JSON')}</button>
           ${getFeedbackFormUrl() ? `<button class="btn-chunky" id="btnResultFeedback" style="background:#2B8A3E;padding:9px 16px;font-size:13px;">${pick('✎ 提供意見', '✎ Give Feedback')}</button>` : ''}
@@ -3390,6 +3411,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       </div>
     `;
     modal.classList.add('show');
+    const qrBtn = document.getElementById('btnQuickRetry');
+    if (qrBtn) qrBtn.onclick = () => { modal.classList.remove('show'); initNewRun(state.avatarId); };
     document.getElementById('btnOk').onclick = () => {
       modal.classList.remove('show');
       if (dead) showStoryPrologue();
@@ -3602,8 +3625,8 @@ if (isPlaytestMode()) {
   const sbBtn = document.getElementById('btnSandbox');
   if (sbBtn) sbBtn.style.display = 'none';
 }
-// Safe right-side inset when embedded on itch.io or in playtest builds so Follow/Collection bar never overlaps Settings/Audio
-if (isPlaytestMode() || (window.self !== window.top)) {
+// Safe right-side inset ONLY when actually embedded inside an iframe (e.g. itch.io Follow/Collection overlay)
+if (window.self !== window.top) {
   const topBar = document.querySelector('.top-bar');
   if (topBar) topBar.classList.add('embed-safe');
 }

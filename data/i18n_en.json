@@ -395,7 +395,7 @@
         { "title": "Underworld Finale · Eternal Pact (Meta 3/3)", "dialogue": "\"The final trial. Break the corrupted hound and the Lord of the Dead shall answer your call forever!\"" }
       ],
       "choices": [
-        { "label": "[Step 2] Slay Elite: Corrupted Cerberus", "sub": "Win for [Helm of Darkness] + ★★ Hades + 16G + Meta Progress!" }
+        { "label": "⚔ Elite Trial: Corrupted Cerberus", "sub": "Win for [Helm of Darkness] + ★★ Hades + 16G + Meta Progress!" }
       ]
     },
     "norse_gleipnir": {
@@ -407,7 +407,7 @@
         { "title": "Norse Finale · Oath of Yggdrasil (Meta 3/3)", "dialogue": "\"The Norns never wove your name. Crush these giants and all of Asgard's fury becomes your spear!\"" }
       ],
       "choices": [
-        { "label": "[Step 2] Crush Elite: Frost Chieftain & Breakers", "sub": "Win for [Draupnir Ring] + [Mjolnir Relic Tile] + 20G!" }
+        { "label": "⚔ Elite Trial: Frost Chieftain & Breakers", "sub": "Win for [Draupnir Ring] + [Mjolnir Relic Tile] + 20G!" }
       ]
     },
     "egypt_duat": {
@@ -492,7 +492,7 @@
     "shopNoGold": "Need {cost}G",
     "shopBanish": "Ban",
     "shopTagSynergy": "Synergy!",
-    "shopTagNear": "Synergy -1",
+    "shopTagNear": "+1 Synergy!",
     "shopTagMerge": "Merge ★!",
     "shopTagRealm": "New Realm",
     "rotateBtn": "Rotate Conduit [R]",

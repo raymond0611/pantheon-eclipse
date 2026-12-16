@@ -1168,9 +1168,11 @@ export class BattleEngine {
     }
 
     // Shield absorption (Boss DreamCollapse breaks shields at 1.5x!)
+    let shieldAbsorbed = 0;
     if (target.shield > 0) {
       const effectiveBreak = Math.round(dmg * shieldBreakMult);
       const absorbed = Math.min(target.shield, effectiveBreak);
+      shieldAbsorbed = absorbed;
       target.shield -= absorbed;
       dmg = Math.max(0, dmg - Math.round(absorbed / shieldBreakMult));
     }
@@ -1202,6 +1204,7 @@ export class BattleEngine {
       type: 'damageText',
       targetUid: target.uid,
       amount: dmg,
+      isBlocked: shieldAbsorbed > 0 && dmg === 0,
       isCrit,
       isDot,
       isExecute: false,
