@@ -1400,10 +1400,11 @@ button, input, select, textarea {
   box-shadow: 0 0 12px rgba(255, 212, 59, 0.65);
 }
 .bench-swap-badge {
-  position: absolute; top: 3px; left: 3px; z-index: 5;
+  position: absolute; bottom: 19px; left: 50%; transform: translateX(-50%); z-index: 5;
   background: #FFD43B; color: #140B0C; border: 1.5px solid #140B0C;
   border-radius: 5px; padding: 1px 4px; font-size: 8.5px; font-weight: 900;
-  line-height: 1.1; pointer-events: none;
+  line-height: 1.15; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.55);
 }
 .targeting-cancel-btn {
   margin-left: 10px; background: #140B0C; color: #FFD43B;

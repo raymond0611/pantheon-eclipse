@@ -477,7 +477,7 @@
     "nextEnemy": "Next: {title}",
     "benchTitle": "Bench (Drag to Swap)",
     "benchUpgradeTitle": "Bench · ▲ Stronger unit ready!",
-    "benchSwapTag": "▲ SWAP",
+    "benchSwapTag": "▲SWAP",
     "fightCta": "BATTLE!",
     "fightCtaSub": "FIGHT [ENTER]",
     "speedBtn": "Speed: {spd}x [X]",

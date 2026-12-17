@@ -2043,7 +2043,7 @@ function renderAll() {
       el.innerHTML = `
         <img class="cell-art" src="${getPortraitUrl(bDef.id)}" alt="${bName}" />
         <div class="cell-scrim"></div>
-        ${isUpgradeSwap ? `<div class="bench-swap-badge">${t('benchSwapTag', {}, '▲ 換上陣')}</div>` : ''}
+        ${isUpgradeSwap ? `<div class="bench-swap-badge">${t('benchSwapTag', {}, '▲上陣')}</div>` : ''}
         ${bSlot.star > 1 ? `<div class="star-tag" style="font-size:9px;top:3px;right:3px;">${'★'.repeat(bSlot.star)}</div>` : ''}
         <div class="cell-label"><div class="cell-name" style="font-size:9.5px;">${bName}${bSlot.engravings?.length ? '✦' : ''}</div></div>
       `;
