@@ -35,9 +35,9 @@
     "isElite": false,
     "banter": "霜巨統領揮動冰晶重鎚震碎彩虹橋：「連阿薩神族都倒下了，憑你這具空殼也想北上？」",
     "enemies": [
-      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "hp": 2920, "atk": 54, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "hp": 2740, "atk": 51, "atkSpeed": 0.89, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "hp": 2080, "atk": 47, "atkSpeed": 0.93, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "hp": 2920, "atk": 56, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "hp": 2740, "atk": 53, "atkSpeed": 0.89, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "hp": 2080, "atk": 49, "atkSpeed": 0.93, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
     ]
   },
   {

@@ -84,7 +84,9 @@ const AVATARS = [
 ];
 
 const QUEST_STORAGE_KEY = 'pantheon_eclipse_side_quests_v2';
-const TUT_STORAGE_KEY = 'tutorial_completed';
+const TUT_STORAGE_KEY = 'pe_tutorial_completed_v1';
+const LEGACY_TUT_STORAGE_KEY = 'tutorial_completed';
+const META_STORAGE_KEY = 'pe_meta_stats_v1';
 const RUN_SAVE_KEY = 'pantheon_eclipse_active_run_v1';
 const PREFS_STORAGE_KEY = 'pe_game_prefs_v1';
 const BENCH_SIZE = 5;
@@ -349,7 +351,7 @@ async function copyRunOneLiner(outcome, btnEl = null) {
 let cellDeltaTimer = null;
 
 function isTutorialCompleted() {
-  try { return localStorage.getItem(TUT_STORAGE_KEY) === '1'; }
+  try { return localStorage.getItem(TUT_STORAGE_KEY) === '1' || localStorage.getItem(LEGACY_TUT_STORAGE_KEY) === '1'; }
   catch { return false; }
 }
 function isTutRunActive() {
@@ -373,12 +375,51 @@ function markTutorialCompleted(announce = false, skipped = false) {
   renderAll();
 }
 function resetTutorialState() {
-  try { localStorage.removeItem(TUT_STORAGE_KEY); } catch {}
+  try {
+    localStorage.removeItem(TUT_STORAGE_KEY);
+    localStorage.removeItem(LEGACY_TUT_STORAGE_KEY);
+  } catch {}
   state.tutStep = 'buy';
   state.tutAutoDeployedCell = null;
   state.tutUnlockHint = null;
   state.tutWave2GoalAck = false;
   state.tutAnnounced = new Set();
+}
+
+// v0.7: Lightweight Cross-Run Meta Progress (Codex Collection + Cthulhu Slain + Endings Unlocked)
+function loadMetaStats() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(META_STORAGE_KEY) || '{}');
+    return {
+      cthulhuKills: Number(raw.cthulhuKills) || 0,
+      endings: Array.isArray(raw.endings) ? raw.endings : [],
+      discovered: Array.isArray(raw.discovered) ? raw.discovered : [],
+    };
+  } catch {
+    return { cthulhuKills: 0, endings: [], discovered: [] };
+  }
+}
+function saveMetaStats(m) {
+  try { localStorage.setItem(META_STORAGE_KEY, JSON.stringify(m)); } catch {}
+}
+function recordDiscoveredUnits(unitIds = []) {
+  if (!unitIds.length) return;
+  const m = loadMetaStats();
+  const set = new Set(m.discovered);
+  let changed = false;
+  for (const id of unitIds) {
+    if (id && !set.has(id)) { set.add(id); changed = true; }
+  }
+  if (changed) {
+    m.discovered = Array.from(set);
+    saveMetaStats(m);
+  }
+}
+function recordRunVictoryMeta(endingKey) {
+  const m = loadMetaStats();
+  m.cthulhuKills += 1;
+  if (endingKey && !m.endings.includes(endingKey)) m.endings.push(endingKey);
+  saveMetaStats(m);
 }
 function triggerUnlockHintOnce(key, tag, text) {
   if (!isTutRunActive() || state.tutAnnounced.has(key)) return;
@@ -617,6 +658,7 @@ function stopBattle() {
   battleTutState = null;
   setBattleTutPill('');
   renderer.reset();
+  sfx.setBgmMode?.('prep');
   document.getElementById('battleOverlay').classList.remove('show');
 }
 
@@ -686,6 +728,7 @@ function initNewRun(avatarId = state.avatarId) {
   state.grid[2][1] = { unitId: av.starter[0], star: 1, rot: 0, engravings: [] };
   state.grid[1][2] = { unitId: av.starter[1], star: 1, rot: 0, engravings: [] };
   state.grid[2][2] = { unitId: av.starter[2], star: 1, rot: 0, engravings: [] };
+  recordDiscoveredUnits(av.starter);
   state.selectedCell = [2, 1];
   state.tutStep = isTutRunActive() ? 'buy' : 'done';
   state.tutAutoDeployedCell = null;
@@ -1020,27 +1063,29 @@ function handleTargetingClick(targetSlot) {
 // v0.6 UX Helpers: Short Conduit Stat Tag, Smart Auto-Facing, & Tutorial Step-3 Unit Picker
 const VISIBLE_STAT_CONDUIT_KEYS = ['corruptionScale', 'flatHp', 'shield', 'atkSpeedPct', 'atkPct'];
 
-function formatShortConduitTag(def) {
+function formatShortConduitTag(def, mult = 1) {
   const b = def?.conduitBonus || {};
+  const m = Math.max(1, Number(mult) || 1);
   const parts = [];
-  if (b.atkPct) parts.push(pick(`攻+${Math.round(b.atkPct * 100)}%`, `ATK+${Math.round(b.atkPct * 100)}%`));
-  if (b.corruptionScale) parts.push(pick(`侵蝕攻+${Math.round(b.corruptionScale * 100)}%`, `ATK+${Math.round(b.corruptionScale * 100)}%`));
-  if (b.flatHp) parts.push(pick(`血+${b.flatHp}`, `HP+${b.flatHp}`));
-  if (b.shield) parts.push(pick(`盾+${b.shield}`, `SHD+${b.shield}`));
-  if (b.atkSpeedPct) parts.push(pick(`速+${Math.round(b.atkSpeedPct * 100)}%`, `SPD+${Math.round(b.atkSpeedPct * 100)}%`));
-  if (b.critChance) parts.push(pick(`暴+${Math.round(b.critChance * 100)}%`, `CRIT+${Math.round(b.critChance * 100)}%`));
-  if (b.lifesteal) parts.push(pick(`吸血+${Math.round(b.lifesteal * 100)}%`, `LEECH+${Math.round(b.lifesteal * 100)}%`));
-  if (b.bonusPoison) parts.push(pick(`劇毒+${b.bonusPoison}`, `PSN+${b.bonusPoison}`));
-  if (b.bonusBurn) parts.push(pick(`灼燒+${b.bonusBurn}`, `BURN+${b.bonusBurn}`));
-  if (b.bonusChain) parts.push(pick(`雷鏈+${b.bonusChain}`, `CHAIN+${b.bonusChain}`));
+  if (b.atkPct) parts.push(pick(`攻+${Math.round(b.atkPct * m * 100)}%`, `ATK+${Math.round(b.atkPct * m * 100)}%`));
+  if (b.corruptionScale) parts.push(pick(`侵蝕攻+${Math.round(b.corruptionScale * m * 100)}%`, `ATK+${Math.round(b.corruptionScale * m * 100)}%`));
+  if (b.flatHp) parts.push(pick(`血+${Math.round(b.flatHp * m)}`, `HP+${Math.round(b.flatHp * m)}`));
+  if (b.shield) parts.push(pick(`盾+${Math.round(b.shield * m)}`, `SHD+${Math.round(b.shield * m)}`));
+  if (b.atkSpeedPct) parts.push(pick(`速+${Math.round(b.atkSpeedPct * m * 100)}%`, `SPD+${Math.round(b.atkSpeedPct * m * 100)}%`));
+  if (b.critChance) parts.push(pick(`暴+${Math.round(b.critChance * m * 100)}%`, `CRIT+${Math.round(b.critChance * m * 100)}%`));
+  if (b.lifesteal) parts.push(pick(`吸血+${Math.round(b.lifesteal * m * 100)}%`, `LEECH+${Math.round(b.lifesteal * m * 100)}%`));
+  if (b.bonusPoison) parts.push(pick(`劇毒+${Math.round(b.bonusPoison * m)}`, `PSN+${Math.round(b.bonusPoison * m)}`));
+  if (b.bonusBurn) parts.push(pick(`灼燒+${Math.round(b.bonusBurn * m)}`, `BURN+${Math.round(b.bonusBurn * m)}`));
+  if (b.bonusChain) parts.push(pick(`雷鏈+${Math.round(b.bonusChain * m)}`, `CHAIN+${Math.round(b.bonusChain * m)}`));
   if (b.frostSlow) parts.push(pick('冰緩', 'FROST'));
   if (b.zodiacHaste) parts.push(pick('星象加速', 'ZODIAC+'));
   if (b.onCritTeamShield) parts.push(pick('暴擊全盾', 'CRIT SHD'));
   if (b.onCritBurn) parts.push(pick('暴擊灼燒', 'CRIT BURN'));
-  if (b.onKillAtk) parts.push(pick(`斬殺攻+${b.onKillAtk}`, `KILL ATK+`));
-  if (b.executeBonusPct) parts.push(pick(`斬殺+${Math.round(b.executeBonusPct * 100)}%`, `EXEC+${Math.round(b.executeBonusPct * 100)}%`));
+  if (b.onKillAtk) parts.push(pick(`斬殺攻+${Math.round(b.onKillAtk * m)}`, `KILL ATK+`));
+  if (b.executeBonusPct) parts.push(pick(`斬殺+${Math.round(b.executeBonusPct * m * 100)}%`, `EXEC+${Math.round(b.executeBonusPct * m * 100)}%`));
   if (b.onKillResetCd) parts.push(pick('擊殺回能', 'KILL CD'));
-  return parts.slice(0, 2).join(' ') || pick('導流', 'BUFF');
+  const base = parts.slice(0, 2).join(' ') || pick('導流', 'BUFF');
+  return m > 1.01 ? `${base} (×${m.toFixed(1)})` : base;
 }
 
 function pickBestAutoRotation(r, c, def) {
@@ -1145,6 +1190,7 @@ function buyShopSlot(idx) {
   state.gold -= price;
   item.sold = true;
   sfx.playCoin();
+  recordDiscoveredUnits([def.id]);
 
   const autoRot = emptyCell ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
   const newObj = { unitId: def.id, star: item.star || 1, rot: autoRot, engravings: [] };
@@ -1611,7 +1657,10 @@ function renderAll() {
   banishEl.style.display = showBanish ? 'inline' : 'none';
   banishEl.textContent = t('banishBadge', { n: state.banishLeft }, `封印：${state.banishLeft}次`);
   document.getElementById('streakBadge').textContent = t('streakBadge', { n: state.winStreak }, `連勝 ${state.winStreak}`);
-  document.getElementById('nextEnemyPreview').textContent = t('nextEnemy', { title: curWave.title }, `下戰：${curWave.title}`);
+  const nextEnemyEl = document.getElementById('nextEnemyPreview');
+  const nextEnemyTxt = t('nextEnemy', { title: curWave.title }, `下戰：${curWave.title}`);
+  nextEnemyEl.textContent = nextEnemyTxt;
+  nextEnemyEl.title = `${nextEnemyTxt} (${curWave.act || ''})`;
 
   // Upgrade Altar Button
   const upBtn = document.getElementById('btnUpgradeAltar');
@@ -1870,7 +1919,11 @@ function renderAll() {
       ? `<div style="margin-top:4px;color:#74C0FC;font-size:11px;"><b>${pick('神脈格加成：', 'Leyline Tile: ')}</b>${locTerrain(comp.breakdown.tileType, TERRAIN_META[comp.breakdown.tileType]).desc}</div>`
       : '';
 
-    const shortConduit = formatShortConduitTag(def);
+    const conduitMult = comp.conduitMult || (1 + (selSlot.star - 1) * 0.30);
+    const shortConduit = formatShortConduitTag(def, conduitMult);
+    const shieldCapNote = comp.breakdown?.shieldCapped
+      ? `<span style="font-size:10px;color:#A5D8FF;" title="${pick('開戰護盾上限為最大生命的 78%', 'Starting Shield is capped at 78% Max HP')}">(${pick('上限', 'cap')})</span>`
+      : '';
     const loreText = pick(`「${locUnitLore(def)}」`, `"${locUnitLore(def)}"`);
     const showLoreCard = state.waveIndex >= 1;
     insp.innerHTML = `
@@ -1890,7 +1943,7 @@ function renderAll() {
         <span style="color:#FFD43B">${UI_ICONS.atk(13)} ${comp.atk}${bonusAtkHtml}</span>
         <span style="color:#FF8787">${UI_ICONS.hp(13)} ${comp.maxHp}</span>
         <span style="color:#66D9E8">${UI_ICONS.spd(13)} ${comp.atkSpeed}</span>
-        ${comp.shield > 0 ? `<span style="color:#74C0FC">${UI_ICONS.shield(13)} ${comp.shield}</span>` : ''}
+        ${comp.shield > 0 ? `<span style="color:#74C0FC">${UI_ICONS.shield(13)} ${comp.shield}${shieldCapNote}</span>` : ''}
       </div>
       <div class="info-card">
         <div style="color:#38D9A9;font-weight:900;margin-bottom:2px;">${t('abilityHeader', {}, '神明固有技能')}</div>
@@ -2209,7 +2262,11 @@ function renderConduitSvg() {
         if (!inB || isCellLocked(nr, nc, state.altarLevel)) wastedCnt++;
         else if (state.grid[nr][nc]) linkedNames.push(locUnitName(DATA.unitsById[state.grid[nr][nc].unitId]));
       }
-      const tag = formatShortConduitTag(def);
+      const selSlotObj = state.grid[sr]?.[sc];
+      const boardSnap = getCurrentBoardState();
+      const compUnit = boardSnap.computedUnits.find(u => u.r === sr && u.c === sc);
+      const mult = compUnit?.conduitMult || (selSlotObj ? (1 + ((selSlotObj.star || 1) - 1) * 0.30) * (state.altarTiles[`${sr},${sc}`] === 'nexus' ? 1.5 : 1.0) : 1);
+      const tag = formatShortConduitTag(def, mult);
       const uName = locUnitName(def);
       if (linkedNames.length > 0) {
         bar.className = 'altar-conduit-bar linked';
@@ -2252,6 +2309,21 @@ function showTitleScreen() {
   if (skipBtn) skipBtn.style.display = isTutRunActive() ? 'block' : 'none';
   const fbBtn = document.getElementById('btnTitleFeedback');
   if (fbBtn) fbBtn.style.display = getFeedbackFormUrl() ? 'block' : 'none';
+  const metaEl = document.getElementById('titleMetaStrip');
+  if (metaEl) {
+    const meta = loadMetaStats();
+    const totalUnits = DATA.units.length || 26;
+    if (meta.discovered.length > 0 || meta.cthulhuKills > 0) {
+      metaEl.innerHTML = `
+        <span class="title-meta-pill">${pick(`❖ 圖鑑收集 ${meta.discovered.length}/${totalUnits}`, `❖ Codex ${meta.discovered.length}/${totalUnits}`)}</span>
+        ${meta.cthulhuKills > 0 ? `<span class="title-meta-pill gold">${pick(`★ 逆弒克蘇魯 ×${meta.cthulhuKills}`, `★ Cthulhu Slain ×${meta.cthulhuKills}`)}</span>` : ''}
+        ${meta.endings.length > 0 ? `<span class="title-meta-pill gold">${pick(`✦ 結局解鎖 ${meta.endings.length}/3`, `✦ Endings ${meta.endings.length}/3`)}</span>` : ''}
+      `;
+      metaEl.classList.add('show');
+    } else {
+      metaEl.classList.remove('show');
+    }
+  }
   document.getElementById('titleScreen').classList.add('show');
   renderTutGuideBar();
 }
@@ -3142,6 +3214,7 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
 
   document.getElementById('battleOverlay').classList.add('show');
   document.getElementById('bossBanterBar').textContent = banterLine;
+  sfx.setBgmMode?.(waveDef.isBoss ? 'boss' : 'battle');
   updateBattleHud(engine, true);
 
   let lastTs = performance.now();
@@ -3294,6 +3367,8 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       const tutJustFinished = isTutRunActive();
       if (tutJustFinished) markTutorialCompleted(false);
       const mvp = [...engine.allies].filter(a => !a.def.isRelicTile).sort((a, b) => b.damageDealt - a.damageDealt)[0];
+      const endingKey = state.corruption >= 70 ? 'madness' : (state.corruption <= 30 ? 'clarity' : 'arbiter');
+      recordRunVictoryMeta(endingKey);
       const ending = state.corruption >= 70
         ? {
             tag: pick('深淵狂化結局', 'ABYSSAL MADNESS ENDING'),

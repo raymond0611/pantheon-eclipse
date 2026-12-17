@@ -1,10 +1,11 @@
-// 60fps Canvas2D Real-Time Battle Renderer v0.6
+// 60fps Canvas2D Real-Time Battle Renderer v0.7.0
 // Commercial-Grade Mythic Combat Presentation:
 // - 4 Illustrated Biome Arena Backdrops (Olympus / Asgard Bifrost / Duat Temple / Sunken R'lyeh)
 // - True Melee vs. Ranged Combat Acting (4-phase Dash-Lunge-Slash + Afterimages + Knockback Recoil)
 // - Hades-Style 3-Layer Thick-Ink Slash Arcs + Curated Kenney CC0 High-Res VFX Textures
 // - pixelfx-Inspired Hitstop Director + Directional Damped-Spring Screen Shake
 // - 4-Layer Spell Cadence for [SPACE] Herald Snap & Boss Casts (Zero Screen-Blocking Clutter!)
+// - Staggered Floating Combat Text, Heal/Shield/Shatter VFX, Synchronized Organic Audio, A+B Typography
 
 import { getPortraitImage } from '../assets/portraits.js';
 import { pick, locUnitName } from '../engine/i18n.js';
@@ -14,6 +15,17 @@ import {
   resolvePalette,
   getTintedTexture,
 } from './vfxEngine.js';
+
+const FONT_UI = '"Fredoka", "Chocolate Classical Sans", "Noto Sans TC", sans-serif';
+const FONT_DISPLAY = '"Cinzel", "Noto Serif TC", Georgia, serif';
+const POPUP_OFFSETS = [
+  [0, 0],
+  [-22, -16],
+  [22, -14],
+  [-18, -30],
+  [20, -28],
+  [0, -38],
+];
 
 const ARENA_BG_PATHS = {
   greek: './assets/bg/arena_greek.jpg',
@@ -220,21 +232,18 @@ export class BattleCanvasRenderer {
 
   reset() {
     this.vfx.reset();
-    this.particles = [];
     this.bolts = [];
     this.projectiles = [];
-    this.slashes = [];
     this.popups = [];
-    this.bursts = [];
     this.afterimages = [];
+    this.popupSlots = new Map(); // Per-targetUid ring counter for clean staggered floating text!
     this.unitAnim = new Map(); // Per-unit 4-phase melee lunge, cast pose, recoil spring, hit-flash!
     this.hpTrails = new Map(); // Task 005: Delayed white hit-trail per unit uid!
     this.zodiacBanner = null; // Sleek top-center non-blocking Zodiac activation banner!
     this.zodiacStarMap = null; // Ethereal background constellation star-chart in center sky!
     this.screenFlash = 0;
     this.screenFlashColor = '#FFD43B';
-    this.hitstop = 0;
-    this.shake = 0;
+    this._sfx = null;
     this.camZoom = 1.0;
     this.targetZoom = 1.0;
     this.camX = this.canvas.width * 0.5;
@@ -245,6 +254,13 @@ export class BattleCanvasRenderer {
     this.slowMoTimer = 0;
     this.unitCoords = new Map();
     this.unitBaseCoords = new Map();
+  }
+
+  _nextPopupOffset(uid) {
+    const key = uid || '__global__';
+    const idx = this.popupSlots.get(key) || 0;
+    this.popupSlots.set(key, (idx + 1) % POPUP_OFFSETS.length);
+    return POPUP_OFFSETS[idx];
   }
 
   _getAnim(uid) {
@@ -324,6 +340,9 @@ export class BattleCanvasRenderer {
     if (!lunge || lunge.impactFired) return;
     lunge.impactFired = true;
 
+    // Synchronized organic melee slash audio right at exact blade impact frame!
+    this._sfx?.playSlash?.(lunge.slashStyle || lunge.slashVariant || 'sword', lunge.isCrit);
+
     const pal = resolvePalette(lunge.paletteKey);
     const dx = lunge.targetX - lunge.startX;
     const dy = lunge.targetY - lunge.startY;
@@ -376,6 +395,8 @@ export class BattleCanvasRenderer {
   }
 
   ingestFx(fxList, engine, sfx) {
+    if (sfx) this._sfx = sfx;
+
     // Pre-scan batch so melee attackArc knows if its matching hit was a crit / execute,
     // and damageText knows to align its popup timing with the melee blade impact!
     const critByTarget = new Map();
@@ -526,11 +547,12 @@ export class BattleCanvasRenderer {
           });
         }
       } else if (fx.type === 'unitDeath') {
+        const deadUnit = this._findUnit(engine, fx.uid);
+        const isBoss = !!deadUnit?.isBossUnit;
+        sfx?.playDeath?.(isBoss);
         const p = this.unitBaseCoords.get(fx.uid) || this.unitCoords.get(fx.uid);
         if (p) {
           const pal = fx.side === 'player' ? resolvePalette('war') : resolvePalette('cthulhu');
-          const deadUnit = this._findUnit(engine, fx.uid);
-          const isBoss = !!deadUnit?.isBossUnit;
           this.vfx.spawnSpellBurst({
             x: p.x,
             y: p.y,
@@ -543,6 +565,74 @@ export class BattleCanvasRenderer {
             hitstopMs: isBoss ? 55 : (fx.side === 'enemy' ? 35 : 0),
             shake: isBoss ? 11 : 4.5,
           });
+        }
+      } else if (fx.type === 'healText') {
+        sfx?.playHeal?.();
+        const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
+        const amt = Math.round(fx.amount || 0);
+        if (p && amt > 0) {
+          const [ox, oy] = this._nextPopupOffset(fx.targetUid);
+          this.vfx.spawnHealSparkles(p.x, p.y, 3);
+          pushCapped(this.popups, {
+            x: p.x + ox,
+            y: Math.max(26, p.y - 34 + oy),
+            vy: -38,
+            text: `+${amt}`,
+            fontSize: amt >= 180 ? 18 : 15,
+            isCrit: false,
+            isDot: false,
+            color: '#51CF66',
+            delay: 0,
+            life: 0.78,
+            maxLife: 0.78,
+          }, 28);
+        }
+      } else if (fx.type === 'shieldGain') {
+        const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
+        if (p) {
+          const [ox, oy] = this._nextPopupOffset(fx.targetUid);
+          this.vfx.spawnShieldRing(p.x, p.y, {
+            color: '#74C0FC',
+            sizeStart: 30,
+            sizeEnd: 86,
+            alpha: 0.68,
+            life: 0.34,
+            layer: 'fg',
+          });
+          this.vfx.spawnTextureEffect({
+            texture: 'star_07',
+            x: p.x + 14,
+            y: p.y - 16,
+            color: '#A5D8FF',
+            sizeStart: 12,
+            sizeEnd: 30,
+            rotation: Math.random() * Math.PI,
+            rotSpeed: 2.2,
+            alpha: 0.72,
+            life: 0.24,
+            blend: 'lighter',
+            layer: 'fg',
+          });
+          pushCapped(this.popups, {
+            x: p.x + ox,
+            y: Math.max(26, p.y - 34 + oy),
+            vy: -28,
+            text: '+SHD',
+            fontSize: 11.5,
+            isCrit: false,
+            isDot: true,
+            color: '#A5D8FF',
+            delay: 0,
+            life: 0.58,
+            maxLife: 0.58,
+          }, 28);
+        }
+      } else if (fx.type === 'shieldBreak') {
+        sfx?.playShieldBreak?.();
+        const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
+        if (p) {
+          this.vfx.spawnShieldShatter(p.x, p.y, 8);
+          this.vfx.addShake(2.8, 0, 0);
         }
       } else if (fx.type === 'lightningArc') {
         const a = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from);
@@ -607,6 +697,7 @@ export class BattleCanvasRenderer {
             targetY: b.y,
             targetUid: fx.to,
             slashVariant: profile.slash || 'sword',
+            slashStyle: profile.slash || 'sword',
             paletteKey: profile.palette || el,
             heavy: !!profile.heavy || (el === 'war' && isCrit),
             isCrit,
@@ -761,9 +852,10 @@ export class BattleCanvasRenderer {
             : fx.isCrit ? (amt >= 220 ? 28 : amt >= 110 ? 25 : 22)
             : (amt >= 220 ? 22 : amt >= 110 ? 19 : amt >= 55 ? 16.5 : 14.5);
           const popupLife = isBlocked ? 0.62 : (fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78));
+          const [ox, oy] = this._nextPopupOffset(fx.targetUid);
           pushCapped(this.popups, {
-            x: p.x + (Math.random() - 0.5) * 30,
-            y: Math.max(28, p.y - 34),
+            x: p.x + ox,
+            y: Math.max(26, p.y - 34 + oy),
             vy: isBlocked ? -34 : (fx.isCrit ? -68 : (fx.isDot ? -26 : -44)),
             text,
             fontSize,
@@ -774,7 +866,11 @@ export class BattleCanvasRenderer {
             life: popupLife,
             maxLife: popupLife,
           }, 28);
-          if (sfx && !fx.isDot && fx.amount > 0) sfx.playHit(fx.combo || 1, fx.isCrit);
+          if (isBlocked) {
+            sfx?.playBlock?.();
+          } else if (!fx.isDot && !fx.isDodge && fx.amount > 0 && meleeDelay === 0) {
+            sfx?.playHit?.(fx.combo || 1, fx.isCrit);
+          }
         }
       } else if (fx.type === 'snapBurst') {
         // [SPACE] SOLAR SUPERNOVA / HERALD SNAP — 4-Layer Dark-Mythic Cadence!
@@ -792,7 +888,7 @@ export class BattleCanvasRenderer {
         this.screenFlash = 0.30;
         this.screenFlashColor = snapPal.primary;
 
-        // Center-arena 4-layer cadence (rotating magic circle -> shockwave -> 55ms hitstop -> ember storm)
+        // Center-arena 4-layer cadence (rotating magic circle -> wide 0.62s sweeping shockwave -> 55ms hitstop -> ember storm)
         this.vfx.spawnSpellBurst({
           x: this.canvas.width * 0.52,
           y: this.canvas.height * 0.50,
@@ -804,7 +900,41 @@ export class BattleCanvasRenderer {
           emberCount: 18,
           hitstopMs: 55,
           shake: 11,
+          ringLife: 0.62,
+          ringScale: 3.1,
         });
+
+        // Secondary sweeping shockwave echo across the enemy half
+        this.vfx.spawnTextureEffect({
+          texture: 'circle_02',
+          x: this.canvas.width * 0.56,
+          y: this.canvas.height * 0.50,
+          color: snapPal.primary,
+          sizeStart: 95,
+          sizeEnd: 690,
+          alpha: 0.62,
+          life: 0.58,
+          delay: 0.08,
+          blend: 'lighter',
+          layer: 'bg',
+        });
+
+        // Golden ally shield-flash rings when Prometheus (solar) or Ma'at (order) grants team shields!
+        if (fx.style === 'solar' || fx.style === 'order') {
+          for (const ally of engine.allies.filter(a => a.alive && !a.def?.isRelicTile)) {
+            const ap = this.unitBaseCoords.get(ally.uid) || this.unitCoords.get(ally.uid);
+            if (!ap) continue;
+            this.vfx.spawnShieldRing(ap.x, ap.y, {
+              color: '#FFD43B',
+              sizeStart: 28,
+              sizeEnd: 96,
+              alpha: 0.82,
+              life: 0.44,
+              delay: 0.05,
+              layer: 'fg',
+            });
+          }
+        }
 
         for (const e of engine.enemies.filter(x => x.alive)) {
           const ep = this.unitBaseCoords.get(e.uid) || this.unitCoords.get(e.uid);
@@ -991,12 +1121,7 @@ export class BattleCanvasRenderer {
   }
 
   render(engine, rawDt) {
-    // Sync legacy hitstop field + vfxEngine hitstop director
-    if (this.hitstop > 0) {
-      this.hitstop = Math.max(0, this.hitstop - rawDt);
-    }
-    const vfxFrozen = this.vfx.stepHitstop(rawDt);
-    const frozen = this.hitstop > 0 || vfxFrozen;
+    const frozen = this.vfx.stepHitstop(rawDt);
 
     if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
     const dt = frozen ? 0 : rawDt * this.getTimeScale();
@@ -1021,11 +1146,10 @@ export class BattleCanvasRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
 
-    // Directional damped-spring screen shake (merged with any legacy this.shake)
-    this.shake = Math.max(0, this.shake - rawDt * 32);
+    // Directional damped-spring screen shake
     const shakeOff = this.vfx.updateShake(rawDt);
-    const sx = shakeOff.x + (this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0);
-    const sy = shakeOff.y + (this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0);
+    const sx = shakeOff.x;
+    const sy = shakeOff.y;
 
     ctx.save();
     ctx.clearRect(0, 0, w, h);
@@ -1135,24 +1259,6 @@ export class BattleCanvasRenderer {
     // Background VFX Layer (Ground Magic Runes & Shockwave Rings drawn BEHIND units!)
     this.vfx.renderBackground(ctx);
 
-    // Legacy Soft Radial Energy Bursts (if any)
-    for (let i = this.bursts.length - 1; i >= 0; i--) {
-      const b = this.bursts[i];
-      b.life -= dt;
-      if (b.life <= 0) { this.bursts.splice(i, 1); continue; }
-      const prog = 1 - b.life / b.maxLife;
-      const rad = 14 + (b.maxR - 14) * prog;
-      const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, rad);
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.65, b.color);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.save();
-      ctx.globalAlpha = (1 - prog) * 0.45;
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(b.x, b.y, rad, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-
     // 1.8 Crisp Portrait Motion-Trail Ghosts during Melee Dashes (drawn behind active units)
     for (const ai of this.afterimages) {
       const ratio = Math.max(0, Math.min(1, ai.life / ai.maxLife));
@@ -1252,7 +1358,7 @@ export class BattleCanvasRenderer {
         roundRect(ctx, tx - 2, ty - 2, tw + 4, th + 4, 5); ctx.fill();
         ctx.fillStyle = '#E03131';
         roundRect(ctx, tx, ty, tw * Math.max(0.05, prog), th, 3); ctx.fill();
-        ctx.font = '900 10px "Noto Sans TC", sans-serif';
+        ctx.font = `900 10.5px ${FONT_DISPLAY}`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = '#FFF5EA';
         ctx.fillText(pick(
@@ -1278,7 +1384,7 @@ export class BattleCanvasRenderer {
       if (badges.length > 0) {
         let bxOff = base.x - size / 2 + 2;
         const byTop = base.y - size / 2 + 3;
-        ctx.font = '900 9px "Noto Sans TC", sans-serif';
+        ctx.font = `800 9px ${FONT_UI}`;
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
         for (const b of badges.slice(0, 3)) {
           const bw2 = ctx.measureText(b.txt).width + 6;
@@ -1339,7 +1445,7 @@ export class BattleCanvasRenderer {
 
       const fmtHp = (v) => v >= 10000 ? `${(v / 1000).toFixed(1)}k` : `${Math.ceil(v)}`;
       const hpStr = u.shield > 0 ? `${fmtHp(u.hp)}/${fmtHp(u.maxHp)} +${Math.ceil(u.shield)}` : `${fmtHp(u.hp)}/${fmtHp(u.maxHp)}`;
-      ctx.font = u.isBossUnit ? '900 11px "Noto Sans TC", sans-serif' : '900 9.5px "Noto Sans TC", sans-serif';
+      ctx.font = u.isBossUnit ? `800 11px ${FONT_UI}` : `800 9.5px ${FONT_UI}`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3;
       ctx.strokeText(hpStr, base.x, by + bh * 0.5 + 0.5);
@@ -1347,7 +1453,7 @@ export class BattleCanvasRenderer {
       ctx.fillText(hpStr, base.x, by + bh * 0.5 + 0.5);
 
       ctx.textBaseline = 'alphabetic';
-      ctx.font = '900 11px "Noto Sans TC", sans-serif';
+      ctx.font = `800 11px ${FONT_UI}`;
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3.5;
       const starTxt = (u.side === 'player' && u.star > 1) ? ` ${'★'.repeat(u.star)}` : '';
       const label = u.side === 'player' ? `${locUnitName(u.def)}${starTxt}` : u.name;
@@ -1525,26 +1631,7 @@ export class BattleCanvasRenderer {
     // 5. Foreground VFX Engine Layer (Hades Thick-Ink Slash Arcs + Kenney Impacts + Sparks + Flipbooks!)
     this.vfx.renderForeground(ctx);
 
-    // 6. Legacy Particles (if any)
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= dt;
-      if (p.life <= 0) { this.particles.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      ctx.save();
-      ctx.globalAlpha = p.life / p.maxLife;
-      ctx.fillStyle = p.color;
-      if (p.shape === 'diamond') {
-        ctx.translate(p.x, p.y);
-        ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-p.r, -p.r, p.r * 2, p.r * 2);
-      } else {
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // 7. Floating Damage Numbers (synchronized with melee blade impact!)
+    // 6. Floating Combat Popups (staggered per target & synchronized with melee blade impact!)
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       if (pop.delay > 0) {
@@ -1562,7 +1649,7 @@ export class BattleCanvasRenderer {
       ctx.translate(pop.x, pop.y);
       ctx.scale(popScale, popScale);
       const fs = pop.fontSize || (pop.isCrit ? 22 : pop.isDot ? 12 : 15);
-      ctx.font = `${pop.isCrit ? 900 : 800} ${fs}px "Noto Sans TC", sans-serif`;
+      ctx.font = pop.isCrit ? `900 ${fs}px ${FONT_DISPLAY}` : `800 ${fs}px ${FONT_UI}`;
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#140B0C';
       ctx.lineWidth = pop.isCrit ? 5 : (pop.isDot ? 2.8 : 4);
@@ -1574,11 +1661,37 @@ export class BattleCanvasRenderer {
 
     ctx.restore();
 
+    // Soft 4-edge Madness vignette gradient (>=70% Corruption) — cleanly respects canvas border-radius: 16px!
     if (engine.corruption >= 70) {
-      const pulse = 0.24 + Math.sin(engine.time * 5) * 0.08;
-      ctx.strokeStyle = `rgba(32, 201, 151, ${pulse})`;
-      ctx.lineWidth = 14;
-      ctx.strokeRect(7, 7, w - 14, h - 14);
+      const pulse = 0.28 + Math.sin(engine.time * 5) * 0.09;
+      const edge = 44;
+      const outer = `rgba(32, 201, 151, ${pulse.toFixed(3)})`;
+      const inner = 'rgba(32, 201, 151, 0)';
+      ctx.save();
+      const gTop = ctx.createLinearGradient(0, 0, 0, edge);
+      gTop.addColorStop(0, outer);
+      gTop.addColorStop(1, inner);
+      ctx.fillStyle = gTop;
+      ctx.fillRect(0, 0, w, edge);
+
+      const gBot = ctx.createLinearGradient(0, h, 0, h - edge);
+      gBot.addColorStop(0, outer);
+      gBot.addColorStop(1, inner);
+      ctx.fillStyle = gBot;
+      ctx.fillRect(0, h - edge, w, edge);
+
+      const gLeft = ctx.createLinearGradient(0, 0, edge, 0);
+      gLeft.addColorStop(0, outer);
+      gLeft.addColorStop(1, inner);
+      ctx.fillStyle = gLeft;
+      ctx.fillRect(0, 0, edge, h);
+
+      const gRight = ctx.createLinearGradient(w, 0, w - edge, 0);
+      gRight.addColorStop(0, outer);
+      gRight.addColorStop(1, inner);
+      ctx.fillStyle = gRight;
+      ctx.fillRect(w - edge, 0, edge, h);
+      ctx.restore();
     }
 
     if (this.screenFlash > 0) {
@@ -1605,7 +1718,7 @@ export class BattleCanvasRenderer {
         const label = pick(`✦ ${zb.name}發動 · ${zb.effect}`, `✦ ${zb.name} · ${zb.effect}`);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.font = '900 14.5px "Noto Sans TC", sans-serif';
+        ctx.font = `900 14.5px ${FONT_DISPLAY}`;
         const tw = Math.min(w - 60, ctx.measureText(label).width + 44);
         const bx = (w - tw) * 0.5;
         const bh = 34;

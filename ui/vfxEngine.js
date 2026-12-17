@@ -625,6 +625,8 @@ export class VfxEngine {
     emberCount = 12,
     hitstopMs = 0,
     shake = 0,
+    ringLife = 0.38,
+    ringScale = 2.2,
   }) {
     const pal = resolvePalette(palette);
 
@@ -642,7 +644,7 @@ export class VfxEngine {
       rotation: Math.random() * Math.PI,
       rotSpeed: 1.5,
       alpha: 0.78,
-      life: 0.52,
+      life: Math.max(0.52, ringLife),
       delay: 0,
       blend: 'lighter',
       layer: 'bg',
@@ -656,9 +658,9 @@ export class VfxEngine {
       y,
       color: pal.secondary,
       sizeStart: radius * 0.32,
-      sizeEnd: radius * 2.2,
-      alpha: 0.75,
-      life: 0.38,
+      sizeEnd: radius * ringScale,
+      alpha: 0.78,
+      life: ringLife,
       delay: 0.03,
       blend: 'lighter',
       layer: 'bg',
@@ -760,6 +762,100 @@ export class VfxEngine {
           maxLife: 0.64,
         }, CAPS.PARTICLES);
       }
+    }
+  }
+
+  // ==================== HEAL & SHIELD FEEDBACK VFX (v0.7.0) ====================
+
+  spawnHealSparkles(x, y, count = 3) {
+    const offsets = [-18, 0, 18];
+    for (let i = 0; i < count; i++) {
+      const ox = (offsets[i % offsets.length] || 0) + (Math.random() - 0.5) * 10;
+      const oy = 10 + (Math.random() - 0.5) * 16;
+      const life = 0.48 + Math.random() * 0.20;
+      pushCapped(this.particles, {
+        x: x + ox,
+        y: y + oy,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -52 - Math.random() * 34,
+        color: i % 2 === 0 ? '#51CF66' : '#B2F2BB',
+        size: 3.4 + Math.random() * 1.4,
+        kind: 'diamond',
+        drag: 1.6,
+        gravity: -18,
+        life,
+        maxLife: life,
+      }, CAPS.PARTICLES);
+    }
+  }
+
+  spawnShieldRing(x, y, {
+    color = '#74C0FC',
+    sizeStart = 30,
+    sizeEnd = 88,
+    alpha = 0.72,
+    life = 0.34,
+    delay = 0,
+    layer = 'fg',
+  } = {}) {
+    this.spawnTextureEffect({
+      texture: 'circle_02',
+      x,
+      y,
+      color,
+      sizeStart,
+      sizeEnd,
+      alpha,
+      life,
+      delay,
+      blend: 'lighter',
+      layer,
+    });
+  }
+
+  spawnShieldShatter(x, y, count = 8) {
+    // Brief cyan-white flash ring + core glint
+    this.spawnShieldRing(x, y, {
+      color: '#A5D8FF',
+      sizeStart: 28,
+      sizeEnd: 98,
+      alpha: 0.88,
+      life: 0.24,
+      layer: 'fg',
+    });
+    this.spawnTextureEffect({
+      texture: 'flare_01',
+      x,
+      y,
+      color: '#E7F5FF',
+      sizeStart: 22,
+      sizeEnd: 64,
+      rotation: Math.random() * Math.PI,
+      alpha: 0.85,
+      life: 0.16,
+      blend: 'lighter',
+      layer: 'fg',
+    });
+
+    // 7-9 crisp cyan/white crystal shard particles bursting outward
+    const shardColors = ['#74C0FC', '#A5D8FF', '#FFFFFF'];
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = 115 + Math.random() * 135;
+      const life = 0.30 + Math.random() * 0.18;
+      pushCapped(this.particles, {
+        x: x + Math.cos(ang) * 8,
+        y: y + Math.sin(ang) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 26,
+        color: shardColors[i % shardColors.length],
+        size: 3.4 + Math.random() * 2.0,
+        kind: i % 3 === 0 ? 'streak' : 'diamond',
+        drag: 3.2,
+        gravity: 165,
+        life,
+        maxLife: life,
+      }, CAPS.PARTICLES);
     }
   }
 

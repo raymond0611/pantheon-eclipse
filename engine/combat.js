@@ -338,9 +338,11 @@ export function computeBoardState(grid, {
     if (isClarity) shield = Math.round(shield * 1.12);
     if (isMadness) shield = Math.round(shield * 0.65);
 
-    // Cap starting shield to maxHp * 0.65 to prevent infinite shield cheese
-    const maxShield = Math.round(maxHp * 0.65);
-    shield = Math.min(maxShield, Math.round(shield));
+    // Cap starting shield to maxHp * 0.78 (prevents infinite cheese while rewarding Bastion + Order + Relic builds!)
+    const rawShield = Math.round(shield);
+    const maxShield = Math.round(maxHp * 0.78);
+    shield = Math.min(maxShield, rawShield);
+    const conduitMult = +((p.def.isRelicTile ? forgeMult : 1) * (1 + (p.slot.star - 1) * 0.30) * (p.tileType === 'nexus' ? 1.5 : 1.0)).toFixed(2);
 
     const atk = p.def.isRelicTile ? 0 : Math.round(baseStarAtk * (1 + atkPct));
     const atkSpeed = p.def.isRelicTile ? 0 : +(p.def.atkSpeed * (1 + atkSpeedPct)).toFixed(2);
@@ -395,12 +397,15 @@ export function computeBoardState(grid, {
       conduitShieldGranted: Math.round(mods.shield || 0),
       conduitHpGranted: Math.round(mods.flatHp || 0),
       conduitSourceNames: sources.map(s => s.fromName),
+      conduitMult,
       breakdown: {
         baseAtk: baseStarAtk,
         bonusAtk: Math.max(0, atk - baseStarAtk),
         conduitSources: sources,
         engravings: p.slot.engravings || [],
         tileType: p.tileType,
+        shieldCapped: rawShield > maxShield,
+        rawShield,
       },
     };
   });
@@ -581,7 +586,12 @@ export class BattleEngine {
       if (this.corruption <= 30) amt *= 1.12;
       else if (this.corruption >= 70) amt *= 0.65;
     }
+    const prev = unit.shield;
     unit.shield = Math.min(unit.maxShield, Math.round(unit.shield + amt));
+    const gained = unit.shield - prev;
+    if (gained >= 15) {
+      this.fxEvents.push({ type: 'shieldGain', targetUid: unit.uid, amount: gained });
+    }
   }
 
   healUnit(unit, rawAmount) {
@@ -589,7 +599,12 @@ export class BattleEngine {
     let amt = rawAmount;
     if (unit.healingReduced > 0) amt *= (1 - unit.healingReduced);
     if (unit.side === 'player' && this.corruption >= 70) amt *= 0.65;
+    const prev = unit.hp;
     unit.hp = Math.min(unit.maxHp, unit.hp + Math.round(amt));
+    const healed = unit.hp - prev;
+    if (healed >= 8) {
+      this.fxEvents.push({ type: 'healText', targetUid: unit.uid, amount: healed });
+    }
   }
 
   // 3-Avatar Distinct Active Intervention [SPACE] + Boss Telegraph Interrupt!
@@ -1169,12 +1184,16 @@ export class BattleEngine {
 
     // Shield absorption (Boss DreamCollapse breaks shields at 1.5x!)
     let shieldAbsorbed = 0;
+    const prevShield = target.shield;
     if (target.shield > 0) {
       const effectiveBreak = Math.round(dmg * shieldBreakMult);
       const absorbed = Math.min(target.shield, effectiveBreak);
       shieldAbsorbed = absorbed;
       target.shield -= absorbed;
       dmg = Math.max(0, dmg - Math.round(absorbed / shieldBreakMult));
+      if (prevShield > 0 && target.shield <= 0) {
+        this.fxEvents.push({ type: 'shieldBreak', targetUid: target.uid });
+      }
     }
 
     target.hp = Math.max(0, target.hp - dmg);
