@@ -351,7 +351,8 @@ async function copyRunOneLiner(outcome, btnEl = null) {
 let cellDeltaTimer = null;
 
 function isTutorialCompleted() {
-  try { return localStorage.getItem(TUT_STORAGE_KEY) === '1' || localStorage.getItem(LEGACY_TUT_STORAGE_KEY) === '1'; }
+  // Strictly use our exclusive namespaced key so shared itch.io (html-classic.itch.zone) localStorage NEVER skips our tutorial!
+  try { return localStorage.getItem(TUT_STORAGE_KEY) === '1'; }
   catch { return false; }
 }
 function isTutRunActive() {
@@ -597,8 +598,10 @@ function showTooltip(html, evt) {
   const scale = rect.width / 1600;
   let x = (evt.clientX - rect.left) / scale + 16;
   let y = (evt.clientY - rect.top) / scale + 16;
-  if (x + 300 > 1580) x -= 320;
-  if (y + 170 > 880) y -= 170;
+  const tw = tooltipEl.offsetWidth || 300;
+  const th = tooltipEl.offsetHeight || 170;
+  if (x + tw > 1584) x = Math.max(12, x - tw - 28);
+  if (y + th > 886) y = Math.max(12, y - th - 28);
   tooltipEl.style.left = `${x}px`;
   tooltipEl.style.top = `${y}px`;
 }
@@ -1659,8 +1662,13 @@ function renderAll() {
   document.getElementById('streakBadge').textContent = t('streakBadge', { n: state.winStreak }, `連勝 ${state.winStreak}`);
   const nextEnemyEl = document.getElementById('nextEnemyPreview');
   const nextEnemyTxt = t('nextEnemy', { title: curWave.title }, `下戰：${curWave.title}`);
-  nextEnemyEl.textContent = nextEnemyTxt;
+  nextEnemyEl.textContent = `👁 ${nextEnemyTxt}`;
   nextEnemyEl.title = `${nextEnemyTxt} (${curWave.act || ''})`;
+
+  // v0.7.1 Run 1 Wave 1 True Simple Start classes
+  const isW1Simple = isTutRunActive() && state.waveIndex === 0;
+  stageEl.classList.toggle('tut-w1-simple', isW1Simple);
+  stageEl.classList.toggle('tut-w1-locked-ctrl', isW1Simple && ['buy', 'place', 'rotate'].includes(state.tutStep));
 
   // Upgrade Altar Button
   const upBtn = document.getElementById('btnUpgradeAltar');
@@ -1959,8 +1967,8 @@ function renderAll() {
       </div>
       ${showLoreCard ? `<div class="info-card" style="color:#DFC9B8;font-size:11px;">${loreText}</div>` : ''}
       <div style="display:flex;gap:7px;margin-top:auto;">
-        ${state.selectedBench === null ? `<button class="btn-chunky ${isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'rotate' ? 'tut-highlight' : ''}" id="btnRotateUnit" style="flex:1;background:#339AF0;padding:7px;font-size:12px;">${UI_ICONS.rotate(13)} ${pick('旋轉 [R]', 'Rotate [R]')}</button>` : ''}
-        <button class="btn-chunky" id="btnSellUnit" style="flex:1;background:#C92A2A;padding:7px;font-size:12px;">${UI_ICONS.coin(13)} ${pick(`出售 +${refund}G [S]`, `Sell +${refund}G [S]`)}</button>
+        ${state.selectedBench === null ? `<button class="btn-chunky ${isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'rotate' ? 'tut-highlight' : ''}" id="btnRotateUnit" style="flex:1;background:#265D94;border-color:#4DABF7;padding:7px;font-size:12px;">${UI_ICONS.rotate(13)} ${pick('旋轉 [R]', 'Rotate [R]')}</button>` : ''}
+        <button class="btn-chunky" id="btnSellUnit" style="flex:1;background:#592224;border-color:#9E3A3E;color:#FFC9C9;padding:7px;font-size:12px;">${UI_ICONS.coin(13)} ${pick(`出售 +${refund}G [S]`, `Sell +${refund}G [S]`)}</button>
       </div>
     `;
     const rotBtn = document.getElementById('btnRotateUnit');
@@ -3512,6 +3520,46 @@ document.getElementById('goldBadge').addEventListener('mousemove', (e) => {
   showTooltip(`<div style="color:#FFD43B;font-weight:900;">${pick('神殿利息機制', 'Temple Interest')}</div><div style="margin-top:3px;">${pick(`主線勝場時，每持有 10G 額外領 <b>+2G 利息</b>（上限 +6G，存滿 30G 吃滿！）。<br/>目前預估下場利息：<b>+${getInterestPreview()}G</b>`, `On main wave wins, earn <b>+2G interest</b> per 10G saved (max +6G at 30G).<br/>Next wave interest: <b>+${getInterestPreview()}G</b>`)}</div>`, e);
 });
 document.getElementById('goldBadge').addEventListener('mouseleave', hideTooltip);
+
+const nextEnemyPreviewEl = document.getElementById('nextEnemyPreview');
+if (nextEnemyPreviewEl) {
+  const WAVE_TIPS_ZH = [
+    '提示：將 [R] 導流箭頭指向前排坦／輸出，能量滿按 [SPACE] 爆破敵陣！',
+    '提示：霜巨攻擊力大增！建議升級祭壇、湊 ★★ 或把坦克站上【壁壘格】吸收傷害。',
+    '提示：阿米特血量低於 50% 會回血狂暴！善用【劇毒】減療（梅杜莎）或高爆發帶走。',
+    '提示：留好 [SPACE]！克蘇魯蓄力【夢境坍縮】紅條（2.2s）時按下即可打斷並暈眩！',
+  ];
+  const WAVE_TIPS_EN = [
+    'Tip: Aim [R] conduit arrows at your frontline/carry, and press [SPACE] when charged!',
+    'Tip: Frost Giants hit hard! Upgrade your Altar, merge ★★, or place a tank on the Bastion tile.',
+    'Tip: Ammit heals & enrages below 50% HP! Bring Poison (Medusa) to cut healing or burst DPS.',
+    'Tip: Save [SPACE]! Press it during Cthulhu\'s red 2.2s [Dream Collapse] cast to interrupt & stun!',
+  ];
+  nextEnemyPreviewEl.addEventListener('mousemove', (e) => {
+    const rawW = DATA.waves[Math.min(DATA.waves.length - 1, state.waveIndex)];
+    if (!rawW) return;
+    const lw = locWave(rawW);
+    const rows = (rawW.enemies || []).map(en => {
+      const eName = locEnemyName(en);
+      return `<div style="display:flex;align-items:center;gap:7px;margin-top:4px;padding:3px 6px;background:#1E1112;border-radius:6px;border:1px solid #4A322C;">
+        <img src="${getPortraitUrl(en.sprite)}" style="width:26px;height:26px;border-radius:5px;object-fit:cover;border:1.5px solid #140B0C;" />
+        <span style="flex:1;font-weight:800;color:#FFF5EA;font-size:11.5px;">${eName}</span>
+        <span style="color:#FFD43B;font-size:10.5px;font-weight:900;">⚔ ${en.atk}</span>
+        <span style="color:#FF8787;font-size:10.5px;font-weight:900;">♥ ${en.hp}</span>
+      </div>`;
+    }).join('');
+    const hasReinf = Array.isArray(rawW.reinforcements) && rawW.reinforcements.length > 0;
+    const tip = pick(WAVE_TIPS_ZH[state.waveIndex] || WAVE_TIPS_ZH[0], WAVE_TIPS_EN[state.waveIndex] || WAVE_TIPS_EN[0]);
+    showTooltip(
+      `<div style="color:#FFA8A8;font-weight:900;font-size:12.5px;">${pick('下戰敵軍情報', 'Upcoming Enemies')} · ${lw.title}</div>
+       ${rows}
+       ${hasReinf ? `<div style="margin-top:4px;color:#FFD8A8;font-size:10.5px;font-weight:800;">+ ${pick('戰鬥中盤將有 1 波增援登陸', '1 reinforcement wave arrives mid-battle')}</div>` : ''}
+       <div style="margin-top:6px;padding-top:5px;border-top:1px solid #4A322C;color:#38D9A9;font-size:11px;font-weight:800;">${tip}</div>`,
+      e
+    );
+  });
+  nextEnemyPreviewEl.addEventListener('mouseleave', hideTooltip);
+}
 
 const corrTooltipHtml = () => {
   if (!tutAllows('corr')) {

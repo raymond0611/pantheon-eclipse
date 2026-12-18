@@ -87,23 +87,34 @@ button, input, select, textarea {
 
 .hud-group { display: flex; align-items: center; gap: 7px; }
 
+/* 60-30-10 Dark-Mythic Hierarchy: quiet bronze/espresso chrome with crisp tinted accent rims! */
 .pill {
   padding: 4px 12px;
   border-radius: 999px;
-  border: 3px solid var(--ink);
+  border: 2.5px solid #4A322C;
   font-weight: 900;
   font-size: 12.5px;
-  color: #fff;
-  box-shadow: 0 3px 0 var(--ink);
+  color: #F2E2D2;
+  background: #281819;
+  box-shadow: 0 2px 0 var(--ink);
   white-space: nowrap;
 }
-.pill-orange { background: var(--orange); }
-.pill-red { background: #E03131; }
-.pill-gold { background: var(--amber); color: var(--ink); }
-.pill-teal { background: #0CA678; }
-.pill-blue { background: var(--greek); }
-.pill-purple { background: #6741D9; }
-.pill-cocoa { background: #5C3A33; }
+.pill-orange { background: #311D18; border-color: #B86228; color: #FFD8A8; }
+.pill-red { background: #32191A; border-color: #9E3434; color: #FFA8A8; }
+.pill-gold { background: #312516; border-color: #C49328; color: #FFE066; }
+.pill-teal { background: #1A2C29; border-color: #2A7D6B; color: #96F2D7; }
+.pill-blue { background: #1C2733; border-color: #3B6D9C; color: #A5D8FF; }
+.pill-purple { background: #271E36; border-color: #6B4FA8; color: #D0BFFF; }
+.pill-cocoa { background: #2A1B1B; border-color: #4F3630; color: #DFC9B8; }
+
+.top-bar .btn-chunky {
+  border-width: 2.5px;
+  box-shadow: 0 2px 0 var(--ink);
+}
+.top-bar .btn-chunky:hover {
+  border-color: #C99A3B;
+  color: #FFF5EA;
+}
 
 /* Integrated Top-HUD Corruption Tuner Gauge */
 .corr-tuner {
@@ -130,9 +141,9 @@ button, input, select, textarea {
   white-space: nowrap;
   transition: filter 0.1s ease;
 }
-.corr-step-btn:hover { filter: brightness(1.18); }
-.corr-step-btn.purify { background: #2B8A3E; border-right: 2px solid var(--ink); }
-.corr-step-btn.sacrifice { background: #6741D9; border-left: 2px solid var(--ink); }
+.corr-step-btn:hover { filter: brightness(1.22); }
+.corr-step-btn.purify { background: #244730; color: #B2F2BB; border-right: 2px solid var(--ink); }
+.corr-step-btn.sacrifice { background: #3A2557; color: #D0BFFF; border-left: 2px solid var(--ink); }
 .corr-gauge-wrap {
   position: relative;
   min-width: 142px;
@@ -213,15 +224,15 @@ button, input, select, textarea {
 }
 
 .panel {
-  background: var(--bg-cocoa);
-  border: 4px solid var(--ink);
+  background: #2C1B1B;
+  border: 3.5px solid var(--ink);
   border-radius: 16px;
   padding: 11px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow: hidden;
-  box-shadow: inset 0 2px 0 rgba(255,255,255,0.08);
+  box-shadow: inset 0 1px 0 rgba(255,212,59,0.06);
 }
 
 .chevron-header {
@@ -229,15 +240,17 @@ button, input, select, textarea {
   align-items: center;
   gap: 6px;
   font-weight: 900;
-  font-size: 13.5px;
-  padding: 4px 13px;
-  background: var(--crimson);
-  border: 3px solid var(--ink);
-  border-radius: 8px;
+  font-size: 13px;
+  padding: 4px 12px;
+  background: #201213;
+  color: #F2DEC8;
+  border: 2px solid #4A322C;
+  border-left: 4px solid #C94A4A;
+  border-radius: 7px;
   width: fit-content;
-  box-shadow: 0 3px 0 var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
 }
-.chevron-header.orange { background: var(--orange); }
+.chevron-header.orange { border-left-color: #D97B29; }
 
 /* Synergy Rows */
 .scroll-list {
@@ -288,13 +301,13 @@ button, input, select, textarea {
 }
 
 .altar-header-pill {
-  background: #5C3A33;
-  border: 3px solid var(--ink);
+  background: #231415;
+  border: 2.5px solid #4F3630;
   border-radius: 999px;
   padding: 3px 14px;
   font-weight: 900;
   font-size: 12px;
-  color: var(--gold);
+  color: #E8D5C4;
 }
 
 .altar-conduit-bar {
@@ -656,9 +669,60 @@ button, input, select, textarea {
   font-size: 10.5px; font-weight: 900; background: #2B1A1B; color: #8A746E; cursor: help;
   white-space: nowrap; flex-shrink: 0;
 }
-.realm-pill.unlocked-greek { background: #339AF0; color: #FFF; }
-.realm-pill.unlocked-norse { background: #22B8CF; color: #140B0C; }
-.realm-pill.unlocked-egypt { background: #F59F00; color: #140B0C; }
+.realm-pill.unlocked-greek { background: #1D2E40; border-color: #3B73A8; color: #A5D8FF; }
+.realm-pill.unlocked-norse { background: #193136; border-color: #2B8A9C; color: #99E9F2; }
+.realm-pill.unlocked-egypt { background: #362715; border-color: #B88024; color: #FFE066; }
+
+/* Bottom-left utility buttons — calm muted palette so BATTLE! owns the golden focal point */
+.btn-upgrade-altar {
+  background: linear-gradient(180deg, #5A4121, #3B2914);
+  border-color: #C99A3B;
+  color: #FFE066;
+}
+.btn-upgrade-altar:hover { background: linear-gradient(180deg, #755429, #4D3519); }
+.btn-util-roll {
+  background: #233344;
+  border-color: #3E5D7A;
+  color: #C5E2FF;
+}
+.btn-util-freeze {
+  background: #1D3539;
+  border-color: #34666E;
+  color: #B3ECF5;
+}
+.next-enemy-preview {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(158, 52, 52, 0.16);
+  border: 1px solid rgba(158, 52, 52, 0.45);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.next-enemy-preview:hover {
+  background: rgba(201, 42, 42, 0.30);
+  border-color: #FF8787;
+}
+
+/* v0.7.1 Run 1 Wave 1 True Simple Start: hide locked/secondary chrome so new players focus strictly on Buy -> Rotate -> Battle! */
+#gameStage.tut-w1-simple #corrTuner,
+#gameStage.tut-w1-simple #realmStrip,
+#gameStage.tut-w1-simple #btnDuplicator,
+#gameStage.tut-w1-simple #btnMap,
+#gameStage.tut-w1-simple #btnCodex,
+#gameStage.tut-w1-simple #streakBadge {
+  display: none !important;
+}
+#gameStage.tut-w1-simple .workspace > aside.panel:first-child {
+  opacity: 0.38;
+  transition: opacity 0.2s ease;
+}
+#gameStage.tut-w1-simple .workspace > aside.panel:first-child:hover {
+  opacity: 0.96;
+}
+#gameStage.tut-w1-locked-ctrl .btn-upgrade-altar,
+#gameStage.tut-w1-locked-ctrl .btn-util-roll {
+  opacity: 0.36;
+  pointer-events: none;
+}
 
 .ui-ico, .dom-ico {
   vertical-align: -2px;
