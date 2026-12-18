@@ -67,7 +67,7 @@ const AVATARS = [
     color: '#FFD43B',
     snapName: '雷霆齊射',
     snapDesc: '轟出隨全隊總攻成長的雷霆齊射、重置主力冷卻並打斷 Boss 蓄力！',
-    starter: ['herald_vessel', 'artemis', 'achilles'],
+    starter: ['artemis', 'achilles', 'einherjar'],
     startCorr: 25,
   },
   {
@@ -78,7 +78,7 @@ const AVATARS = [
     color: '#9775FA',
     snapName: '真理天平',
     snapDesc: '低侵蝕(<50%)：全隊回血22%+聖盾；高侵蝕(≥50%)：降下14%最大生命真傷審判！',
-    starter: ['herald_vessel', 'medusa', 'heracles'],
+    starter: ['medusa', 'heracles', 'mummy_guard'],
     startCorr: 35,
   },
 ];
@@ -727,12 +727,13 @@ function initNewRun(avatarId = state.avatarId) {
   state.bench = Array(BENCH_SIZE).fill(null);
   state.selectedBench = null;
 
-  // Protagonist Herald + 2 T1/T2 Greek allies (No free T5 Zeus!)
+  // Signature starting god at [2,1] + 2 companions (matches avatar portrait on frame 1!)
   state.grid[2][1] = { unitId: av.starter[0], star: 1, rot: 0, engravings: [] };
   state.grid[1][2] = { unitId: av.starter[1], star: 1, rot: 0, engravings: [] };
   state.grid[2][2] = { unitId: av.starter[2], star: 1, rot: 0, engravings: [] };
   recordDiscoveredUnits(av.starter);
-  state.selectedCell = [2, 1];
+  const sigCell = [[2, 1], [1, 2], [2, 2]].find(([r, c]) => state.grid[r][c]?.unitId === av.portrait);
+  state.selectedCell = sigCell || [2, 1];
   state.tutStep = isTutRunActive() ? 'buy' : 'done';
   state.tutAutoDeployedCell = null;
   state.tutUnlockHint = null;
