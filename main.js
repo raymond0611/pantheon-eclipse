@@ -1844,13 +1844,14 @@ function renderAll() {
             else { state.targeting = null; renderAll(); }
             return;
           }
-          if (state.selectedBench !== null && state.bench[state.selectedBench]) {
-            moveBenchToGrid(state.selectedBench, r, c);
-          } else if (state.selectedCell && !slot && state.grid[state.selectedCell[0]][state.selectedCell[1]]) {
-            moveOrSwap(state.selectedCell[0], state.selectedCell[1], r, c);
-          } else if (slot) {
+          if (slot) {
+            // Clicking ANY occupied altar unit always selects & inspects it (drag-and-drop to swap!)
             state.selectedCell = [r, c]; state.selectedBench = null;
             renderAll();
+          } else if (state.selectedBench !== null && state.bench[state.selectedBench]) {
+            moveBenchToGrid(state.selectedBench, r, c);
+          } else if (state.selectedCell && state.grid[state.selectedCell[0]][state.selectedCell[1]]) {
+            moveOrSwap(state.selectedCell[0], state.selectedCell[1], r, c);
           }
         });
         cell.addEventListener('contextmenu', (e) => {
@@ -2113,11 +2114,9 @@ function renderAll() {
       el.addEventListener('dragend', () => { state.dragSource = null; state.hoverPreview = null; renderConduitSvg(); });
       el.onclick = () => {
         if (state.targeting) { handleTargetingClick(bSlot); return; }
-        if (state.selectedCell && state.grid[state.selectedCell[0]][state.selectedCell[1]]) {
-          moveGridToBench(state.selectedCell[0], state.selectedCell[1], i);
-        } else {
-          state.selectedBench = i; state.selectedCell = null; renderAll();
-        }
+        // Clicking ANY occupied bench unit always selects & inspects it (drag-and-drop to swap!)
+        state.selectedBench = i; state.selectedCell = null;
+        renderAll();
       };
     } else {
       el.innerHTML = `<div style="font-size:16px;color:#5C3A33;font-weight:900;margin-bottom:46px;">+</div>`;
