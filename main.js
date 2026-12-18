@@ -1629,7 +1629,7 @@ function renderAll() {
   } else {
     dupBtn.style.display = 'inline-block';
     const armedDup = state.targeting?.type === 'duplicator';
-    dupBtn.innerHTML = armedDup ? pick('點選單位複製 1★！', 'Click Unit to Clone!') : `${UI_ICONS.dup(13)} ×${state.duplicators}`;
+    dupBtn.innerHTML = armedDup ? pick('點選單位複製 1★！', 'Click Unit to Clone!') : `${UI_ICONS.dup(13)} ${pick('複製', 'Clone')} ×${state.duplicators}`;
     dupBtn.className = `btn-chunky pill-teal ${armedDup ? 'dup-armed' : ''}`;
   }
 
@@ -3116,7 +3116,7 @@ function applySpoil(sp) {
   } else if (sp.kind === 'consumable') {
     if (sp.grantDuplicators) state.duplicators += sp.grantDuplicators;
     if (sp.grantGold) state.gold += sp.grantGold;
-    showToast(pick(`★ 獲得【星界複製器 ×${sp.grantDuplicators || 1}】與 +${sp.grantGold || 0}G！`, `★ Got [Astral Duplicator ×${sp.grantDuplicators || 1}] + ${sp.grantGold || 0}G!`), true);
+    showToast(pick(`★ 獲得【星界複製器 ×${sp.grantDuplicators || 1}】！點擊上方【複製 ×${state.duplicators}】即可使用`, `★ Got [Astral Duplicator ×${sp.grantDuplicators || 1}]! Click [Clone ×${state.duplicators}] at the top bar to use.`), true);
   }
 }
 
