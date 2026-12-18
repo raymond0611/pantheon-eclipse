@@ -1500,4 +1500,79 @@ button, input, select, textarea {
   font-size: 11px; font-weight: 900; cursor: pointer;
 }
 
+/* v0.7.2: Hades-Style Compact Pre/Post-Battle & Side Rift Story Beat Modal */
+.story-beat-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  max-width: 720px;
+}
+.story-beat-eyebrow {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-align: center;
+}
+.story-beat-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #201213;
+  border: 2.5px solid #4A322C;
+  border-radius: 14px;
+  padding: 11px 15px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.story-beat-line.player {
+  flex-direction: row-reverse;
+  text-align: right;
+  background: linear-gradient(270deg, rgba(255, 212, 59, 0.09), #201213);
+  border-color: #6B5028;
+}
+.story-beat-portrait {
+  width: 78px;
+  height: 78px;
+  border-radius: 12px;
+  border: 3px solid #140B0C;
+  object-fit: cover;
+  object-position: center 20%;
+  flex-shrink: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+.story-beat-speaker {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+.story-beat-text {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #FFF5EA;
+  font-weight: 600;
+}
+.story-beat-reward {
+  background: linear-gradient(90deg, rgba(56, 217, 169, 0.14), rgba(255, 212, 59, 0.14));
+  border: 2px solid #38D9A9;
+  border-radius: 11px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #FFE066;
+}
+.story-beat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+
 

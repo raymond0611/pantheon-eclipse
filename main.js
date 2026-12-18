@@ -14,6 +14,7 @@ import { getPortraitUrl } from './assets/portraits.js';
 import { UI_ICONS, getDomainIcon, getItemIcon } from './assets/icons.js';
 import { BattleCanvasRenderer } from './ui/battleCanvas.js';
 import { sfx } from './ui/audio.js';
+import { STORY_BEATS } from './data/storyBeats.js';
 import {
   getLang, setLang, isEn, loadI18n, t, pick,
   locUnitName, locUnitPantheon, locUnitAbility, locUnitLore,
@@ -87,6 +88,7 @@ const QUEST_STORAGE_KEY = 'pantheon_eclipse_side_quests_v2';
 const TUT_STORAGE_KEY = 'pe_tutorial_completed_v1';
 const LEGACY_TUT_STORAGE_KEY = 'tutorial_completed';
 const META_STORAGE_KEY = 'pe_meta_stats_v1';
+const SEEN_STORY_KEY = 'pe_seen_story_v1';
 const RUN_SAVE_KEY = 'pantheon_eclipse_active_run_v1';
 const PREFS_STORAGE_KEY = 'pe_game_prefs_v1';
 const BENCH_SIZE = 5;
@@ -421,6 +423,87 @@ function recordRunVictoryMeta(endingKey) {
   m.cthulhuKills += 1;
   if (endingKey && !m.endings.includes(endingKey)) m.endings.push(endingKey);
   saveMetaStats(m);
+}
+
+// v0.7.2: Hades-Style Compact Story Beats (First-encounter auto-show + 1-click Skip!)
+function loadSeenStories() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_STORY_KEY) || '{}');
+    return { skipAll: !!raw.skipAll, keys: Array.isArray(raw.keys) ? raw.keys : [] };
+  } catch {
+    return { skipAll: false, keys: [] };
+  }
+}
+function saveSeenStories(s) {
+  try { localStorage.setItem(SEEN_STORY_KEY, JSON.stringify(s)); } catch {}
+}
+function markStorySeen(key) {
+  const s = loadSeenStories();
+  if (key && !s.keys.includes(key)) { s.keys.push(key); saveSeenStories(s); }
+}
+function resetSeenStories() {
+  try { localStorage.removeItem(SEEN_STORY_KEY); } catch {}
+}
+function showStoryBeatModal(beatKey, onDone, { forceShow = false, rewardHtml = '', ctaZh = '繼續', ctaEn = 'Continue' } = {}) {
+  const beat = STORY_BEATS[beatKey];
+  if (!beat) { if (onDone) onDone(); return; }
+  const seen = loadSeenStories();
+  if (!forceShow && (seen.skipAll || seen.keys.includes(beatKey))) {
+    if (onDone) onDone();
+    return;
+  }
+  markStorySeen(beatKey);
+  hideToast();
+  const modal = document.getElementById('modalOverlay');
+  const card = document.getElementById('modalCard');
+  card.classList.remove('wide');
+  const eyebrow = pick(beat.eyebrowZh, beat.eyebrowEn);
+  const linesHtml = beat.lines.map((ln, idx) => `
+    <div class="story-beat-line ${idx === beat.lines.length - 1 ? 'player' : ''}">
+      <img class="story-beat-portrait" src="${getPortraitUrl(ln.portrait)}" style="border-color:${ln.color};" />
+      <div style="flex:1;">
+        <div class="story-beat-speaker" style="color:${ln.color};">${pick(ln.speakerZh, ln.speakerEn)}</div>
+        <div class="story-beat-text">${pick(ln.zh, ln.en)}</div>
+      </div>
+    </div>
+  `).join('');
+  card.innerHTML = `
+    <div class="story-beat-wrap">
+      <div class="story-beat-eyebrow" style="color:${beat.accent};">${eyebrow}</div>
+      ${linesHtml}
+      ${rewardHtml ? `<div class="story-beat-reward">${rewardHtml}</div>` : ''}
+      <div class="story-beat-actions">
+        <button class="btn-chunky" id="btnStoryContinue" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:9px 28px;font-size:14.5px;">${pick(ctaZh, ctaEn)} [SPACE]</button>
+        ${!forceShow ? `<button class="btn-chunky" id="btnStorySkipAll" style="background:#2A1B1B;border-color:#5C4038;color:#B99E93;padding:8px 14px;font-size:12px;">${pick('跳過全部劇情', 'Skip All Story')}</button>` : ''}
+      </div>
+    </div>
+  `;
+  modal.classList.add('show');
+  renderTutGuideBar();
+  const finish = () => {
+    window.removeEventListener('keydown', keyHandler, true);
+    modal.classList.remove('show');
+    renderTutGuideBar();
+    if (onDone) onDone();
+  };
+  const keyHandler = (e) => {
+    if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+      e.preventDefault();
+      e.stopPropagation();
+      finish();
+    }
+  };
+  window.addEventListener('keydown', keyHandler, true);
+  document.getElementById('btnStoryContinue').onclick = finish;
+  const skipBtn = document.getElementById('btnStorySkipAll');
+  if (skipBtn) {
+    skipBtn.onclick = () => {
+      const cur = loadSeenStories();
+      cur.skipAll = true;
+      saveSeenStories(cur);
+      finish();
+    };
+  }
 }
 function triggerUnlockHintOnce(key, tag, text) {
   if (!isTutRunActive() || state.tutAnnounced.has(key)) return;
@@ -2400,12 +2483,19 @@ function showSettingsModal(fromTitle = false) {
           ${[1, 2, 3].map(s => `<button class="btn-chunky set-spd-btn" data-spd="${s}" style="background:${defSpd === s ? '#FFD43B' : '#4A302B'};color:${defSpd === s ? '#140B0C' : '#FFF'};padding:5px 14px;font-size:12.5px;">${s}x</button>`).join('')}
         </div>
       </div>
-      <div class="settings-row" style="margin-bottom:0;">
+      <div class="settings-row">
         <div>
           <div style="font-weight:900;color:#FFF5EA;">${t('settingsTutTitle', {}, '新手引導教學狀態')}</div>
           <div style="font-size:11.5px;color:#DFC9B8;">${isTutorialCompleted() ? t('settingsTutDone', {}, '已完成（目前所有系統皆為全開放狀態）') : t('settingsTutActive', {}, '進行中（Run 1 漸進式引導）')}</div>
         </div>
         <button class="btn-chunky" id="setToggleTut" style="background:#7950F2;padding:6px 14px;font-size:12px;">${isTutorialCompleted() ? t('settingsTutReset', {}, '重啟 Run 1 教學') : t('settingsTutSkip', {}, '跳過教學（全開放）')}</button>
+      </div>
+      <div class="settings-row" style="margin-bottom:0;">
+        <div>
+          <div style="font-weight:900;color:#FFF5EA;">${pick('戰前／戰後劇情對白', 'Pre/Post-Battle Story Beats')}</div>
+          <div style="font-size:11.5px;color:#DFC9B8;">${loadSeenStories().skipAll ? pick('目前已設為跳過（可重設再次觀看）', 'Currently skipped (reset to replay)') : pick('僅於首次遭遇章節自動播放', 'Auto-plays on first encounter per chapter')}</div>
+        </div>
+        <button class="btn-chunky" id="setResetStory" style="background:#3B251D;border-color:#C99A3B;color:#FFE066;padding:6px 14px;font-size:12px;">${pick('重播劇情', 'Reset Story')}</button>
       </div>
     </div>
   `;
@@ -2458,6 +2548,11 @@ function showSettingsModal(fromTitle = false) {
     } else {
       markTutorialCompleted(true, true);
     }
+    showSettingsModal(fromTitle);
+  };
+  document.getElementById('setResetStory').onclick = () => {
+    resetSeenStories();
+    showToast(pick('★ 已重設劇情紀錄，下次進入章節將重新播放！', '★ Story log reset—dialogue will replay on next encounter!'), true);
     showSettingsModal(fromTitle);
   };
 }
@@ -2593,6 +2688,7 @@ function grantSideBranchReward(br, grantUnit = true) {
   }
   let unitMsg = '';
   if (grantUnit && br.unlockUnitId) {
+    recordDiscoveredUnits([br.unlockUnitId]);
     const uDef = DATA.unitsById[br.unlockUnitId];
     const uName = locUnitName(uDef);
     const star = br.rewardUnitStar || 2;
@@ -2617,9 +2713,15 @@ function grantSideBranchReward(br, grantUnit = true) {
     }
   }
   const lBr = locBranch(br);
-  const pactNote = newStep === 3 ? pick('【已締結永久跨局秘契！】', ' [Permanent Meta Pact Sealed!]') : '';
-  showToast(pick(`★ ${lBr.name} 完成 (跨局 ${newStep}/3)！獲得【${lBr.rewardRelic.name}】${unitMsg} ${pactNote}`, `★ ${lBr.name} Cleared (${newStep}/3)! Gained [${lBr.rewardRelic.name}]${unitMsg}${pactNote}`), true);
+  const pactNote = newStep === 3 ? pick(' · 【已締結永久跨局秘契！】', ' · [Permanent Meta Pact Sealed!]') : '';
   renderAll();
+  const rewardBanner = `★ ${pick(`獲得【${lBr.rewardRelic.name}】${unitMsg} · 進度 ${newStep}/3${pactNote}`, `Gained [${lBr.rewardRelic.name}]${unitMsg} · Progress ${newStep}/3${pactNote}`)}`;
+  showStoryBeatModal(`br_${br.id}_post`, null, {
+    forceShow: true,
+    rewardHtml: rewardBanner,
+    ctaZh: '收下誓約並返回祭壇',
+    ctaEn: 'Accept & Return to Altar',
+  });
 }
 
 function openSideBranchChapter(brRaw) {
@@ -3184,13 +3286,27 @@ function triggerPlayerSnap() {
   }
 }
 
-function startBattle(customWave = null, onCustomWin = null, isSideBranch = false) {
+function startBattle(customWave = null, onCustomWin = null, isSideBranch = false, skipPreStory = false) {
   if (state.battleEngine || state.battleFinishTimer) return; // Strict re-entry guard!
   const boardState = getCurrentBoardState();
   if (!boardState.computedUnits.some(u => !u.def.isRelicTile)) {
     sfx.playReject();
     showToast(pick('請至少部署 1 位可戰鬥神明再開戰！', 'Deploy at least 1 combat god before starting battle!'));
     return;
+  }
+
+  if (!skipPreStory && !isSideBranch && !customWave) {
+    const preKey = `w${state.waveIndex + 1}_pre`;
+    if (STORY_BEATS[preKey]) {
+      const seen = loadSeenStories();
+      if (!seen.skipAll && !seen.keys.includes(preKey)) {
+        showStoryBeatModal(preKey, () => startBattle(customWave, onCustomWin, isSideBranch, true), {
+          ctaZh: '迎戰！',
+          ctaEn: 'To Battle!',
+        });
+        return;
+      }
+    }
   }
 
   // Task 010A UX Fix #1: Clear targeting mode AND immediately strip targeting banner/glow before battle!
@@ -3446,8 +3562,12 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
       const fbBtn = document.getElementById('btnResultFeedback');
       if (fbBtn) fbBtn.onclick = openFeedbackForm;
     } else {
+      const clearedWaveNum = waveDef.wave || (state.waveIndex + 1);
       state.waveIndex++;
-      showSpoilsChoiceModal(waveDef, goldBreakdown, engine.getConduitReport());
+      const conduitRep = engine.getConduitReport();
+      showStoryBeatModal(`w${clearedWaveNum}_post`, () => {
+        showSpoilsChoiceModal(waveDef, goldBreakdown, conduitRep);
+      }, { ctaZh: '領取戰利品', ctaEn: 'Claim Spoils' });
     }
   } else {
     sfx.playDefeat();

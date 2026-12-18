@@ -1,3 +1,3 @@
 // Single source of truth for Pantheon Eclipse build version
-export const GAME_VERSION = '0.7.1';
+export const GAME_VERSION = '0.7.2';
 export const GAME_VERSION_TAG = `v${GAME_VERSION}`;
