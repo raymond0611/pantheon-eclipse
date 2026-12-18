@@ -1685,6 +1685,7 @@ function renderAll() {
   // Left: Synergies (Task 010A UX Fix #3: Sort Active -> 1-Away -> Others + highlight 1-Away!)
   const synList = document.getElementById('synergyList');
   synList.innerHTML = '';
+  const deployedUnitIds = new Set(boardState.computedUnits.map(u => u.def.id));
   const nearDomainIds = new Set();
   const sortedDomains = [...boardState.activeDomains].sort((a, b) => {
     const aNear = a.tier === 0 && ((a.tiers.find(x => x > a.count) || a.tiers[0]) - a.count === 1) ? 1 : 0;
@@ -1708,8 +1709,17 @@ function renderAll() {
         <span class="syn-badge" style="background:${d.tier > 0 ? d.color : '#6C5A55'}">${d.count}/${nextBp}</span>
       </span>
     `;
+    const memberListHtml = DATA.units
+      .filter(u => u.domains.includes(d.id))
+      .map(u => {
+        const on = deployedUnitIds.has(u.id);
+        return `<span style="color:${on ? '#38D9A9' : '#B99E93'};font-weight:${on ? 900 : 700};">${on ? '✓ ' : ''}${locUnitName(u)}</span>`;
+      }).join(' · ');
     row.addEventListener('mousemove', (e) => showTooltip(
-      `<div style="color:${d.color};font-weight:900;font-size:13.5px;">${dName} (${d.count} · ${d.tier > 0 ? pick(`T${d.tier} 啟動`, `Tier ${d.tier} Active`) : isNear1 ? pick('差 1 隻啟動!', '1 Unit Away!') : pick('未啟動', 'Inactive')})</div><div style="margin-top:4px;">${dDesc}</div>`, e
+      `<div style="color:${d.color};font-weight:900;font-size:13.5px;">${dName} (${d.count}/${nextBp} · ${d.tier > 0 ? pick(`T${d.tier} 啟動`, `Tier ${d.tier} Active`) : isNear1 ? pick('差 1 隻不同神明!', '1 Unique God Away!') : pick('未啟動', 'Inactive')})</div>
+       <div style="margin-top:4px;">${dDesc}</div>
+       <div style="margin-top:5px;padding-top:4px;border-top:1px solid #4A322C;font-size:10.5px;color:#FFD8A8;">${pick('※ 同名重複不計，需不同神明：', '※ Unique gods only (no dupes):')}</div>
+       <div style="margin-top:2px;font-size:11px;line-height:1.45;">${memberListHtml}</div>`, e
     ));
     row.addEventListener('mouseleave', hideTooltip);
     synList.appendChild(row);
@@ -2001,7 +2011,7 @@ function renderAll() {
     const cantAfford = state.gold < price;
     const ownedCount = ownedMap[def.id]?.[item.star || 1] || 0;
     const isMergeReady = !item.sold && !item.banished && ownedCount >= 2;
-    const isNearSynergy = !item.sold && !item.banished && def.domains.some(id => nearDomainIds.has(id));
+    const isNearSynergy = !item.sold && !item.banished && !deployedUnitIds.has(def.id) && def.domains.some(id => nearDomainIds.has(id));
     const isTutBuyHi = isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy' && idx === firstAffordableIdx;
     const card = document.createElement('div');
     card.className = `shop-card tier-${def.tier || 1} ${item.sold ? 'sold' : ''} ${item.banished ? 'banished' : ''} ${cantAfford && !item.sold && !item.banished ? 'unaffordable' : ''} ${item.star >= 2 ? 'two-star-offer' : ''} ${isTutBuyHi ? 'tut-highlight' : ''}`;
