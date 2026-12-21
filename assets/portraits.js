@@ -54,3 +54,12 @@ export function getPortraitImage(id) {
   }
   return imgCache.get(id);
 }
+
+export function preloadAllPortraits() {
+  for (const id of Object.keys(PORTRAIT_FILES)) {
+    const img = getPortraitImage(id);
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+  }
+}

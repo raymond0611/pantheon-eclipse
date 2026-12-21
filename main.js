@@ -10,7 +10,7 @@ import { GRID_SIZE, DIR_OFFSETS, getRotatedDirs, formatConduitDesc, isCellLocked
 import { GAME_VERSION_TAG } from './engine/version.js';
 import { IS_PLAYTEST_BUILD, FEEDBACK_FORM_URL } from './engine/config.js';
 import { configureAltarLevels, getAltarConfig, rollStructuredShop } from './engine/shopPool.js';
-import { getPortraitUrl } from './assets/portraits.js';
+import { getPortraitUrl, preloadAllPortraits } from './assets/portraits.js';
 import { UI_ICONS, getDomainIcon, getItemIcon } from './assets/icons.js';
 import { BattleCanvasRenderer } from './ui/battleCanvas.js';
 import { sfx } from './ui/audio.js';
@@ -565,6 +565,14 @@ function applyStaticI18n() {
   setTxt('crashDesc', t('crashDesc', {}, '遊戲偵測到未預期的錯誤。請將下方錯誤訊息截圖回報，我們會立刻修復：'));
   setTxt('btnCrashReload', t('crashReload', {}, '重新整理遊戲'));
   setTxt('btnCrashDismiss', t('crashDismiss', {}, '關閉提示'));
+  const setTitle = (id, val) => { const el = document.getElementById(id); if (el) el.title = val; };
+  setTitle('btnDuplicator', pick('星界複製器（點擊後選擇祭壇或備戰席單位複製 1★ 分身）', 'Astral Duplicator — click a unit on the Altar or Bench to clone a 1★ copy'));
+  setTitle('btnMap', pick('開啟遠征星圖（查看航線與進入各神域支線裂隙）', 'Open Campaign Star Map (view route & enter Side Rifts)'));
+  setTitle('btnCodex', pick('萬神圖鑑', 'Pantheon Codex'));
+  setTitle('btnTitleMenu', pick('返回主選單', 'Return to Title'));
+  setTitle('btnAudio', pick('快速靜音 / 開啟聲音', 'Toggle Mute / Audio'));
+  setTitle('btnSettings', pick('音效、BGM 與遊戲設定', 'Audio, BGM & Game Settings'));
+  setTitle('btnSandbox', pick('開發者測試工具', 'Developer Sandbox Tools'));
 }
 
 function getUnitPowerScore(slot, def) {
@@ -1442,13 +1450,21 @@ function moveBenchToGrid(bi, r, c) {
     return;
   }
   const prevLinks = getCurrentBoardState().links.length;
-  state.grid[r][c] = state.bench[bi];
+  const movedSlot = state.bench[bi];
+  const movedDef = DATA.unitsById[movedSlot.unitId];
+  state.grid[r][c] = movedSlot;
   state.bench[bi] = target;
   state.selectedCell = [r, c]; state.selectedBench = null;
   state.hoverPreview = null;
   const nextLinks = getCurrentBoardState().links.length;
   if (nextLinks > prevLinks) sfx.playConnect(nextLinks);
   else sfx.playDrop();
+  if (target) {
+    const targetDef = DATA.unitsById[target.unitId];
+    showToast(pick(`⇄ 已互換【${locUnitName(movedDef)}】↔【${locUnitName(targetDef)}】`, `⇄ Swapped [${locUnitName(movedDef)}] ↔ [${locUnitName(targetDef)}]`), true);
+  } else {
+    showToast(pick(`✦ ${locUnitName(movedDef)} 已上陣至祭壇！`, `✦ ${locUnitName(movedDef)} deployed to Altar!`), true);
+  }
   if (isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'place') {
     state.tutStep = 'rotate';
     const best = pickBestTutRotateCell();
@@ -2644,16 +2660,17 @@ function showSideBranchMenu() {
   card.classList.remove('wide');
   card.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <h2 style="color:#FFD43B;margin:0;">2 格微型支線裂隙（逐域解鎖・跨局連續劇）</h2>
-      <button class="btn-chunky" id="btnCloseBr" style="background:#5C3A33;padding:6px 16px;">返回祭壇 [ESC]</button>
+      <h2 style="color:#FFD43B;margin:0;">${pick('2 格微型支線裂隙（逐域解鎖・跨局連續劇）', '2-Node Side Rifts (Cross-Run Story)')}</h2>
+      <button class="btn-chunky" id="btnCloseBr" style="background:#5C3A33;padding:6px 16px;">${pick('返回祭壇 [ESC]', 'Return to Altar [ESC]')}</button>
     </div>
-    <p style="font-size:12px;color:#DFC9B8;margin:0 0 10px;text-align:left;">支線嚴格綁定「已踏足神域」，每條跨局永久紀錄 1/3 → 3/3 劇情進度，完結 3/3 將永久解鎖跨局星使秘契（全隊暴擊 +5%）！</p>
-    ${DATA.sideBranches.map(br => {
+    <p style="font-size:12px;color:#DFC9B8;margin:0 0 10px;text-align:left;">${pick('支線嚴格綁定「已踏足神域」，每條跨局永久紀錄 1/3 → 3/3 劇情進度，完結 3/3 將永久解鎖跨局星使秘契（全隊暴擊 +5%）！', 'Each rift unlocks with its realm and saves 1/3 → 3/3 progress across runs. Finish 3/3 to permanently unlock a +5% team Crit pact!')}</p>
+    ${DATA.sideBranches.map(brRaw => {
+      const br = locBranch(brRaw);
       const unlocked = state.unlockedRealms.has(br.realm);
       const doneCount = prog[br.id] || 0;
       const step = Math.min(3, doneCount + 1);
       const doneThisRun = state.completedBranchesThisRun.has(br.id);
-      const statusText = !unlocked ? '未踏足該神域（鎖定）' : doneThisRun ? '本局已完成' : '踏入裂隙 →';
+      const statusText = !unlocked ? pick('未踏足該神域（鎖定）', 'Realm Locked') : doneThisRun ? pick('本局已完成', 'Completed') : pick('踏入裂隙 →', 'Enter Rift →');
       const statusColor = !unlocked ? '#8A746E' : doneThisRun ? '#8A746E' : '#38D9A9';
       return `
         <div class="choice-btn" data-br="${br.id}" style="display:flex;gap:14px;align-items:center;border-color:${unlocked ? br.color : '#4A302B'};opacity:${unlocked ? 1 : 0.52};">
@@ -3177,25 +3194,25 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
     el.onclick = () => {
       const sp = pool[Number(el.dataset.sp)];
       modal.classList.remove('show');
-      applySpoil(sp);
+      const spMsg = applySpoil(sp);
       const mapBanner = rebuildRealmsForWave(state.waveIndex, true);
       const wasFrozen = state.shopFrozen;
       state.shopFrozen = false;
       if (!wasFrozen) rollShop(true);
       else renderAll();
       // Advance directly to World Map unless player needs to click a god to equip an Engraving first!
-      if (sp.kind !== 'engrave') {
-        const extraMapMsg = (isTutRunActive() && state.waveIndex >= 2 && !state.tutAnnounced.has('side_rift'))
-          ? (() => {
-              state.tutAnnounced.add('side_rift');
-              const riftMsg = pick('支線裂隙已解鎖：可單擊紫色／金色裂隙額外拿遺物與援軍！', 'Side Rifts Unlocked! Click purple/gold Rifts for bonus relics & elite allies!');
-              return `${mapBanner ? mapBanner + ' ｜ ' : ''}${riftMsg}`;
-            })()
-          : mapBanner;
-        showCampaignMap(null, extraMapMsg);
+      if (sp.kind !== 'engrave' || state.engraveBag.length === 0) {
+        const parts = [];
+        if (spMsg && sp.kind === 'engrave') parts.push(spMsg);
+        if (mapBanner) parts.push(mapBanner);
+        if (isTutRunActive() && state.waveIndex >= 2 && !state.tutAnnounced.has('side_rift')) {
+          state.tutAnnounced.add('side_rift');
+          parts.push(pick('支線裂隙已解鎖：可單擊紫色／金色裂隙額外拿遺物與援軍！', 'Side Rifts Unlocked! Click purple/gold Rifts for bonus relics & elite allies!'));
+        }
+        showCampaignMap(null, parts.join(' ｜ '));
       } else {
         onEnterWavePrep();
-        if (mapBanner) showToast(pick(`${mapBanner}（裝完刻印後按 [星圖] 可選路線！）`, `${mapBanner} (Click [Map] after equipping Engraving!)`), true);
+        if (mapBanner) showToast(pick(`${mapBanner}（點選上方「待裝刻印」裝到神明後按 [星圖]）`, `${mapBanner} (Click [Engravings] to equip before [Map]!)`), true);
       }
     };
   });
@@ -3211,10 +3228,53 @@ function applySpoil(sp) {
     if (sp.addCorruption) state.corruption = Math.min(100, state.corruption + sp.addCorruption);
     showToast(pick(`✦ 獲得全局遺物：【${lSp.name}】！`, `✦ Global Relic Acquired: [${lSp.name}]!`), true);
   } else if (sp.kind === 'engrave') {
-    // Enter safe Targeting Mode instead of blind-slapping onto selectedCell/Relic!
-    state.engraveBag.push(sp);
-    state.targeting = { type: 'engrave', bagIndex: state.engraveBag.length - 1 };
-    showToast(pick(`✦ 獲得【${lSp.name}】！請點選祭壇或備戰席的戰鬥神明裝備（ESC 暫存背包）`, `✦ Got [${lSp.name}]! Click any combat god to equip (ESC to store in bag).`), true);
+    // Auto-equip onto best deployed combat god so gear is never forgotten in the bag!
+    let targetSlot = null;
+    let targetDef = null;
+    let targetWhere = null;
+    if (state.selectedCell) {
+      const [sr, sc] = state.selectedCell;
+      const s = state.grid[sr]?.[sc];
+      const d = s ? DATA.unitsById[s.unitId] : null;
+      if (s && d && !d.isRelicTile) { targetSlot = s; targetDef = d; targetWhere = { kind: 'grid', r: sr, c: sc }; }
+    }
+    if (!targetSlot) {
+      let bestScore = -1;
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const s = state.grid[r]?.[c];
+          if (!s) continue;
+          const d = DATA.unitsById[s.unitId];
+          if (!d || d.isRelicTile) continue;
+          const sc = (s.star || 1) * 100 + (d.atk || 0) - (s.engravings?.length || 0) * 10;
+          if (sc > bestScore) { bestScore = sc; targetSlot = s; targetDef = d; targetWhere = { kind: 'grid', r, c }; }
+        }
+      }
+    }
+    if (!targetSlot) {
+      for (let bi = 0; bi < state.bench.length; bi++) {
+        const s = state.bench[bi];
+        if (!s) continue;
+        const d = DATA.unitsById[s.unitId];
+        if (!d || d.isRelicTile) continue;
+        targetSlot = s; targetDef = d; targetWhere = { kind: 'bench', bi };
+        break;
+      }
+    }
+    if (targetSlot && targetDef) {
+      if (!targetSlot.engravings) targetSlot.engravings = [];
+      targetSlot.engravings.push(sp);
+      state.targeting = null;
+      if (targetWhere.kind === 'grid') { state.selectedCell = [targetWhere.r, targetWhere.c]; state.selectedBench = null; }
+      else { state.selectedBench = targetWhere.bi; state.selectedCell = null; }
+      const msg = pick(`✦ 【${lSp.name}】已自動裝備給【${locUnitName(targetDef)}】！（出售單位可退還換人）`, `✦ [${lSp.name}] auto-equipped to [${locUnitName(targetDef)}]! (Sell unit to refund & move)`);
+      showToast(msg, true);
+      return msg;
+    } else {
+      state.engraveBag.push(sp);
+      state.targeting = { type: 'engrave', bagIndex: state.engraveBag.length - 1 };
+      showToast(pick(`✦ 獲得【${lSp.name}】！請點選祭壇或備戰席的戰鬥神明裝備（ESC 暫存背包）`, `✦ Got [${lSp.name}]! Click any combat god to equip (ESC to store in bag).`), true);
+    }
   } else if (sp.kind === 'consumable') {
     if (sp.grantDuplicators) state.duplicators += sp.grantDuplicators;
     if (sp.grantGold) state.gold += sp.grantGold;
@@ -3885,6 +3945,7 @@ if (window.self !== window.top) {
 }
 
 loadData().then(() => {
+  preloadAllPortraits();
   const prefs = loadGamePrefs();
   if ([1, 2, 3].includes(prefs.defaultBattleSpeed)) {
     state.battleSpeed = prefs.defaultBattleSpeed;
