@@ -192,9 +192,20 @@ const CAPS = {
   BG_SPRITES: 14,
   FG_SPRITES: 26,
   INK_SLASHES: 8,
-  PARTICLES: 54,
+  PARTICLES: 108,
   FLIPBOOKS: 8,
+  DECALS: 14,
+  AMBIENTS: 28,
 };
+
+// Normalized coordinates of the 4 main courtyard fire bowls in arena_greek.jpg
+// (mapped through battleCanvas bgRect: x = -30, y = -20, w = cw + 60, h = ch + 40)
+const GREEK_BRAZIER_NORM = [
+  { nx: 0.395, ny: 0.120 },
+  { nx: 0.605, ny: 0.120 },
+  { nx: 0.335, ny: 0.862 },
+  { nx: 0.665, ny: 0.862 },
+];
 
 export class VfxEngine {
   constructor() {
@@ -208,6 +219,10 @@ export class VfxEngine {
     this.inkSlashes = [];
     this.particles = [];
     this.flipbooks = [];
+    this.decals = [];
+    this.ambients = [];
+    this.ambientRealm = null;
+    this.ambientTime = 0;
 
     // pixelfx-inspired hitstop director
     this.hitstopTimer = 0;
@@ -465,20 +480,53 @@ export class VfxEngine {
       });
     } else {
       const tex = variant === 'heavy' ? 'slash_02' : (Math.random() < 0.5 ? 'slash_01' : 'slash_03');
+      const flipSign = flip ? -1 : 1;
       this.spawnTextureEffect({
         texture: tex,
-        x,
-        y,
+        x: originX,
+        y: originY,
         color: pal.primary,
-        sizeStart: radius * 1.5,
+        sizeStart: radius * 1.55,
         sizeEnd: radius * 2.25,
-        rotation: angle + (flip ? -0.45 : 0.45),
-        rotSpeed: (flip ? -2.2 : 2.2),
+        rotation: slashAngle,
+        rotSpeed: flipSign * (variant === 'heavy' ? 1.8 : 2.2),
         alpha: isCrit ? 0.92 : 0.72,
         life: life * 1.05,
         blend: 'lighter',
         layer: 'fg',
+        scaleY: flipSign,
       });
+
+      // Shed 4-6 tangential streak sparks peeling off the crescent arc on crits / heavy swings
+      if (isCrit || variant === 'heavy') {
+        const sparkCount = isCrit ? 6 : 4;
+        const arcSpan = variant === 'heavy' ? 2.35 : 1.85;
+        for (let i = 0; i < sparkCount; i++) {
+          const u = (i + 0.5) / sparkCount;
+          const localA = -arcSpan * 0.45 + arcSpan * 0.9 * u;
+          const worldA = slashAngle + localA * flipSign;
+          const px = originX + Math.cos(worldA) * radius * 0.96;
+          const py = originY + Math.sin(worldA) * radius * 0.96;
+          // Tangential sweep velocity + subtle outward peel
+          const tx = -Math.sin(worldA) * flipSign;
+          const ty = Math.cos(worldA) * flipSign;
+          const spd = 115 + Math.random() * 145;
+          const pLife = 0.20 + Math.random() * 0.14;
+          pushCapped(this.particles, {
+            x: px,
+            y: py,
+            vx: tx * spd + Math.cos(worldA) * 55,
+            vy: ty * spd + Math.sin(worldA) * 55 - 12,
+            color: i % 2 === 0 ? pal.core : pal.primary,
+            size: isCrit ? 3.2 : 2.6,
+            kind: 'streak',
+            drag: 4.0,
+            gravity: 30,
+            life: pLife,
+            maxLife: pLife,
+          }, CAPS.PARTICLES);
+        }
+      }
     }
   }
 
@@ -529,6 +577,7 @@ export class VfxEngine {
     y,
     palette = 'greek',
     isCrit = false,
+    isExecute = false,
     heavy = false,
     dirX = 1,
     dirY = 0,
@@ -536,6 +585,52 @@ export class VfxEngine {
     const pal = resolvePalette(palette);
     const scale = (heavy ? 1.25 : 1.0) * (isCrit ? 1.3 : 1.0);
     const baseAngle = Math.atan2(dirY, dirX);
+
+    // 0. Crit / Execute subtle 2-frame RGB-split chromatic flare + additive bloom flash
+    if (isCrit || isExecute) {
+      const flareTex = isExecute ? 'star_07' : 'flare_01';
+      this.spawnTextureEffect({
+        texture: flareTex,
+        x: x - 4,
+        y,
+        color: '#38D9A9',
+        sizeStart: 38 * scale,
+        sizeEnd: 92 * scale,
+        rotation: 0.2,
+        alpha: 0.42,
+        life: 0.09,
+        blend: 'lighter',
+        layer: 'fg',
+        fadeInFrac: 0.08,
+      });
+      this.spawnTextureEffect({
+        texture: flareTex,
+        x: x + 4,
+        y,
+        color: '#FF6B6B',
+        sizeStart: 38 * scale,
+        sizeEnd: 92 * scale,
+        rotation: -0.2,
+        alpha: 0.42,
+        life: 0.09,
+        blend: 'lighter',
+        layer: 'fg',
+        fadeInFrac: 0.08,
+      });
+      this.spawnTextureEffect({
+        texture: 'circle_05',
+        x,
+        y,
+        color: pal.core,
+        sizeStart: 42,
+        sizeEnd: 135,
+        alpha: 0.52,
+        life: 0.16,
+        blend: 'lighter',
+        layer: 'fg',
+        fadeInFrac: 0.10,
+      });
+    }
 
     // 1. Blazing white core flare
     this.spawnTextureEffect({
@@ -859,12 +954,309 @@ export class VfxEngine {
     }
   }
 
+  // ==================== GROUND DECALS, DUST PUFFS & REALM AMBIENTS ====================
+
+  spawnFloorDecal({
+    x,
+    y,
+    radius = 54,
+    kind = 'scorch',
+    color = null,
+    life = 3.2,
+  }) {
+    const defaultColors = {
+      scorch: '#F76707',
+      solar: '#FF922B',
+      burn: '#E8590C',
+      frost: '#74C0FC',
+      poison: '#20C997',
+      crack: '#FFE066',
+      crit: '#FFE066',
+      snap: '#FFD43B',
+    };
+    const normKind = (kind === 'solar' || kind === 'burn') ? 'scorch'
+      : (kind === 'crit' || kind === 'snap') ? 'crack'
+      : kind;
+    pushCapped(this.decals, {
+      x,
+      y,
+      radius,
+      kind: normKind,
+      color: color || defaultColors[kind] || '#FFE066',
+      rotation: Math.random() * Math.PI * 2,
+      life,
+      maxLife: life,
+    }, CAPS.DECALS);
+  }
+
+  spawnDustPuff(x, y, scale = 1.0) {
+    this.spawnTextureEffect({
+      texture: 'smoke_04',
+      x,
+      y,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -8 - Math.random() * 10,
+      color: '#D8C3A5',
+      sizeStart: 18 * scale,
+      sizeEnd: 46 * scale,
+      rotation: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 1.4,
+      alpha: 0.44,
+      life: 0.34,
+      blend: 'source-over',
+      layer: 'bg',
+      scaleX: 1.25,
+      scaleY: 0.55,
+    });
+    for (let i = 0; i < 3; i++) {
+      const side = i === 0 ? -1 : i === 1 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+      const life = 0.24 + Math.random() * 0.14;
+      pushCapped(this.particles, {
+        x: x + side * (6 + Math.random() * 8),
+        y: y + (Math.random() - 0.5) * 5,
+        vx: side * (38 + Math.random() * 44),
+        vy: -14 - Math.random() * 20,
+        color: '#E6D5BE',
+        size: 2.2 * scale,
+        kind: 'dot',
+        drag: 3.4,
+        gravity: 40,
+        life,
+        maxLife: life,
+      }, CAPS.PARTICLES);
+    }
+  }
+
+  spawnTrailParticle(x, y, color = '#FFE066', size = 2.6, kind = 'dot') {
+    const life = 0.18 + Math.random() * 0.10;
+    pushCapped(this.particles, {
+      x: x + (Math.random() - 0.5) * 4,
+      y: y + (Math.random() - 0.5) * 4,
+      vx: (Math.random() - 0.5) * 26,
+      vy: -12 + (Math.random() - 0.5) * 20,
+      color,
+      size,
+      kind,
+      drag: 3.5,
+      gravity: kind === 'dot' ? -18 : 0,
+      life,
+      maxLife: life,
+    }, CAPS.PARTICLES);
+  }
+
+  _makeAmbientParticle(realm, w, h, randomPos = true) {
+    if (realm === 'norse') {
+      const isDiamond = Math.random() < 0.35;
+      return {
+        realm,
+        x: Math.random() * (w + 120),
+        y: randomPos ? Math.random() * h : -12,
+        vx: -28 - Math.random() * 26,
+        vy: 34 + Math.random() * 34,
+        size: isDiamond ? (2.8 + Math.random() * 2.2) : (1.8 + Math.random() * 2.0),
+        phase: Math.random() * Math.PI * 2,
+        alpha: isDiamond ? 0.52 : 0.38,
+        color: isDiamond ? '#A5D8FF' : '#E7F5FF',
+        kind: isDiamond ? 'diamond' : 'snow',
+      };
+    }
+    if (realm === 'egypt') {
+      return {
+        realm,
+        x: randomPos ? Math.random() * w : -10,
+        y: Math.random() * h,
+        vx: 16 + Math.random() * 24,
+        vy: -5 + (Math.random() - 0.5) * 14,
+        size: 1.5 + Math.random() * 2.0,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.28 + Math.random() * 0.24,
+        color: Math.random() < 0.45 ? '#FFE066' : '#FFC078',
+        kind: 'mote',
+      };
+    }
+    if (realm === 'cthulhu') {
+      const isBubble = Math.random() < 0.52;
+      return {
+        realm,
+        x: Math.random() * w,
+        y: randomPos ? Math.random() * h : h + 14,
+        vx: (Math.random() - 0.5) * 12,
+        vy: -(16 + Math.random() * 22),
+        size: isBubble ? (2.8 + Math.random() * 3.8) : (1.8 + Math.random() * 2.0),
+        phase: Math.random() * Math.PI * 2,
+        alpha: isBubble ? 0.36 : 0.42,
+        color: isBubble ? '#38D9A9' : (Math.random() < 0.5 ? '#DA77F2' : '#20C997'),
+        kind: isBubble ? 'bubble' : 'spore',
+      };
+    }
+    // Default: 'greek' — rising golden-orange embers (some drifting from the 4 Olympus fire bowls)
+    const fromBrazier = Math.random() < 0.55;
+    let bx = Math.random() * w;
+    let by = randomPos ? Math.random() * h : h + 8;
+    if (fromBrazier) {
+      const br = GREEK_BRAZIER_NORM[Math.floor(Math.random() * GREEK_BRAZIER_NORM.length)];
+      bx = -30 + br.nx * (w + 60) + (Math.random() - 0.5) * 28;
+      by = -20 + br.ny * (h + 40) - (randomPos ? Math.random() * 80 : 0);
+    }
+    return {
+      realm: 'greek',
+      x: bx,
+      y: by,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -(22 + Math.random() * 32),
+      size: 1.6 + Math.random() * 2.1,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.44 + Math.random() * 0.30,
+      color: Math.random() < 0.5 ? '#FFE066' : '#FF922B',
+      kind: 'ember',
+      life: fromBrazier ? (1.4 + Math.random() * 1.4) : (3.0 + Math.random() * 2.0),
+      maxLife: 2.8,
+    };
+  }
+
+  seedAmbients(realm, w, h) {
+    const key = (realm === 'norse' || realm === 'egypt' || realm === 'cthulhu') ? realm : 'greek';
+    this.ambientRealm = key;
+    this.ambients = [];
+    const targetCount = key === 'norse' ? 26 : key === 'cthulhu' ? 22 : 24;
+    for (let i = 0; i < Math.min(CAPS.AMBIENTS, targetCount); i++) {
+      this.ambients.push(this._makeAmbientParticle(key, w, h, true));
+    }
+  }
+
+  updateAmbients(realm, w, h, dt) {
+    const key = (realm === 'norse' || realm === 'egypt' || realm === 'cthulhu') ? realm : 'greek';
+    if (this.ambientRealm !== key || this.ambients.length === 0) {
+      this.seedAmbients(key, w, h);
+    }
+    if (dt <= 0) return;
+    this.ambientTime += dt;
+
+    for (let i = 0; i < this.ambients.length; i++) {
+      const a = this.ambients[i];
+      a.phase += dt * 2.2;
+      if (key === 'greek') {
+        a.x += (a.vx + Math.sin(a.phase) * 14) * dt;
+        a.y += a.vy * dt;
+        if (typeof a.life === 'number') a.life -= dt;
+        if (a.y < -12 || (typeof a.life === 'number' && a.life <= 0)) {
+          this.ambients[i] = this._makeAmbientParticle(key, w, h, false);
+        }
+      } else if (key === 'norse') {
+        a.x += (a.vx + Math.sin(a.phase) * 8) * dt;
+        a.y += a.vy * dt;
+        if (a.y > h + 14 || a.x < -16) {
+          this.ambients[i] = this._makeAmbientParticle(key, w, h, false);
+        }
+      } else if (key === 'egypt') {
+        a.x += a.vx * dt;
+        a.y += (a.vy + Math.sin(a.phase * 0.8) * 10) * dt;
+        if (a.x > w + 14 || a.y < -14 || a.y > h + 14) {
+          this.ambients[i] = this._makeAmbientParticle(key, w, h, false);
+        }
+      } else {
+        a.x += (a.vx + Math.sin(a.phase * 0.9) * 11) * dt;
+        a.y += a.vy * dt;
+        if (a.y < -16) {
+          this.ambients[i] = this._makeAmbientParticle(key, w, h, false);
+        }
+      }
+    }
+  }
+
+  renderAmbients(ctx, w = 1160, h = 580) {
+    const realm = this.ambientRealm || 'greek';
+    const t = this.ambientTime;
+
+    ctx.save();
+    if (realm === 'greek') {
+      // 4 soft warm flickering radial brazier glows over the Olympus fire bowls!
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < GREEK_BRAZIER_NORM.length; i++) {
+        const br = GREEK_BRAZIER_NORM[i];
+        const bx = -30 + br.nx * (w + 60);
+        const by = -20 + br.ny * (h + 40);
+        const flicker = 0.88 + 0.12 * Math.sin(t * 7.2 + i * 1.9) + 0.06 * Math.sin(t * 13.7 + i * 3.1);
+        const rad = 74 * flicker;
+        const g = ctx.createRadialGradient(bx, by, 4, bx, by, rad);
+        g.addColorStop(0, `rgba(255, 224, 102, ${(0.28 * flicker).toFixed(3)})`);
+        g.addColorStop(0.42, `rgba(255, 146, 43, ${(0.14 * flicker).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255, 120, 20, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bx, by, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (realm === 'egypt') {
+      // 2 faint diagonal top-left sunbeams across the Duat hall
+      ctx.globalCompositeOperation = 'lighter';
+      const beams = [
+        { x0: w * 0.06, width: 145, skew: 310, alpha: 0.075 },
+        { x0: w * 0.28, width: 96, skew: 300, alpha: 0.055 },
+      ];
+      for (let i = 0; i < beams.length; i++) {
+        const bm = beams[i];
+        const pulse = 0.85 + 0.15 * Math.sin(t * 0.9 + i * 1.7);
+        const g = ctx.createLinearGradient(bm.x0, 0, bm.x0 + bm.skew, h);
+        g.addColorStop(0, `rgba(255, 212, 96, ${(bm.alpha * pulse).toFixed(3)})`);
+        g.addColorStop(0.65, `rgba(255, 192, 120, ${(bm.alpha * 0.45 * pulse).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(255, 192, 120, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(bm.x0, -10);
+        ctx.lineTo(bm.x0 + bm.width, -10);
+        ctx.lineTo(bm.x0 + bm.width + bm.skew, h + 10);
+        ctx.lineTo(bm.x0 + bm.skew, h + 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Ambient motes / embers / snow / bubbles
+    for (const a of this.ambients) {
+      const tw = 0.65 + 0.35 * Math.sin(a.phase * 1.6);
+      if (a.kind === 'bubble') {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = a.alpha * tw;
+        ctx.strokeStyle = a.color;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.size, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (a.kind === 'diamond') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a.alpha * tw;
+        ctx.translate(a.x, a.y);
+        ctx.rotate(Math.PI / 4 + Math.sin(a.phase * 0.5) * 0.25);
+        ctx.fillStyle = a.color;
+        const r = a.size;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.restore();
+      } else {
+        ctx.globalCompositeOperation = (a.kind === 'ember' || a.kind === 'mote') ? 'lighter' : 'source-over';
+        ctx.globalAlpha = a.alpha * tw;
+        ctx.fillStyle = a.color;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   // ==================== UPDATE & RENDER ====================
 
   update(dt) {
     if (dt <= 0) return;
     this._updateSpriteList(this.bgSprites, dt);
     this._updateSpriteList(this.fgSprites, dt);
+
+    for (let i = this.decals.length - 1; i >= 0; i--) {
+      const d = this.decals[i];
+      d.life -= dt;
+      if (d.life <= 0) this.decals.splice(i, 1);
+    }
 
     for (let i = this.inkSlashes.length - 1; i >= 0; i--) {
       const s = this.inkSlashes[i];
@@ -916,8 +1308,75 @@ export class VfxEngine {
   }
 
   renderBackground(ctx) {
+    this._renderDecals(ctx);
     this._renderSpriteList(ctx, this.bgSprites);
     this._renderFlipbooks(ctx, 'bg');
+  }
+
+  _renderDecals(ctx) {
+    for (const d of this.decals) {
+      const age = d.maxLife - d.life;
+      const fadeIn = clamp(age / 0.08, 0, 1);
+      const fadeOut = clamp(d.life / (d.maxLife * 0.35), 0, 1);
+      const env = Math.min(fadeIn, fadeOut * fadeOut);
+      if (env <= 0.01) continue;
+
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.scale(1, 0.42);
+      ctx.rotate(d.rotation);
+      const sz = d.radius * 2;
+
+      if (d.kind === 'scorch') {
+        const darkTex = getTintedTexture('smoke_04', '#140B0C');
+        if (darkTex) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = env * 0.52;
+          ctx.drawImage(darkTex, -sz * 0.5, -sz * 0.5, sz, sz);
+        }
+        const ringTex = getTintedTexture('smoke_04', d.color);
+        if (ringTex) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = env * 0.24;
+          ctx.drawImage(ringTex, -sz * 0.38, -sz * 0.38, sz * 0.76, sz * 0.76);
+        }
+      } else if (d.kind === 'frost') {
+        const tex = getTintedTexture('magic_05', d.color);
+        if (tex) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = env * 0.46;
+          ctx.drawImage(tex, -sz * 0.5, -sz * 0.5, sz, sz);
+        }
+      } else if (d.kind === 'poison') {
+        const puddle = getTintedTexture('smoke_04', '#2F9E44');
+        const ring = getTintedTexture('circle_02', d.color);
+        if (puddle) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = env * 0.44;
+          ctx.drawImage(puddle, -sz * 0.5, -sz * 0.5, sz, sz);
+        }
+        if (ring) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = env * 0.36;
+          ctx.drawImage(ring, -sz * 0.46, -sz * 0.46, sz * 0.92, sz * 0.92);
+        }
+      } else {
+        // 'crack' (golden shock-crack for crits / snaps / boss slams)
+        const base = getTintedTexture('magic_04', '#140B0C');
+        const crack = getTintedTexture('magic_04', d.color);
+        if (base) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = env * 0.48;
+          ctx.drawImage(base, -sz * 0.54, -sz * 0.54, sz * 1.08, sz * 1.08);
+        }
+        if (crack) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = env * 0.42;
+          ctx.drawImage(crack, -sz * 0.5, -sz * 0.5, sz, sz);
+        }
+      }
+      ctx.restore();
+    }
   }
 
   renderForeground(ctx) {
@@ -1042,15 +1501,72 @@ export class VfxEngine {
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Layer 3: Blazing White Additive Core Ribbon
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = fade * 0.95;
-    ctx.strokeStyle = sl.palette.core;
-    ctx.lineWidth = Math.max(1.8, midThick * 0.34);
+    // Subtle dark-ink trailing rim along the back edge of the crescent cleave
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = fade * 0.72;
+    ctx.strokeStyle = sl.palette.ink || '#140B0C';
+    ctx.lineWidth = isHeavy ? 2.4 : 1.8;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, r + midThick * 0.12, tailAngle + (headAngle - tailAngle) * 0.25, headAngle);
+    const rimSteps = 10;
+    for (let i = 0; i <= rimSteps; i++) {
+      const u = (i / rimSteps) * 0.65;
+      const a = tailAngle + (headAngle - tailAngle) * u;
+      const rad = Math.max(6, r - midThick * 0.5 * Math.pow(Math.sin(u * Math.PI), 1.05));
+      const px = Math.cos(a) * rad;
+      const py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
     ctx.stroke();
+
+    // Layer 3: True Razor-Tapered Inner Crescent Core Polygon (additive 'lighter')
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = fade * 0.96;
+    const coreSteps = 14;
+    const coreStart = tailAngle + (headAngle - tailAngle) * 0.14;
+    const coreSpan = headAngle - coreStart;
+    const coreHalf = Math.max(1.8, midThick * 0.27);
+    const coreR = r + midThick * 0.11;
+    ctx.beginPath();
+    for (let i = 0; i <= coreSteps; i++) {
+      const u = i / coreSteps;
+      const a = coreStart + coreSpan * u;
+      const t = Math.pow(Math.sin(u * Math.PI), 0.55);
+      const rad = coreR + coreHalf * t;
+      const px = Math.cos(a) * rad;
+      const py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    for (let i = coreSteps; i >= 0; i--) {
+      const u = i / coreSteps;
+      const a = coreStart + coreSpan * u;
+      const t = Math.pow(Math.sin(u * Math.PI), 0.55);
+      const rad = coreR - coreHalf * 0.88 * t;
+      ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fillStyle = sl.palette.core;
+    ctx.fill();
+
+    // White-hot leading glint at headAngle
+    const gx = Math.cos(headAngle) * (r + midThick * 0.08);
+    const gy = Math.sin(headAngle) * (r + midThick * 0.08);
+    const glintR = (isHeavy ? 13 : 9.5) * sl.scale * (0.75 + 0.35 * (1 - sweep));
+    ctx.globalAlpha = fade * 0.98;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - glintR);
+    ctx.lineTo(gx + glintR * 0.24, gy - glintR * 0.24);
+    ctx.lineTo(gx + glintR * 1.15, gy);
+    ctx.lineTo(gx + glintR * 0.24, gy + glintR * 0.24);
+    ctx.lineTo(gx, gy + glintR);
+    ctx.lineTo(gx - glintR * 0.24, gy + glintR * 0.24);
+    ctx.lineTo(gx - glintR * 1.15, gy);
+    ctx.lineTo(gx - glintR * 0.24, gy - glintR * 0.24);
+    ctx.closePath();
+    ctx.fill();
   }
 
   _drawClawMarks(ctx, sl, sweep, fade) {

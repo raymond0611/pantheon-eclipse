@@ -1400,6 +1400,7 @@ function rotateSelected() {
     const k = `${u.r},${u.c}`;
     return [k, getUnitResonanceMult(u, beforeInMap.get(k))];
   }));
+  const beforeLinksCount = beforeBoard.links.length;
 
   slot.rot = ((slot.rot || 0) + 1) % 4;
   sfx.playRotate();
@@ -1411,6 +1412,8 @@ function rotateSelected() {
   // Instant visual stat-delta & Hub Resonance feedback for buffed allies!
   const newDeltas = {};
   const deltaSummary = [];
+  let formedNewHub = false;
+  let formedNewLink = linksNow > beforeLinksCount;
   for (const au of afterBoard.computedUnits) {
     const key = `${au.r},${au.c}`;
     const bu = beforeMap.get(key);
@@ -1425,6 +1428,8 @@ function rotateSelected() {
     const afterRes = getUnitResonanceMult(au, afterIn);
     const beforeRes = beforeResMap.get(key) || 1;
     const gainedHub = afterIn >= 2 && afterRes > beforeRes + 0.01;
+    if (gainedHub) formedNewHub = true;
+    if (afterIn > beforeIn) formedNewLink = true;
     const parts = [];
     if (gainedHub) parts.push(`×${afterRes.toFixed(2)}`);
     if (dAtk > 0) parts.push(pick(`攻+${dAtk}`, `ATK+${dAtk}`));
@@ -1452,6 +1457,67 @@ function rotateSelected() {
     else if (state.tutStep === 'rotate') state.tutStep = 'fight';
   }
   renderAll();
+
+  // v0.8.1 Tactile rotation micro-spring & expanding SVG shock-ring!
+  const rotCellEl = document.getElementById('altarGrid')?.children[r * GRID_SIZE + c];
+  if (rotCellEl) {
+    rotCellEl.style.setProperty('--rot-dir', (slot.rot % 2 === 0) ? '-1' : '1');
+    rotCellEl.classList.remove('just-rotated');
+    void rotCellEl.offsetWidth;
+    rotCellEl.classList.add('just-rotated');
+    rotCellEl.addEventListener('animationend', () => rotCellEl.classList.remove('just-rotated'), { once: true });
+  }
+  const slotDef = DATA.unitsById[slot.unitId];
+  const rippleColor = formedNewHub ? '#FFD43B' : formedNewLink ? (slotDef?.isRelicTile ? '#38D9A9' : '#FFD43B') : '#DFC9B8';
+  spawnConduitRipple(r, c, rippleColor, formedNewHub);
+}
+
+function spawnConduitRipple(r, c, color = '#FFD43B', isDoubleHub = false) {
+  const svg = document.getElementById('conduitSvg');
+  if (!svg) return;
+  const cx = c * 108 + 48;
+  const cy = r * 108 + 48;
+  const ns = 'http://www.w3.org/2000/svg';
+  const makeRing = (delayMs, strokeColor, strokeW) => {
+    const appendAndPlay = () => {
+      if (!svg.isConnected) return;
+      const ring = document.createElementNS(ns, 'circle');
+      ring.setAttribute('cx', String(cx));
+      ring.setAttribute('cy', String(cy));
+      ring.setAttribute('r', '22');
+      ring.setAttribute('fill', 'none');
+      ring.setAttribute('stroke', strokeColor);
+      ring.setAttribute('stroke-width', String(strokeW));
+      ring.setAttribute('opacity', '0');
+      ring.setAttribute('filter', 'url(#conduitGlow)');
+      const animR = document.createElementNS(ns, 'animate');
+      animR.setAttribute('attributeName', 'r');
+      animR.setAttribute('from', '22');
+      animR.setAttribute('to', '62');
+      animR.setAttribute('dur', '280ms');
+      animR.setAttribute('begin', 'indefinite');
+      animR.setAttribute('fill', 'freeze');
+      animR.setAttribute('calcMode', 'spline');
+      animR.setAttribute('keySplines', '0.16 1 0.3 1');
+      const animO = document.createElementNS(ns, 'animate');
+      animO.setAttribute('attributeName', 'opacity');
+      animO.setAttribute('values', '0.95;0');
+      animO.setAttribute('dur', '280ms');
+      animO.setAttribute('begin', 'indefinite');
+      animO.setAttribute('fill', 'freeze');
+      ring.appendChild(animR);
+      ring.appendChild(animO);
+      svg.appendChild(ring);
+      try { animR.beginElement(); animO.beginElement(); } catch (_) { ring.setAttribute('opacity', '0.9'); }
+      setTimeout(() => { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 340);
+    };
+    if (delayMs > 0) setTimeout(appendAndPlay, delayMs);
+    else appendAndPlay();
+  };
+  makeRing(0, color, isDoubleHub ? 4 : 3);
+  if (isDoubleHub) {
+    makeRing(110, '#FFE066', 2.8);
+  }
 }
 
 function sellSelected() {
@@ -1947,6 +2013,8 @@ function renderAll() {
   // Center: 5×5 Astral Altar (with Terrain Tiles + Live Preview + Targeting Mode!)
   const gridEl = document.getElementById('altarGrid');
   gridEl.innerHTML = '';
+  const deltaLayerEl = document.getElementById('altarDeltaLayer');
+  if (deltaLayerEl) deltaLayerEl.innerHTML = '';
   const statsMap = new Map(boardState.computedUnits.map(u => [`${u.r},${u.c}`, u]));
   const selTargets = getSelectedTargetsMap();
 
@@ -2004,7 +2072,6 @@ function renderAll() {
           ${buffCnt > 0 ? `<div class="buff-count-badge">${pick(`+${buffCnt}導`, `+${buffCnt}▲`)}</div>` : ''}
           ${isHubResonant ? `<div class="hub-res-badge" title="${pick(`導流樞紐共鳴：${inLinkCnt} 條匯入導流，效果 ×${resMultVal.toFixed(2)}`, `Conduit Hub: ${inLinkCnt} incoming links, ×${resMultVal.toFixed(2)} resonance`)}">×${resMultVal.toFixed(2)}</div>` : ''}
           ${slot.star > 1 ? `<div class="star-tag">${'★'.repeat(slot.star)}</div>` : ''}
-          ${deltaPopText ? `<div class="cell-delta-pop ${deltaPopIsHub ? 'hub-pop' : ''}">${deltaPopText}</div>` : ''}
           <img class="cell-art" src="${getPortraitUrl(def.id)}" alt="${uName}" />
           <div class="cell-scrim"></div>
           <div class="cell-label">
@@ -2012,6 +2079,14 @@ function renderAll() {
             <div class="cell-stats">${def.isRelicTile ? pick('4向增幅', '4-Way Buff') : `${comp.atk} / ${comp.maxHp}`}</div>
           </div>
         `;
+        if (deltaPopText && deltaLayerEl) {
+          const pop = document.createElement('div');
+          pop.className = `cell-delta-pop ${deltaPopIsHub ? 'hub-pop' : ''}`;
+          pop.style.left = `${c * 108 + 48}px`;
+          pop.style.top = `${r * 108 - 14}px`;
+          pop.textContent = deltaPopText;
+          deltaLayerEl.appendChild(pop);
+        }
         cell.addEventListener('dragstart', () => { state.dragSource = { type: 'grid', r, c }; });
         cell.addEventListener('dragend', () => { state.dragSource = null; state.hoverPreview = null; renderConduitSvg(); });
       } else {
@@ -2165,7 +2240,7 @@ function renderAll() {
         </div>
       </div>
       ${showLoreCard ? `<div class="info-card" style="color:#DFC9B8;font-size:11px;">${loreText}</div>` : ''}
-      <div style="display:flex;gap:7px;margin-top:auto;">
+      <div style="display:flex;gap:7px;margin-top:auto;position:sticky;bottom:0;background:var(--panel);padding-top:6px;flex-shrink:0;z-index:3;">
         ${state.selectedBench === null ? `<button class="btn-chunky ${isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'rotate' ? 'tut-highlight' : ''}" id="btnRotateUnit" style="flex:1;background:#265D94;border-color:#4DABF7;padding:7px;font-size:12px;">${UI_ICONS.rotate(13)} ${pick('旋轉 [R]', 'Rotate [R]')}</button>` : ''}
         <button class="btn-chunky" id="btnSellUnit" style="flex:1;background:#592224;border-color:#9E3A3E;color:#FFC9C9;padding:7px;font-size:12px;">${UI_ICONS.coin(13)} ${pick(`出售 +${refund}G [S]`, `Sell +${refund}G [S]`)}</button>
       </div>
@@ -2306,7 +2381,7 @@ function renderAll() {
         <img class="cell-art" src="${getPortraitUrl(bDef.id)}" alt="${bName}" />
         <div class="cell-scrim"></div>
         ${isUpgradeSwap ? `<div class="bench-swap-badge">${t('benchSwapTag', {}, '▲上陣')}</div>` : ''}
-        ${bSlot.star > 1 ? `<div class="star-tag" style="font-size:10px;top:3px;right:3px;">${'★'.repeat(bSlot.star)}</div>` : ''}
+        ${bSlot.star > 1 ? `<div class="star-tag" style="font-size:10px;top:${isUpgradeSwap ? 17 : 3}px;right:3px;">${'★'.repeat(bSlot.star)}</div>` : ''}
         <div class="cell-label"><div class="cell-name" style="font-size:10.5px;">${bName}${bSlot.engravings?.length ? '✦' : ''}</div></div>
       `;
       el.addEventListener('dragstart', () => { state.dragSource = { type: 'bench', i }; });
@@ -2351,9 +2426,29 @@ function renderAll() {
 function renderConduitSvg() {
   const svg = document.getElementById('conduitSvg');
   const cellCenter = (i) => i * 108 + 48;
+  const defsHtml = `<defs><filter id="conduitGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.0" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
   const dimParts = [];
+  const bridgeParts = [];
   const activeParts = [];
   const selectedParts = [];
+
+  // Count incoming active conduits per cell so Hub-Resonant targets (>= 2) run faster with twin orbs
+  const incomingCounts = new Map();
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const slot = state.grid[r][c];
+      if (!slot) continue;
+      const def = DATA.unitsById[slot.unitId];
+      for (const dir of getRotatedDirs(def?.conduitDirs || [], slot.rot || 0)) {
+        const [dr, dc] = DIR_OFFSETS[dir];
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && state.grid[nr][nc]) {
+          const k = `${nr},${nc}`;
+          incomingCounts.set(k, (incomingCounts.get(k) || 0) + 1);
+        }
+      }
+    }
+  }
 
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
@@ -2392,6 +2487,23 @@ function renderConduitSvg() {
         const tip = `${tipX},${tipY}`;
 
         if (hasTarget) {
+          const targetIncoming = incomingCounts.get(`${nr},${nc}`) || 0;
+          const isHubTarget = targetIncoming >= 2;
+          const bx1 = cx + dc * 42 + ox;
+          const by1 = cy + dr * 42 + oy;
+          const bx2 = cx + dc * 66 + ox;
+          const by2 = cy + dr * 66 + oy;
+          const orbDur = isHubTarget ? '0.6s' : '0.95s';
+          const flowCls = isHubTarget ? 'conduit-flow-line hub-fast' : 'conduit-flow-line';
+          const motionPath = `M ${bx1},${by1} L ${bx2},${by2}`;
+          bridgeParts.push(
+            `<line x1="${bx1}" y1="${by1}" x2="${bx2}" y2="${by2}" stroke="${activeColor}" stroke-width="${isHubTarget ? 3.8 : 3.2}" stroke-linecap="round" stroke-opacity="0.92" filter="url(#conduitGlow)" class="${flowCls}"/>`
+          );
+          const orb1 = `<circle r="3.2" fill="#FFFDF2" stroke="${activeColor}" stroke-width="1.3" filter="url(#conduitGlow)"><animateMotion dur="${orbDur}" repeatCount="indefinite" path="${motionPath}"/></circle>`;
+          const orb2 = isHubTarget
+            ? `<circle r="3.2" fill="#FFFDF2" stroke="${activeColor}" stroke-width="1.3" filter="url(#conduitGlow)"><animateMotion dur="0.6s" begin="0.3s" repeatCount="indefinite" path="${motionPath}"/></circle>`
+            : '';
+          bridgeParts.push(orb1, orb2);
           const poly = `<polygon points="${p1} ${p2} ${tip}" fill="${activeColor}" stroke="#140B0C" stroke-width="3" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px ${activeColor});"/>`;
           if (isSelectedSource) selectedParts.push(poly);
           else activeParts.push(poly);
@@ -2444,8 +2556,8 @@ function renderConduitSvg() {
     }
   }
 
-  // Strict z-order: dim/wasted arrows bottom -> active arrows mid -> selected unit arrows & warnings top!
-  svg.innerHTML = [...dimParts, ...activeParts, ...selectedParts].join('');
+  // Strict z-order: defs -> dim/wasted arrows -> glowing bridges & orbs -> active chevrons -> selected chevrons & warnings!
+  svg.innerHTML = defsHtml + [...dimParts, ...bridgeParts, ...activeParts, ...selectedParts].join('');
 
   // Update clean zero-overlap Live Selected Conduit Readout Bar directly above the 5×5 grid!
   const bar = document.getElementById('altarConduitBar');
@@ -4078,6 +4190,44 @@ if (window.self !== window.top) {
   const topBar = document.querySelector('.top-bar');
   if (topBar) topBar.classList.add('embed-safe');
 }
+
+// Delegated Balatro-style subtle shop card hover tilt & foil sheen (60fps-safe, single listener pair!)
+(function initShopCardTilt() {
+  const shopEl = document.getElementById('shopCards');
+  if (!shopEl) return;
+  let activeCard = null;
+  const resetCard = (card) => {
+    if (!card) return;
+    card.classList.remove('tilting');
+    card.style.removeProperty('--rx');
+    card.style.removeProperty('--ry');
+    card.style.removeProperty('--mx');
+    card.style.removeProperty('--my');
+  };
+  shopEl.addEventListener('pointermove', (e) => {
+    const card = e.target.closest('.shop-card');
+    if (!card || card.classList.contains('sold') || card.classList.contains('banished')) {
+      if (activeCard) { resetCard(activeCard); activeCard = null; }
+      return;
+    }
+    if (activeCard && activeCard !== card) resetCard(activeCard);
+    activeCard = card;
+    const rect = card.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const ry = ((nx - 0.5) * 11).toFixed(2);
+    const rx = ((0.5 - ny) * 11).toFixed(2);
+    card.style.setProperty('--rx', `${rx}deg`);
+    card.style.setProperty('--ry', `${ry}deg`);
+    card.style.setProperty('--mx', `${(nx * 100).toFixed(1)}%`);
+    card.style.setProperty('--my', `${(ny * 100).toFixed(1)}%`);
+    card.classList.add('tilting');
+  });
+  shopEl.addEventListener('pointerleave', () => {
+    if (activeCard) { resetCard(activeCard); activeCard = null; }
+  });
+})();
 
 loadData().then(() => {
   preloadAllPortraits();

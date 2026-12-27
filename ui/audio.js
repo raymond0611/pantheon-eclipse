@@ -1,4 +1,4 @@
-// Procedural Web Audio Synthesizer & Dynamic Ambient BGM Engine (v0.7.0)
+// Procedural Web Audio Synthesizer & Dynamic Ambient BGM Engine (v0.8.1)
 // 0-KB Commercial-Grade Organic Combat Audio: Cached White Noise Buffer, Multi-Mode BGM,
 // Throttled & Polyphony-Capped SFX with Soft Limiter Bus, Separate SFX/BGM Volume Controls.
 const AUDIO_SETTINGS_KEY = 'pe_audio_settings_v1';
@@ -45,6 +45,9 @@ class SoundEngine {
     this.lastShieldBreakTs = 0;
     this.lastHealTs = 0;
     this.lastDeathTs = 0;
+    this.lastCastTs = 0;
+    this.lastLightningTs = 0;
+    this.lastShieldGainTs = 0;
 
     this.activeVoices = 0;
     this.maxVoices = 12;
@@ -57,6 +60,9 @@ class SoundEngine {
     this.bgmStep = 0;
     this.bgmMaster = null;
     this.bgmFilter = null;
+    this._bgmDuckTimer = null;
+    this._bgmDuckFactor = 1.0;
+    this._bgmDuckFilterMult = 1.0;
 
     this.loadSettings();
   }
@@ -85,6 +91,12 @@ class SoundEngine {
   setMuted(m) {
     this.muted = !!m;
     this.saveSettings();
+    if (this.muted && this._bgmDuckTimer) {
+      clearTimeout(this._bgmDuckTimer);
+      this._bgmDuckTimer = null;
+      this._bgmDuckFactor = 1.0;
+      this._bgmDuckFilterMult = 1.0;
+    }
     if (!this.muted && this.bgmEnabled && this.ctx && !this.bgmTimer) {
       this.startAmbientBgm();
     }
@@ -105,6 +117,12 @@ class SoundEngine {
   setBgmEnabled(on) {
     this.bgmEnabled = !!on;
     this.saveSettings();
+    if (!this.bgmEnabled && this._bgmDuckTimer) {
+      clearTimeout(this._bgmDuckTimer);
+      this._bgmDuckTimer = null;
+      this._bgmDuckFactor = 1.0;
+      this._bgmDuckFilterMult = 1.0;
+    }
     if (this.bgmEnabled && !this.muted) this.startAmbientBgm();
     this.syncBgmGain();
   }
@@ -161,9 +179,48 @@ class SoundEngine {
 
   syncBgmGain() {
     if (this.bgmMaster && this.ctx) {
-      const target = (this.muted || !this.bgmEnabled) ? 0 : (0.14 * this.bgmVolume);
+      const target = (this.muted || !this.bgmEnabled)
+        ? 0
+        : (0.14 * this.bgmVolume * this._bgmDuckFactor);
       this.bgmMaster.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
     }
+  }
+
+  // Smoothly dip BGM gain & lowpass cutoff on ultimates/boss waves, then recover cleanly
+  duckBgm(amount = 0.4, duration = 0.45) {
+    if (!this.ctx || !this.bgmMaster || this.muted || !this.bgmEnabled) return;
+    const duckAmt = Math.max(0, Math.min(0.9, Number(amount) || 0));
+    const holdMs = Math.max(80, Math.round((Number(duration) || 0.45) * 1000));
+    const now = this.ctx.currentTime;
+
+    this._bgmDuckFactor = 1 - duckAmt;
+    this._bgmDuckFilterMult = 1 - duckAmt * 0.55;
+
+    const dippedGain = 0.14 * this.bgmVolume * this._bgmDuckFactor;
+    this.bgmMaster.gain.setTargetAtTime(dippedGain, now, 0.045);
+
+    if (this.bgmFilter) {
+      const cfg = BGM_MODES[this.bgmMode] || BGM_MODES.prep;
+      const dippedFreq = Math.max(240, cfg.filterFreq * this._bgmDuckFilterMult);
+      this.bgmFilter.frequency.setTargetAtTime(dippedFreq, now, 0.055);
+    }
+
+    if (this._bgmDuckTimer) clearTimeout(this._bgmDuckTimer);
+    this._bgmDuckTimer = setTimeout(() => {
+      this._bgmDuckTimer = null;
+      this._bgmDuckFactor = 1.0;
+      this._bgmDuckFilterMult = 1.0;
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      if (this.bgmMaster) {
+        const restoreGain = (this.muted || !this.bgmEnabled) ? 0 : (0.14 * this.bgmVolume);
+        this.bgmMaster.gain.setTargetAtTime(restoreGain, t, 0.22);
+      }
+      if (this.bgmFilter) {
+        const cfg = BGM_MODES[this.bgmMode] || BGM_MODES.prep;
+        this.bgmFilter.frequency.setTargetAtTime(cfg.filterFreq, t, 0.24);
+      }
+    }, holdMs);
   }
 
   // Dynamic Multi-Intensity Ambient BGM Switcher: 'prep' | 'battle' | 'boss'
@@ -179,8 +236,9 @@ class SoundEngine {
     }
 
     const cfg = BGM_MODES[nextMode];
+    const targetFreq = Math.max(240, cfg.filterFreq * this._bgmDuckFilterMult);
     // Smooth filter glide so intensity shifts have zero clicks
-    this.bgmFilter.frequency.setTargetAtTime(cfg.filterFreq, this.ctx.currentTime, 0.18);
+    this.bgmFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.18);
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
@@ -462,7 +520,17 @@ class SoundEngine {
   }
 
   playRotate() {
-    this.tone(520, 0.045, 'square', 0.06, 680);
+    // Tactile carved-stone/wood dial click: short 1800->900Hz bandpass transient + warm 420->560Hz triangle tick
+    this.playNoise({
+      duration: 0.032,
+      gain: 0.085,
+      filterType: 'bandpass',
+      freqStart: 1800,
+      freqEnd: 900,
+      q: 2.6,
+      attack: 0.002,
+    });
+    this.tone(420, 0.042, 'triangle', 0.075, 560, { attack: 0.003 });
   }
 
   playReject() {
@@ -478,7 +546,109 @@ class SoundEngine {
     [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.13, 'triangle', 0.12), i * 55));
   }
 
-  // ==================== ORGANIC COMBAT SFX (v0.7.0) ====================
+  // ==================== ORGANIC COMBAT SFX (v0.8.1) ====================
+
+  playCast(style = 'orb') {
+    const now = nowMs();
+    if (now - this.lastCastTs < 60) return;
+    this.lastCastTs = now;
+
+    if (style === 'solar') {
+      this.playNoise({
+        duration: 0.075,
+        gain: 0.052,
+        filterType: 'bandpass',
+        freqStart: 1100,
+        freqEnd: 2600,
+        q: 1.6,
+        attack: 0.005,
+      });
+      this.tone(523.25, 0.08, 'triangle', 0.058, 784, { attack: 0.006 });
+      this.tone(1046.5, 0.065, 'sine', 0.03, 1174.66, { delay: 0.014, attack: 0.006 });
+    } else if (style === 'eldritch') {
+      this.playNoise({
+        duration: 0.085,
+        gain: 0.055,
+        filterType: 'bandpass',
+        freqStart: 680,
+        freqEnd: 1480,
+        q: 2.8,
+        attack: 0.008,
+      });
+      this.tone(311.13, 0.095, 'sine', 0.058, 233.08, { attack: 0.008 });
+      this.tone(466.16, 0.07, 'triangle', 0.028, 415.3, { delay: 0.018, attack: 0.007 });
+    } else if (style === 'frost') {
+      this.playNoise({
+        duration: 0.068,
+        gain: 0.046,
+        filterType: 'highpass',
+        freqStart: 2900,
+        freqEnd: 4200,
+        q: 1.5,
+        attack: 0.004,
+      });
+      this.tone(1174.66, 0.075, 'sine', 0.046, 1567.98, { attack: 0.005 });
+      this.tone(1760, 0.065, 'triangle', 0.026, 1975.53, { delay: 0.016, attack: 0.005 });
+    } else if (style === 'lunar') {
+      this.playNoise({
+        duration: 0.085,
+        gain: 0.042,
+        filterType: 'bandpass',
+        freqStart: 1500,
+        freqEnd: 980,
+        q: 2.2,
+        attack: 0.01,
+      });
+      this.tone(659.25, 0.105, 'sine', 0.052, 880, { attack: 0.01 });
+      this.tone(987.77, 0.085, 'triangle', 0.028, 1318.51, { delay: 0.02, attack: 0.01 });
+    } else {
+      // 'orb' default
+      this.playNoise({
+        duration: 0.072,
+        gain: 0.048,
+        filterType: 'bandpass',
+        freqStart: 1400,
+        freqEnd: 760,
+        q: 2.0,
+        attack: 0.005,
+      });
+      this.tone(520, 0.075, 'sine', 0.055, 740, { attack: 0.005 });
+    }
+  }
+
+  playLightning() {
+    const now = nowMs();
+    if (now - this.lastLightningTs < 85) return;
+    this.lastLightningTs = now;
+    // Brief highpass electric crack
+    this.playNoise({
+      duration: 0.068,
+      gain: 0.115,
+      filterType: 'highpass',
+      freqStart: 4200,
+      freqEnd: 1300,
+      q: 1.1,
+      attack: 0.002,
+    });
+    // Rapid descending pitched zap
+    this.tone(1850, 0.088, 'sawtooth', 0.062, 190, {
+      attack: 0.002,
+      filterType: 'bandpass',
+      filterFreq: 1400,
+      filterQ: 1.6,
+    });
+    // Subtle warm sub thump
+    this.tone(132, 0.16, 'sine', 0.125, 44, { attack: 0.005 });
+  }
+
+  playShieldGain() {
+    const now = nowMs();
+    if (now - this.lastShieldGainTs < 90) return;
+    this.lastShieldGainTs = now;
+    // Soft crystalline harmonic chime (high triangle fifth)
+    this.tone(880, 0.14, 'triangle', 0.056, 892, { attack: 0.008 });
+    this.tone(1318.51, 0.16, 'triangle', 0.044, 1332, { delay: 0.028, attack: 0.008 });
+  }
 
   playSlash(style = 'sword', isCrit = false) {
     const now = nowMs();

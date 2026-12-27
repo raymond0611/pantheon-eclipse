@@ -214,14 +214,14 @@ button, input, select, textarea {
 .targeting-banner.show { display: block; }
 .targeting-banner.show ~ .workspace .altar-header-row { visibility: hidden; }
 
-/* Main 3-Column Workspace (658px fixed height) */
+/* Main 3-Column Workspace (fills remaining #gameStage height cleanly with zero dock clip) */
 .workspace {
-  height: 658px;
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 274px 1fr 336px;
   gap: 12px;
   padding: 10px 14px;
-  flex-shrink: 0;
 }
 
 .panel {
@@ -262,6 +262,24 @@ button, input, select, textarea {
   gap: 5px;
   padding-right: 2px;
 }
+#synergyList {
+  scrollbar-width: thin;
+  scrollbar-color: #6E4E42 transparent;
+  padding-right: 4px;
+}
+#synergyList::-webkit-scrollbar {
+  width: 5px;
+}
+#synergyList::-webkit-scrollbar-track {
+  background: transparent;
+}
+#synergyList::-webkit-scrollbar-thumb {
+  background: #6E4E42;
+  border-radius: 999px;
+}
+#synergyList::-webkit-scrollbar-thumb:hover {
+  background: #9B715E;
+}
 
 .syn-row {
   background: #2D1B1A;
@@ -297,7 +315,7 @@ button, input, select, textarea {
   align-items: center;
   justify-content: flex-start;
   position: relative;
-  padding: 8px 11px 40px 11px;
+  padding: 8px 11px 18px 11px;
   gap: 4px;
 }
 
@@ -368,6 +386,16 @@ button, input, select, textarea {
   height: 528px;
   pointer-events: none;
   z-index: 12;
+  overflow: visible;
+}
+.altar-delta-layer {
+  position: absolute;
+  inset: 0;
+  width: 528px;
+  height: 528px;
+  pointer-events: none;
+  z-index: 18;
+  overflow: visible;
 }
 
 .cell {
@@ -404,18 +432,64 @@ button, input, select, textarea {
 }
 .cell.drag-over { border-color: #40C057 !important; box-shadow: 0 0 14px rgba(64, 192, 87, 0.7); }
 
-/* Special Altar Terrain Tiles */
+/* Special Altar Terrain Tiles + Living Leyline Auras */
+@keyframes leylineShimmer {
+  0%   { opacity: 0.35; transform: scale(0.96); }
+  100% { opacity: 0.85; transform: scale(1.04); }
+}
+.cell.tile-nexus:not(.locked),
+.cell.tile-abyss:not(.locked),
+.cell.tile-bastion:not(.locked) {
+  isolation: isolate;
+}
+.cell.tile-nexus:not(.locked)::before,
+.cell.tile-abyss:not(.locked)::before,
+.cell.tile-bastion:not(.locked)::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  animation: leylineShimmer 3.6s ease-in-out infinite alternate;
+  will-change: opacity, transform;
+}
 .cell.tile-nexus:not(.locked) {
   background: radial-gradient(circle at center, rgba(255, 212, 59, 0.22), #3E2724);
   border-color: #D9A404;
+}
+.cell.tile-nexus:not(.locked)::before {
+  background: radial-gradient(circle at center, rgba(255, 212, 59, 0.26) 0%, rgba(245, 159, 0, 0.08) 45%, transparent 72%);
 }
 .cell.tile-abyss:not(.locked) {
   background: radial-gradient(circle at center, rgba(32, 201, 151, 0.22), #2A1E28);
   border-color: #12B886;
 }
+.cell.tile-abyss:not(.locked)::before {
+  background: radial-gradient(circle at center, rgba(56, 217, 169, 0.26) 0%, rgba(18, 184, 134, 0.09) 46%, transparent 72%);
+}
 .cell.tile-bastion:not(.locked) {
   background: radial-gradient(circle at center, rgba(77, 171, 247, 0.22), #2B2530);
   border-color: #339AF0;
+}
+.cell.tile-bastion:not(.locked)::before {
+  background: radial-gradient(circle at center, rgba(116, 192, 252, 0.26) 0%, rgba(51, 154, 240, 0.09) 46%, transparent 72%);
+}
+.cell.occupied.tile-nexus:not(.locked)::before,
+.cell.occupied.tile-abyss:not(.locked)::before,
+.cell.occupied.tile-bastion:not(.locked)::before {
+  mix-blend-mode: screen;
+  filter: opacity(0.5);
+}
+
+@keyframes cellRotateSpring {
+  0%   { transform: scale(1.06) rotate(calc(var(--rot-dir, 1) * 3deg)); }
+  58%  { transform: scale(1.02) rotate(calc(var(--rot-dir, 1) * -1.4deg)); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.cell.just-rotated {
+  animation: cellRotateSpring 180ms cubic-bezier(0.22, 1.4, 0.36, 1);
+  z-index: 9;
 }
 .tile-tag {
   position: absolute;
@@ -461,7 +535,7 @@ button, input, select, textarea {
 
 .buff-count-badge {
   position: absolute;
-  bottom: 30px;
+  bottom: 34px;
   left: 4px;
   z-index: 6;
   background: #0CA678;
@@ -484,7 +558,7 @@ button, input, select, textarea {
 }
 .hub-res-badge {
   position: absolute;
-  bottom: 30px;
+  bottom: 34px;
   right: 4px;
   z-index: 7;
   background: linear-gradient(180deg, #FFE066, #F59F00);
@@ -556,21 +630,34 @@ button, input, select, textarea {
 }
 
 @keyframes conduitFlow {
-  from { stroke-dashoffset: 16; }
+  from { stroke-dashoffset: 24; }
   to { stroke-dashoffset: 0; }
 }
 .conduit-flow-line {
-  stroke-dasharray: 6 4;
-  animation: conduitFlow 0.7s linear infinite;
+  stroke-dasharray: 6 6;
+  animation: conduitFlow 0.72s linear infinite;
+}
+.conduit-flow-line.hub-fast {
+  animation-duration: 0.42s;
 }
 
 /* Full-bleed 1:1 Portrait inside Altar Tile */
 .cell-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.cell-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,11,12,0) 42%, rgba(20,11,12,0.88) 100%); pointer-events: none; }
+.cell-scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,11,12,0) 42%, rgba(20,11,12,0.88) 100%); pointer-events: none; z-index: 2; }
 .cell-top-stripe { position: absolute; top: 0; left: 0; right: 0; height: 5px; z-index: 3; }
-.cell-label { position: relative; z-index: 4; text-align: center; padding-bottom: 4px; line-height: 1.1; }
-.cell-name { font-size: 11.5px; font-weight: 900; text-shadow: 0 2px 2px #000; }
-.cell-stats { font-size: 11px; font-weight: 800; color: var(--gold); text-shadow: 0 1px 2px #000; }
+.cell-label { position: relative; z-index: 4; text-align: center; width: 100%; max-width: 100%; padding: 0 4px 4px; line-height: 1.1; }
+.cell-name {
+  font-size: 11.5px;
+  font-weight: 900;
+  text-shadow: 0 2px 2px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
+}
+.bench-slot .cell-label { padding: 0 3px 3px; }
+.cell-stats { font-size: 11px; font-weight: 800; color: var(--gold); text-shadow: 0 1px 2px #000; white-space: nowrap; }
 .star-tag { position: absolute; top: 6px; right: 5px; z-index: 5; font-size: 11px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); }
 .sel-arrow-badge {
   position: absolute; top: 6px; left: 5px; z-index: 7;
@@ -583,7 +670,7 @@ button, input, select, textarea {
 #inspectorBody { scrollbar-width: none; }
 #inspectorBody::-webkit-scrollbar { display: none; }
 .inspector-portrait {
-  height: 158px;
+  height: 136px;
   border: 3.5px solid var(--ink);
   border-radius: 13px;
   overflow: hidden;
@@ -653,17 +740,79 @@ button, input, select, textarea {
   cursor: pointer;
   position: relative;
   box-shadow: 0 4px 0 var(--ink);
-  transition: transform 0.1s ease, border-color 0.1s ease;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.12s ease, box-shadow 0.14s ease;
   min-width: 0;
+  transform: perspective(620px) rotateX(0deg) rotateY(0deg) scale(1);
 }
-.shop-card:hover:not(.sold):not(.banished):not(.unaffordable) { border-color: var(--gold); transform: translateY(-3px); }
+.shop-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  background: linear-gradient(
+    125deg,
+    transparent 18%,
+    rgba(255, 248, 225, 0.14) 40%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(255, 238, 195, 0.08) 60%,
+    transparent 82%
+  ),
+  radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 246, 214, 0.22) 0%,
+    transparent 56%
+  );
+  mix-blend-mode: screen;
+}
+.shop-card.two-star-offer::after,
+.shop-card.tier-4::after,
+.shop-card.tier-5::after {
+  background: linear-gradient(
+    125deg,
+    transparent 12%,
+    rgba(255, 212, 59, 0.22) 32%,
+    rgba(56, 217, 169, 0.22) 48%,
+    rgba(190, 140, 255, 0.22) 64%,
+    rgba(255, 245, 234, 0.18) 76%,
+    transparent 90%
+  ),
+  radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 245, 210, 0.30) 0%,
+    rgba(116, 192, 252, 0.12) 40%,
+    transparent 66%
+  );
+}
+.shop-card.tilting:not(.sold):not(.banished) {
+  transform: perspective(620px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.03);
+  transition: transform 0.05s linear, border-color 0.12s ease, box-shadow 0.14s ease;
+  will-change: transform;
+  z-index: 8;
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.55), 0 4px 0 var(--ink);
+}
+.shop-card.tilting:not(.sold):not(.banished)::after {
+  opacity: 0.9;
+}
+.shop-card.tilting.two-star-offer:not(.sold):not(.banished)::after,
+.shop-card.tilting.tier-4:not(.sold):not(.banished)::after,
+.shop-card.tilting.tier-5:not(.sold):not(.banished)::after {
+  opacity: 1;
+}
+.shop-card.tilting.unaffordable::after {
+  opacity: 0.45;
+}
+.shop-card:hover:not(.sold):not(.banished):not(.unaffordable) { border-color: var(--gold); }
 .shop-card.sold, .shop-card.banished { opacity: 0.25; pointer-events: none; }
 .shop-card.unaffordable {
   opacity: 0.62;
   filter: saturate(0.45);
   border-color: #3A2624;
 }
-.shop-card.unaffordable:hover { border-color: #8A4A44; transform: none; }
+.shop-card.unaffordable:hover { border-color: #8A4A44; }
 .shop-card.two-star-offer {
   border-color: var(--gold);
   background: linear-gradient(180deg, #5A3F26, #3B251D);
@@ -1348,8 +1497,6 @@ button, input, select, textarea {
 }
 .cell-delta-pop {
   position: absolute;
-  top: 20px;
-  left: 50%;
   transform: translateX(-50%);
   background: #2B8A3E;
   color: #FFF;
@@ -1577,11 +1724,11 @@ button, input, select, textarea {
   box-shadow: 0 0 12px rgba(255, 212, 59, 0.65);
 }
 .bench-swap-badge {
-  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 5;
+  position: absolute; top: 3px; left: 50%; transform: translateX(-50%); bottom: auto; z-index: 4;
   background: #FFD43B; color: #140B0C; border: 1.5px solid #140B0C;
-  border-radius: 5px; padding: 1px 4px; font-size: 10px; font-weight: 900;
-  line-height: 1.15; white-space: nowrap; pointer-events: none;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.55);
+  border-radius: 5px; padding: 0 4px; font-size: 9.5px; font-weight: 900;
+  line-height: 1.2; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.65);
 }
 .targeting-cancel-btn {
   margin-left: 10px; background: #140B0C; color: #FFD43B;

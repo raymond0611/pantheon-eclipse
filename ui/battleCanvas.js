@@ -19,13 +19,65 @@ import {
 const FONT_UI = '"Fredoka", "Chocolate Classical Sans", "Noto Sans TC", sans-serif';
 const FONT_DISPLAY = '"Cinzel", "Noto Serif TC", Georgia, serif';
 const POPUP_OFFSETS = [
-  [0, 0],
-  [-22, -16],
-  [22, -14],
-  [-18, -30],
-  [20, -28],
-  [0, -38],
+  [0, -8],
+  [-24, -22],
+  [24, -20],
+  [-18, -36],
+  [20, -34],
+  [0, -46],
 ];
+
+// Build a crisp 7-segment jagged main trunk + 2 secondary forks for 20Hz stepped mythic thunder
+function buildBoltPoints(x1, y1, x2, y2) {
+  const segs = 7;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const amp = Math.min(26, Math.max(11, len * 0.085));
+  const pts = [{ x: x1, y: y1 }];
+  for (let s = 1; s < segs; s++) {
+    const t = s / segs;
+    const envelope = Math.sin(t * Math.PI);
+    const jitter = (Math.random() - 0.5) * 2 * amp * (0.45 + 0.55 * envelope);
+    pts.push({
+      x: x1 + dx * t + nx * jitter,
+      y: y1 + dy * t + ny * jitter,
+    });
+  }
+  pts.push({ x: x2, y: y2 });
+
+  const forks = [];
+  const branchIndices = [2, 4];
+  for (let f = 0; f < branchIndices.length; f++) {
+    const bi = branchIndices[f];
+    const origin = pts[bi];
+    const side = f === 0 ? 1 : -1;
+    const forkLen = Math.min(48, Math.max(20, len * 0.22));
+    const tx = dx / len;
+    const ty = dy / len;
+    const midX = origin.x + (tx * 0.55 + nx * side * 0.72) * forkLen * 0.55 + (Math.random() - 0.5) * 10;
+    const midY = origin.y + (ty * 0.55 + ny * side * 0.72) * forkLen * 0.55 + (Math.random() - 0.5) * 10;
+    const endX = origin.x + (tx * 0.45 + nx * side * 0.85) * forkLen + (Math.random() - 0.5) * 14;
+    const endY = origin.y + (ty * 0.45 + ny * side * 0.85) * forkLen + (Math.random() - 0.5) * 14;
+    forks.push([origin, { x: midX, y: midY }, { x: endX, y: endY }]);
+  }
+  return { pts, forks };
+}
+
+function truncateLabel(ctx, text, maxWidth) {
+  if (!text || ctx.measureText(text).width <= maxWidth) return text;
+  const ell = '…';
+  let lo = 0;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(text.slice(0, mid) + ell).width <= maxWidth) lo = mid;
+    else hi = mid - 1;
+  }
+  return text.slice(0, Math.max(1, lo)) + ell;
+}
 
 const ARENA_BG_PATHS = {
   greek: './assets/bg/arena_greek.jpg',
@@ -236,6 +288,7 @@ export class BattleCanvasRenderer {
     this.projectiles = [];
     this.popups = [];
     this.afterimages = [];
+    this.sfxQueue = []; // dt-stepped audio queue (synced with hitstop / pause / 2x speed!)
     this.popupSlots = new Map(); // Per-targetUid ring counter for clean staggered floating text!
     this.unitAnim = new Map(); // Per-unit 4-phase melee lunge, cast pose, recoil spring, hit-flash!
     this.hpTrails = new Map(); // Task 005: Delayed white hit-trail per unit uid!
@@ -254,6 +307,34 @@ export class BattleCanvasRenderer {
     this.slowMoTimer = 0;
     this.unitCoords = new Map();
     this.unitBaseCoords = new Map();
+  }
+
+  _queueSfx(delay, fn) {
+    if (typeof fn !== 'function') return;
+    if (!delay || delay <= 0) {
+      fn();
+      return;
+    }
+    pushCapped(this.sfxQueue, { delay, fn }, 48);
+  }
+
+  _pushPopup(targetUid, popup) {
+    // Anti-spaghetti: cap concurrent non-crit popups per target at 3
+    if (targetUid && !popup.isCrit) {
+      let count = 0;
+      let oldestIdx = -1;
+      for (let i = 0; i < this.popups.length; i++) {
+        const p = this.popups[i];
+        if (p.targetUid === targetUid && !p.isCrit) {
+          if (oldestIdx === -1) oldestIdx = i;
+          count++;
+        }
+      }
+      if (count >= 3 && oldestIdx !== -1) {
+        this.popups.splice(oldestIdx, 1);
+      }
+    }
+    pushCapped(this.popups, { ...popup, targetUid: targetUid || null }, 30);
   }
 
   _nextPopupOffset(uid) {
@@ -279,6 +360,7 @@ export class BattleCanvasRenderer {
         recoilVy: 0,
         squashTimer: 0,
         flashTimer: 0,
+        shieldFlashTimer: 0,
       });
     }
     return this.unitAnim.get(uid);
@@ -371,6 +453,17 @@ export class BattleCanvasRenderer {
       dirY: dy,
     });
 
+    if (lunge.isCrit) {
+      this.vfx.spawnFloorDecal({
+        x: lunge.targetX,
+        y: lunge.targetY + 26,
+        radius: lunge.isBoss ? 68 : 44,
+        kind: 'crit',
+        color: pal.primary,
+        life: 2.6,
+      });
+    }
+
     // 3. Target White Hit-Flash + Directional Knockback Recoil Spring & Squash
     this._triggerRecoil(lunge.targetUid, dx, dy, lunge.isCrit ? 19 : lunge.heavy ? 16 : 12);
 
@@ -401,6 +494,7 @@ export class BattleCanvasRenderer {
     // and damageText knows to align its popup timing with the melee blade impact!
     const critByTarget = new Map();
     const meleeDelayByTarget = new Map();
+    const projDelayByTarget = new Map();
 
     for (const fx of fxList) {
       if (fx.type === 'damageText' && !fx.isDot && (fx.isCrit || fx.isExecute)) {
@@ -435,8 +529,17 @@ export class BattleCanvasRenderer {
         this.screenFlash = 0.22;
         this.screenFlashColor = '#FA5252';
       } else if (fx.type === 'bossWave') {
+        if (typeof sfx?.duckBgm === 'function') sfx.duckBgm(0.4, 0.45);
         const a = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from) || { x: this.canvas.width * 0.78, y: this.canvas.height * 0.5 };
         this.triggerCameraFocus(this.canvas.width * 0.50, this.canvas.height * 0.5, 1.07, 0.38, 0.20);
+        this.vfx.spawnFloorDecal({
+          x: a.x,
+          y: a.y + 48,
+          radius: 135,
+          kind: 'crack',
+          color: '#FA5252',
+          life: 4.0,
+        });
         this.vfx.spawnSpellBurst({
           x: a.x,
           y: a.y,
@@ -465,8 +568,8 @@ export class BattleCanvasRenderer {
           name: pick('增援來襲', 'REINFORCEMENTS'),
           effect: fx.banner || pick('敵方增援登陸戰場！', 'Enemy reinforcements have arrived!'),
           color: '#FF6B6B',
-          life: 2.1,
-          maxLife: 2.1,
+          life: 1.6,
+          maxLife: 1.6,
         };
         for (const uid of (fx.uids || [])) {
           const ep = this.unitBaseCoords.get(uid) || this.unitCoords.get(uid);
@@ -503,8 +606,8 @@ export class BattleCanvasRenderer {
           name: fx.zodiac?.name || pick('星象輪轉', 'Zodiac Shift'),
           effect: fx.zodiac?.effect || '',
           color: col,
-          life: 1.75,
-          maxLife: 1.75,
+          life: 1.15,
+          maxLife: 1.15,
         };
         this.zodiacStarMap = {
           id: fx.zodiac?.id || 'leo',
@@ -535,6 +638,14 @@ export class BattleCanvasRenderer {
         const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
         if (p) {
           this.triggerCameraFocus(p.x, p.y, 1.07, 0.30, 0.14);
+          this.vfx.spawnFloorDecal({
+            x: p.x,
+            y: p.y + 28,
+            radius: 78,
+            kind: 'scorch',
+            color: '#FF922B',
+            life: 3.8,
+          });
           this.vfx.spawnSpellBurst({
             x: p.x,
             y: p.y,
@@ -555,6 +666,21 @@ export class BattleCanvasRenderer {
         const p = this.unitBaseCoords.get(fx.uid) || this.unitCoords.get(fx.uid);
         if (p) {
           const pal = fx.side === 'player' ? resolvePalette('war') : resolvePalette('cthulhu');
+          const spriteKey = (deadUnit?.sprite || '').toLowerCase();
+          const isEldritchDeath = fx.side === 'enemy' && (
+            spriteKey.includes('deep_one') ||
+            spriteKey.includes('cthulhu') ||
+            spriteKey.includes('cultist') ||
+            spriteKey.includes('tentacle')
+          );
+          this.vfx.spawnFloorDecal({
+            x: p.x,
+            y: p.y + (isBoss ? 52 : 28),
+            radius: isBoss ? 112 : 48,
+            kind: isBoss ? 'crack' : (isEldritchDeath ? 'poison' : 'scorch'),
+            color: isBoss ? '#38D9A9' : (isEldritchDeath ? '#20C997' : pal.secondary),
+            life: isBoss ? 5.0 : 3.2,
+          });
           this.vfx.spawnSpellBurst({
             x: p.x,
             y: p.y,
@@ -575,9 +701,9 @@ export class BattleCanvasRenderer {
         if (p && amt > 0) {
           const [ox, oy] = this._nextPopupOffset(fx.targetUid);
           this.vfx.spawnHealSparkles(p.x, p.y, 3);
-          pushCapped(this.popups, {
+          this._pushPopup(fx.targetUid, {
             x: p.x + ox,
-            y: Math.max(26, p.y - 34 + oy),
+            y: Math.max(26, p.y - 46 + oy),
             vy: -38,
             text: `+${amt}`,
             fontSize: amt >= 180 ? 18 : 15,
@@ -587,9 +713,10 @@ export class BattleCanvasRenderer {
             delay: 0,
             life: 0.78,
             maxLife: 0.78,
-          }, 28);
+          });
         }
       } else if (fx.type === 'shieldGain') {
+        if (typeof sfx?.playShieldGain === 'function') sfx.playShieldGain();
         const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
         if (p) {
           const [ox, oy] = this._nextPopupOffset(fx.targetUid);
@@ -615,9 +742,9 @@ export class BattleCanvasRenderer {
             blend: 'lighter',
             layer: 'fg',
           });
-          pushCapped(this.popups, {
+          this._pushPopup(fx.targetUid, {
             x: p.x + ox,
-            y: Math.max(26, p.y - 34 + oy),
+            y: Math.max(26, p.y - 46 + oy),
             vy: -28,
             text: '+SHD',
             fontSize: 11.5,
@@ -627,7 +754,7 @@ export class BattleCanvasRenderer {
             delay: 0,
             life: 0.58,
             maxLife: 0.58,
-          }, 28);
+          });
         }
       } else if (fx.type === 'shieldBreak') {
         sfx?.playShieldBreak?.();
@@ -637,13 +764,18 @@ export class BattleCanvasRenderer {
           this.vfx.addShake(2.8, 0, 0);
         }
       } else if (fx.type === 'lightningArc') {
+        if (typeof sfx?.playLightning === 'function') sfx.playLightning();
         const a = this.unitBaseCoords.get(fx.from) || this.unitCoords.get(fx.from);
         const b = this.unitBaseCoords.get(fx.to) || this.unitCoords.get(fx.to);
         if (a && b) {
+          const geom = buildBoltPoints(a.x, a.y, b.x, b.y);
           pushCapped(this.bolts, {
             x1: a.x, y1: a.y, x2: b.x, y2: b.y,
             color: '#74C0FC',
             secondary: '#FFE066',
+            pts: geom.pts,
+            forks: geom.forks,
+            refreshTimer: 0.045,
             life: 0.20, maxLife: 0.20,
           }, 6);
           this.vfx.spawnImpactBurst({
@@ -707,6 +839,8 @@ export class BattleCanvasRenderer {
             flip: ((attacker?.hitCount || 0) % 2) === 1,
             impactFired: false,
             afterimageMarks: [false, false, false],
+            dustLaunchFired: false,
+            dustLandFired: false,
             spriteKey: attacker ? (attacker.side === 'player' ? attacker.def.id : attacker.sprite) : null,
             unitSize: attacker?.isBossUnit ? 120 : (attacker?.side === 'player' ? 62 : 68),
           };
@@ -750,10 +884,15 @@ export class BattleCanvasRenderer {
           });
 
           if (profile.bolt === 'lightning' || el === 'thunder') {
+            if (typeof sfx?.playLightning === 'function') sfx.playLightning();
+            const geom = buildBoltPoints(a.x, a.y, b.x, b.y);
             pushCapped(this.bolts, {
               x1: a.x, y1: a.y, x2: b.x, y2: b.y,
               color: pal.primary,
               secondary: pal.secondary,
+              pts: geom.pts,
+              forks: geom.forks,
+              refreshTimer: 0.045,
               life: 0.21, maxLife: 0.21,
             }, 6);
             this.vfx.spawnImpactBurst({
@@ -773,6 +912,38 @@ export class BattleCanvasRenderer {
           } else {
             const boltStyle = profile.bolt || 'orb';
             const travelLife = boltStyle === 'lance' ? 0.14 : 0.19;
+            if (typeof sfx?.playCast === 'function') sfx.playCast(boltStyle);
+
+            // Ranged launch muzzle flash (star_07 + 3 sparks)
+            this.vfx.spawnTextureEffect({
+              texture: 'star_07',
+              x: a.x + (dx / len) * 20,
+              y: a.y + (dy / len) * 20,
+              color: pal.core,
+              sizeStart: 22,
+              sizeEnd: 46,
+              rotation: Math.atan2(dy, dx),
+              rotSpeed: 3.4,
+              alpha: 0.90,
+              life: 0.12,
+              blend: 'lighter',
+              layer: 'fg',
+            });
+            for (let sp = 0; sp < 3; sp++) {
+              const sAng = Math.atan2(dy, dx) + (sp - 1) * 0.36 + (Math.random() - 0.5) * 0.14;
+              this.vfx.spawnTrailParticle(
+                a.x + Math.cos(sAng) * 22,
+                a.y + Math.sin(sAng) * 22,
+                sp === 1 ? pal.core : pal.primary,
+                2.5,
+                'streak'
+              );
+            }
+
+            const projSize = boltStyle === 'solar' ? 9
+              : boltStyle === 'eldritch' ? 8
+              : boltStyle === 'orb' ? 7
+              : 6.5;
             pushCapped(this.projectiles, {
               x1: a.x, y1: a.y, x2: b.x, y2: b.y,
               arcH: boltStyle === 'lance' ? -6 : (-16 - Math.random() * 12),
@@ -781,10 +952,13 @@ export class BattleCanvasRenderer {
               targetUid: fx.to,
               isCrit,
               heavy: !!profile.heavy,
-              size: boltStyle === 'solar' ? 7.5 : boltStyle === 'eldritch' ? 6.8 : 5.6,
+              size: projSize,
               life: travelLife,
               maxLife: travelLife,
-            }, 8);
+              trailTimer: 0.02,
+              spin: Math.random() * Math.PI * 2,
+            }, 10);
+            projDelayByTarget.set(`${fx.from ?? ''}|${fx.to}`, travelLife);
           }
         }
       } else if (fx.type === 'damageText') {
@@ -794,6 +968,10 @@ export class BattleCanvasRenderer {
           const meleeDelay = !fx.isDot && !fx.isDodge && meleeDelayByTarget.has(delayKey)
             ? meleeDelayByTarget.get(delayKey)
             : 0;
+          const projDelay = !fx.isDot && !fx.isDodge && projDelayByTarget.has(delayKey)
+            ? projDelayByTarget.get(delayKey)
+            : 0;
+          const hitDelay = Math.max(meleeDelay, projDelay);
 
           const isBlocked = !fx.isDodge && !fx.isExecute && (fx.isBlocked || fx.amount <= 0);
 
@@ -813,11 +991,14 @@ export class BattleCanvasRenderer {
               y: p.y,
               palette: 'underworld',
               isCrit: true,
+              isExecute: true,
               heavy: true,
             });
             this.vfx.triggerHitstop(48, { force: true });
             this.vfx.addShake(8.0, 1, 0);
           } else if (isBlocked) {
+            const targetAnim = this._getAnim(fx.targetUid);
+            if (projDelay === 0) targetAnim.shieldFlashTimer = 0.14;
             // Subtle translucent cyan shield ring pulse on blocked/shield-absorbed hits
             this.vfx.spawnTextureEffect({
               texture: 'circle_02',
@@ -828,12 +1009,12 @@ export class BattleCanvasRenderer {
               sizeEnd: 82,
               alpha: 0.58,
               life: 0.24,
-              delay: meleeDelay,
+              delay: hitDelay,
               blend: 'lighter',
               layer: 'fg',
             });
-          } else if (!fx.isDot && fx.amount > 0 && meleeDelay === 0) {
-            // Non-melee direct impact (e.g. AoE / Cleave / TidalWave / Thorns)
+          } else if (!fx.isDot && fx.amount > 0 && hitDelay === 0) {
+            // Non-melee, non-projectile direct impact (e.g. AoE / Cleave / TidalWave / Thorns)
             this.spawnLocalImpact(p, fx.element || 'war', fx.isCrit);
             this._triggerRecoil(fx.targetUid, 1, 0, fx.isCrit ? 13 : 7);
           }
@@ -849,35 +1030,46 @@ export class BattleCanvasRenderer {
             : fx.isCrit ? '#FFE066'
             : fx.element === 'eldritch' ? '#38D9A9' : '#FFFFFF';
           const amt = fx.amount || 0;
-          const fontSize = isBlocked ? 13
+          const fontSize = isBlocked ? 12.5
             : fx.isDot ? 12
             : fx.isExecute ? 26
             : fx.isCrit ? (amt >= 220 ? 28 : amt >= 110 ? 25 : 22)
             : (amt >= 220 ? 22 : amt >= 110 ? 19 : amt >= 55 ? 16.5 : 14.5);
-          const popupLife = isBlocked ? 0.62 : (fx.isDot ? 0.50 : (fx.isCrit ? 0.88 : 0.78));
+          const popupLife = isBlocked ? 0.62 : (fx.isDot ? 0.50 : (fx.isCrit ? 0.94 : 0.78));
           const [ox, oy] = this._nextPopupOffset(fx.targetUid);
-          pushCapped(this.popups, {
-            x: p.x + ox,
-            y: Math.max(26, p.y - 34 + oy),
+          const blockOffX = isBlocked ? -16 : 0;
+          const blockOffY = isBlocked ? -10 : 0;
+          this._pushPopup(fx.targetUid, {
+            x: p.x + ox + blockOffX,
+            y: Math.max(26, p.y - 46 + oy + blockOffY),
             vy: isBlocked ? -34 : (fx.isCrit ? -68 : (fx.isDot ? -26 : -44)),
             text,
             fontSize,
             isCrit: !isBlocked && (fx.isCrit || fx.isExecute),
             isDot: !!fx.isDot,
             color: (fx.isCrit && !fx.isExecute && !isBlocked) ? '#FFE066' : color,
-            delay: meleeDelay,
+            delay: hitDelay,
             life: popupLife,
             maxLife: popupLife,
-          }, 28);
+          });
           if (isBlocked) {
-            sfx?.playBlock?.();
-          } else if (!fx.isDot && !fx.isDodge && fx.amount > 0 && meleeDelay === 0) {
-            sfx?.playHit?.(fx.combo || 1, fx.isCrit);
+            this._queueSfx(hitDelay, () => {
+              const animRef = this.unitAnim.get(fx.targetUid);
+              if (animRef) animRef.shieldFlashTimer = 0.14;
+              sfx?.playBlock?.();
+            });
+          } else if (!fx.isDot && !fx.isDodge && fx.amount > 0) {
+            if (projDelay > 0) {
+              this._queueSfx(projDelay, () => sfx?.playHit?.(fx.combo || 1, fx.isCrit));
+            } else if (meleeDelay === 0) {
+              sfx?.playHit?.(fx.combo || 1, fx.isCrit);
+            }
           }
         }
       } else if (fx.type === 'snapBurst') {
         // [SPACE] SOLAR SUPERNOVA / HERALD SNAP — 4-Layer Dark-Mythic Cadence!
         if (sfx) sfx.playSnap();
+        if (typeof sfx?.duckBgm === 'function') sfx.duckBgm(0.4, 0.45);
         this.triggerCameraFocus(this.canvas.width * 0.54, this.canvas.height * 0.5, 1.09, 0.42, 0.22);
         const snapPalKey = fx.style === 'solar' ? 'egypt'
           : fx.style === 'order' ? 'order'
@@ -890,6 +1082,15 @@ export class BattleCanvasRenderer {
 
         this.screenFlash = 0.30;
         this.screenFlashColor = snapPal.primary;
+
+        this.vfx.spawnFloorDecal({
+          x: this.canvas.width * 0.52,
+          y: this.canvas.height * 0.54,
+          radius: 145,
+          kind: fx.style === 'eldritch' ? 'poison' : (fx.style === 'solar' ? 'scorch' : 'snap'),
+          color: snapPal.primary,
+          life: 4.0,
+        });
 
         // Center-arena 4-layer cadence (rotating magic circle -> wide 0.62s sweeping shockwave -> 55ms hitstop -> ember storm)
         this.vfx.spawnSpellBurst({
@@ -942,13 +1143,18 @@ export class BattleCanvasRenderer {
         for (const e of engine.enemies.filter(x => x.alive)) {
           const ep = this.unitBaseCoords.get(e.uid) || this.unitCoords.get(e.uid);
           if (ep) {
+            const sx1 = ep.x + (Math.random() - 0.5) * 34;
+            const geom = buildBoltPoints(sx1, 0, ep.x, ep.y);
             pushCapped(this.bolts, {
-              x1: ep.x + (Math.random() - 0.5) * 34,
+              x1: sx1,
               y1: 0,
               x2: ep.x,
               y2: ep.y,
               color: snapPal.primary,
               secondary: snapPal.secondary,
+              pts: geom.pts,
+              forks: geom.forks,
+              refreshTimer: 0.045,
               life: 0.28,
               maxLife: 0.28,
             }, 6);
@@ -985,6 +1191,7 @@ export class BattleCanvasRenderer {
       }
       if (anim.squashTimer > 0) anim.squashTimer = Math.max(0, anim.squashTimer - dt);
       if (anim.flashTimer > 0) anim.flashTimer = Math.max(0, anim.flashTimer - dt);
+      if (anim.shieldFlashTimer > 0) anim.shieldFlashTimer = Math.max(0, anim.shieldFlashTimer - dt);
       if (anim.castTimer > 0) anim.castTimer = Math.max(0, anim.castTimer - dt);
 
       // 2. 4-Phase Melee Dash-Lunge State Machine
@@ -992,6 +1199,12 @@ export class BattleCanvasRenderer {
       if (lg) {
         lg.elapsed += dt * (lg.speedScale || 1.0);
         const dashEnd = WINDUP_DUR + DASH_DUR;
+
+        // Dust puff on lunge launch
+        if (!lg.dustLaunchFired && lg.elapsed >= WINDUP_DUR) {
+          lg.dustLaunchFired = true;
+          this.vfx.spawnDustPuff(lg.startX, lg.startY + lg.unitSize * 0.40, lg.isBoss ? 1.45 : 0.95);
+        }
 
         // Spawn 3 pantheon-tinted portrait afterimages during Dash-Lunge phase
         if (lg.elapsed >= WINDUP_DUR && lg.elapsed <= dashEnd) {
@@ -1020,6 +1233,12 @@ export class BattleCanvasRenderer {
         // Fire apex slash & impact cleanly at end of Dash-Lunge!
         if (!lg.impactFired && lg.elapsed >= dashEnd) {
           this._fireMeleeApex(lg);
+        }
+
+        // Dust puff on landing back at base tile
+        if (!lg.dustLandFired && lg.elapsed >= TOTAL_LUNGE_DUR - 0.02) {
+          lg.dustLandFired = true;
+          this.vfx.spawnDustPuff(lg.startX, lg.startY + lg.unitSize * 0.40, lg.isBoss ? 1.2 : 0.78);
         }
 
         if (lg.elapsed >= TOTAL_LUNGE_DUR) {
@@ -1131,6 +1350,12 @@ export class BattleCanvasRenderer {
 
     if (this.camHoldTimer > 0) {
       this.camHoldTimer = Math.max(0, this.camHoldTimer - rawDt);
+    } else if (engine.bossTelegraphTimer > 0 && engine.bossTelegraphMax > 0) {
+      // Subtle micro camera zoom-in (1.0 -> 1.055) during Boss DreamCollapse telegraph!
+      const teleProg = Math.max(0, Math.min(1, 1 - engine.bossTelegraphTimer / engine.bossTelegraphMax));
+      this.targetZoom = 1.0 + 0.055 * teleProg;
+      this.targetCamX = this.canvas.width * 0.5;
+      this.targetCamY = this.canvas.height * 0.5;
     } else {
       this.targetZoom = 1.0;
       this.targetCamX = this.canvas.width * 0.5;
@@ -1141,13 +1366,28 @@ export class BattleCanvasRenderer {
     this.camX += (this.targetCamX - this.camX) * lerp;
     this.camY += (this.targetCamY - this.camY) * lerp;
 
+    // Step dt-synced SFX queue (respects hitstop / pause / 2x speed!)
+    if (dt > 0 && this.sfxQueue.length > 0) {
+      for (let i = this.sfxQueue.length - 1; i >= 0; i--) {
+        const q = this.sfxQueue[i];
+        q.delay -= dt;
+        if (q.delay <= 0) {
+          this.sfxQueue.splice(i, 1);
+          q.fn();
+        }
+      }
+    }
+
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const realm = engine.waveDef.realm || (engine.waveDef.isBoss ? 'cthulhu' : 'greek');
+
     // Step animations and VFX layers
     this._stepUnitAnimations(engine, dt);
     this.vfx.update(dt);
+    this.vfx.updateAmbients(realm, w, h, dt);
 
     const ctx = this.ctx;
-    const w = this.canvas.width;
-    const h = this.canvas.height;
 
     // Directional damped-spring screen shake
     const shakeOff = this.vfx.updateShake(rawDt);
@@ -1178,12 +1418,72 @@ export class BattleCanvasRenderer {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // Center Clash Line
-    ctx.strokeStyle = engine.waveDef.isBoss ? 'rgba(56, 217, 169, 0.24)' : 'rgba(255, 212, 59, 0.20)';
+    // Subtle low-alpha center tick marks at top & bottom (let the illustrated mosaic arena breathe!)
+    const tickColor = engine.waveDef.isBoss ? 'rgba(56, 217, 169, 0.28)' : 'rgba(255, 212, 59, 0.22)';
+    const midX = w * 0.53;
+    ctx.save();
+    ctx.strokeStyle = tickColor;
     ctx.lineWidth = 2;
-    ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.moveTo(w * 0.53, 24); ctx.lineTo(w * 0.53, h - 24); ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(midX, 16);
+    ctx.lineTo(midX, 34);
+    ctx.moveTo(midX, h - 34);
+    ctx.lineTo(midX, h - 16);
+    ctx.stroke();
+    ctx.fillStyle = tickColor;
+    ctx.beginPath();
+    ctx.moveTo(midX, 38); ctx.lineTo(midX + 4, 42); ctx.lineTo(midX, 46); ctx.lineTo(midX - 4, 42); ctx.closePath();
+    ctx.moveTo(midX, h - 46); ctx.lineTo(midX + 4, h - 42); ctx.lineTo(midX, h - 38); ctx.lineTo(midX - 4, h - 42); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Realm-specific ambient atmosphere & Olympus brazier firelight
+    this.vfx.renderAmbients(ctx, w, h);
+
+    // Boss DreamCollapse perspective-squashed floor rune & contracting danger ring
+    if (engine.bossTelegraphTimer > 0 && engine.bossTelegraphMax > 0) {
+      const bossUnit = engine.enemies.find(e => e.alive && e.isBossUnit);
+      const bp = bossUnit ? (this.unitBaseCoords.get(bossUnit.uid) || this.getPos(bossUnit)) : { x: w * 0.78, y: h * 0.5 };
+      const teleProg = Math.max(0, Math.min(1, 1 - engine.bossTelegraphTimer / engine.bossTelegraphMax));
+      const runeTex = getTintedTexture('magic_02', '#FA5252');
+      const zones = [
+        { x: bp.x, y: bp.y + 42, r: 155, alpha: 0.68 },
+        { x: w * 0.28, y: h * 0.52, r: 195, alpha: 0.42 },
+      ];
+      for (const z of zones) {
+        ctx.save();
+        ctx.translate(z.x, z.y);
+        ctx.scale(1, 0.46);
+        if (runeTex) {
+          ctx.save();
+          ctx.rotate(engine.time * 0.9);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = z.alpha * (0.65 + 0.35 * Math.sin(engine.time * 10));
+          const sz = z.r * 2.1;
+          ctx.drawImage(runeTex, -sz * 0.5, -sz * 0.5, sz, sz);
+          ctx.restore();
+        }
+        // Static outer crimson danger boundary
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = z.alpha * 0.72;
+        ctx.strokeStyle = '#140B0C';
+        ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#FA5252';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(0, 0, z.r, 0, Math.PI * 2); ctx.stroke();
+
+        // Contracting danger ring (outerR -> 0 as progress hits 1.0)
+        const innerR = Math.max(4, z.r * (1 - teleProg));
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.75 + 0.25 * teleProg;
+        ctx.strokeStyle = '#FFE3E3';
+        ctx.lineWidth = 3.5 + teleProg * 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // Ethereal Center Constellation Star-Chart (drawn BEHIND units — zero clutter, pure mythic aura!)
     if (this.zodiacStarMap) {
@@ -1309,11 +1609,14 @@ export class BattleCanvasRenderer {
       const size = u.isBossUnit ? 120 : (u.side === 'player' ? 62 : 68);
       const anim = this.unitAnim.get(u.uid);
 
-      // Ground Shadow (anchored to non-hopped ground-plane Y so diagonal lunges stay grounded!)
+      // Ground Shadow (tucked cleanly above HP bar, scales & fades subtly while airborne during hops!)
+      const hopLift = Math.max(0, groundY - y);
+      const shScale = Math.max(0.68, 1 - hopLift * 0.014);
+      const shAlpha = Math.max(0.28, 0.55 - hopLift * 0.012);
       ctx.save();
-      ctx.fillStyle = 'rgba(10, 4, 6, 0.55)';
+      ctx.fillStyle = `rgba(10, 4, 6, ${shAlpha.toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(x, groundY + size * 0.50, size * 0.46, size * 0.13, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, groundY + size * 0.44, size * 0.44 * shScale, size * 0.12 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -1331,14 +1634,34 @@ export class BattleCanvasRenderer {
       ctx.fillStyle = '#2D1B1A';
       ctx.fillRect(-size / 2, -size / 2, size, size);
       if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, -size / 2, -size / 2, size, size);
-      const flashStrength = Math.max(u.hitFlash > 0.2 ? u.hitFlash * 0.55 : 0, anim?.flashTimer ? (anim.flashTimer / 0.15) * 0.72 : 0);
-      if (flashStrength > 0.05) {
+      // Strict apex-synced hit flash (rely on anim.flashTimer, never premature u.hitFlash!)
+      const flashStrength = anim?.flashTimer ? (anim.flashTimer / 0.15) * 0.74 : 0;
+      if (flashStrength > 0.04) {
         ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.76, flashStrength)})`;
         ctx.fillRect(-size / 2, -size / 2, size, size);
       }
       if (u.slowTimer > 0) {
-        ctx.fillStyle = 'rgba(102, 217, 232, 0.26)';
+        ctx.fillStyle = 'rgba(102, 217, 232, 0.24)';
         ctx.fillRect(-size / 2, -size / 2, size, size);
+      }
+      // Diegetic Hex/Rounded Shield Barrier glass sheen clipped to card
+      if (u.shield > 0) {
+        const sPulse = 0.10 + 0.05 * Math.sin(engine.time * 4.5 + u.c);
+        const sFlash = anim?.shieldFlashTimer ? (anim.shieldFlashTimer / 0.14) * 0.45 : 0;
+        ctx.fillStyle = sFlash > 0.02
+          ? `rgba(231, 245, 255, ${(sPulse + sFlash).toFixed(3)})`
+          : `rgba(116, 192, 252, ${sPulse.toFixed(3)})`;
+        ctx.fillRect(-size / 2, -size / 2, size, size);
+        // Subtle diagonal sheen band
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(227, 250, 252, ${(0.08 + sPulse * 0.5).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(-size * 0.5, -size * 0.15);
+        ctx.lineTo(-size * 0.15, -size * 0.5);
+        ctx.lineTo(size * 0.18, -size * 0.5);
+        ctx.lineTo(-size * 0.5, size * 0.18);
+        ctx.closePath();
+        ctx.fill();
       }
       ctx.restore();
 
@@ -1351,6 +1674,81 @@ export class BattleCanvasRenderer {
       ctx.strokeStyle = '#140B0C';
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      // Diegetic energy barrier rim outside unit frame when shielded
+      if (u.shield > 0) {
+        const sFlash = anim?.shieldFlashTimer ? (anim.shieldFlashTimer / 0.14) : 0;
+        const rimAlpha = Math.min(1, 0.72 + 0.18 * Math.sin(engine.time * 5 + u.r) + sFlash * 0.28);
+        ctx.save();
+        roundRect(ctx, -size / 2 - 3, -size / 2 - 3, size + 6, size + 6, 14);
+        ctx.globalAlpha = rimAlpha;
+        ctx.strokeStyle = sFlash > 0.15 ? '#FFFFFF' : (u.side === 'player' && u.shield > u.maxHp * 0.22 ? '#FFE066' : '#74C0FC');
+        ctx.lineWidth = 2.4 + sFlash * 1.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Diegetic living status VFX (zero shadowBlur!)
+      if (u.burnStacks > 0) {
+        const fTex = getTintedTexture('fire_01', '#FF922B');
+        if (fTex) {
+          const flick = 0.85 + 0.15 * Math.sin(engine.time * 16 + u.c * 2.1);
+          const fSz = (u.isBossUnit ? 30 : 20) * flick;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.78;
+          ctx.drawImage(fTex, -fSz * 0.5, -size * 0.5 - fSz * 0.62, fSz, fSz);
+          ctx.restore();
+        }
+      }
+      if (u.poisonStacks > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#69DB7C';
+        ctx.lineWidth = 1.4;
+        for (let bIdx = 0; bIdx < 2; bIdx++) {
+          const cyc = (engine.time * 1.3 + bIdx * 0.5 + u.r * 0.3) % 1;
+          const bxP = (bIdx === 0 ? -1 : 1) * (size * 0.24) + Math.sin(engine.time * 4 + bIdx) * 3;
+          const byP = -size * 0.15 - cyc * (size * 0.42);
+          ctx.globalAlpha = (1 - cyc) * 0.82;
+          ctx.beginPath();
+          ctx.arc(bxP, byP, 2.4 + (1 - cyc) * 1.6, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (u.slowTimer > 0) {
+        // 2 crisp bottom-corner ice crystal triangles
+        ctx.save();
+        const hs = size * 0.5;
+        ctx.fillStyle = '#A5D8FF';
+        ctx.strokeStyle = '#140B0C';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-hs - 2, hs - 12); ctx.lineTo(-hs + 8, hs + 2); ctx.lineTo(-hs - 4, hs + 2); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(hs + 2, hs - 12); ctx.lineTo(hs + 4, hs + 2); ctx.lineTo(hs - 8, hs + 2); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      if (u.vulnerable > 1.05) {
+        // Pulsing crimson corner L-brackets
+        const hs = size * 0.5 + 3.5;
+        const bl = 9;
+        const vp = 0.62 + 0.36 * Math.sin(engine.time * 9 + u.c);
+        ctx.save();
+        ctx.globalAlpha = vp;
+        ctx.strokeStyle = '#FA5252';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-hs, -hs + bl); ctx.lineTo(-hs, -hs); ctx.lineTo(-hs + bl, -hs);
+        ctx.moveTo(hs - bl, -hs); ctx.lineTo(hs, -hs); ctx.lineTo(hs, -hs + bl);
+        ctx.moveTo(-hs, hs - bl); ctx.lineTo(-hs, hs); ctx.lineTo(-hs + bl, hs);
+        ctx.moveTo(hs - bl, hs); ctx.lineTo(hs, hs); ctx.lineTo(hs, hs - bl);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
 
       if (u.isBossUnit && u.ability?.type === 'DreamCollapse' && engine.bossTelegraphTimer > 0) {
@@ -1401,11 +1799,14 @@ export class BattleCanvasRenderer {
         ctx.textBaseline = 'alphabetic';
       }
 
-      // Anchor HP bar & nameplate cleanly to altar base tile so dashing heroes never drag UI clutter across the arena!
+      // Anchor HP bar & nameplate cleanly to altar base tile; dim to 0.36 while lunging so it never looks orphaned!
       const bw = u.isBossUnit ? 160 : 88;
       const bh = u.isBossUnit ? 17 : 13;
       const bx = base.x - bw / 2;
-      const by = base.y + size * 0.5 + 2;
+      const by = base.y + size * 0.5 + 7;
+
+      ctx.save();
+      if (tf.isLunging) ctx.globalAlpha = 0.36;
 
       ctx.fillStyle = '#140B0C';
       roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, 5); ctx.fill();
@@ -1455,14 +1856,18 @@ export class BattleCanvasRenderer {
       ctx.fillStyle = u.shield > 0 ? '#E7F5FF' : '#FFFFFF';
       ctx.fillText(hpStr, base.x, by + bh * 0.5 + 0.5);
 
+      // Clamp nameplate cleanly against unit card width + 18px to prevent neighbor collisions
       ctx.textBaseline = 'alphabetic';
       ctx.font = `800 11px ${FONT_UI}`;
       ctx.strokeStyle = '#140B0C'; ctx.lineWidth = 3.5;
       const starTxt = (u.side === 'player' && u.star > 1) ? ` ${'★'.repeat(u.star)}` : '';
-      const label = u.side === 'player' ? `${locUnitName(u.def)}${starTxt}` : u.name;
+      const rawLabel = u.side === 'player' ? `${locUnitName(u.def)}${starTxt}` : u.name;
+      const maxLabelW = u.isBossUnit ? (size + 52) : (size + 18);
+      const label = truncateLabel(ctx, rawLabel, maxLabelW);
       ctx.strokeText(label, base.x, by + bh + 11);
       ctx.fillStyle = u.side === 'player' ? '#FFF3BF' : '#FFC9C9';
       ctx.fillText(label, base.x, by + bh + 11);
+      ctx.restore();
     }
 
     // 3. Upgraded Ranged Projectiles (Ranged/Caster units ONLY — glowing additive trails + Kenney halo!)
@@ -1521,6 +1926,20 @@ export class BattleCanvasRenderer {
       const ang = Math.atan2(head.y - mid.y, head.x - mid.x);
       const pal = pr.palette;
 
+      // Periodic trailing ember / wisp particles along curved Bezier flight path
+      pr.trailTimer = (pr.trailTimer || 0) - dt;
+      if (pr.trailTimer <= 0) {
+        pr.trailTimer = 0.032;
+        this.vfx.spawnTrailParticle(
+          head.x,
+          head.y,
+          pr.boltStyle === 'solar' ? '#FFA94D' : pal.primary,
+          pr.size * 0.34,
+          pr.boltStyle === 'lance' ? 'streak' : 'dot'
+        );
+      }
+      pr.spin = (pr.spin || 0) + dt * 9.5;
+
       ctx.save();
       // Glowing additive ribbon trail
       ctx.globalCompositeOperation = 'lighter';
@@ -1537,7 +1956,7 @@ export class BattleCanvasRenderer {
       ctx.quadraticCurveTo(mid.x, mid.y, head.x, head.y);
       ctx.stroke();
 
-      // Kenney halo texture around projectile head
+      // Kenney halo texture around projectile head (+ spinning magic_05 halo for solar/eldritch orbs!)
       const halo = getTintedTexture(pr.boltStyle === 'lance' ? 'spark_01' : 'circle_05', pal.primary);
       if (halo) {
         const hs = pr.size * 5.2;
@@ -1547,6 +1966,18 @@ export class BattleCanvasRenderer {
         ctx.globalAlpha = 0.72;
         ctx.drawImage(halo, -hs * 0.5, -hs * 0.5, hs, hs);
         ctx.restore();
+      }
+      if (pr.boltStyle === 'solar' || pr.boltStyle === 'eldritch') {
+        const mHalo = getTintedTexture('magic_05', pr.boltStyle === 'solar' ? '#FFE066' : pal.secondary);
+        if (mHalo) {
+          const ms = pr.size * 4.4;
+          ctx.save();
+          ctx.translate(head.x, head.y);
+          ctx.rotate(pr.spin);
+          ctx.globalAlpha = 0.62;
+          ctx.drawImage(mHalo, -ms * 0.5, -ms * 0.5, ms, ms);
+          ctx.restore();
+        }
       }
 
       if (pr.boltStyle === 'lance') {
@@ -1587,33 +2018,41 @@ export class BattleCanvasRenderer {
       ctx.restore();
     }
 
-    // 4. Razor-Thin Glowing Lightning Bolts (Upgraded with additive aura + crisp jagged core!)
+    // 4. 20Hz Stepped Forking Lightning Bolts (7-seg trunk + 2 forks + endpoint flare_01 blooms!)
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       const b = this.bolts[i];
       b.life -= dt;
       if (b.life <= 0) { this.bolts.splice(i, 1); continue; }
       const ratio = b.life / b.maxLife;
-      const pts = [{ x: b.x1, y: b.y1 }];
-      for (let s = 1; s < 6; s++) {
-        const t = s / 6;
-        pts.push({
-          x: b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * 20,
-          y: b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * 20,
-        });
+      b.refreshTimer = (b.refreshTimer ?? 0) - dt;
+      if (!b.pts || b.refreshTimer <= 0) {
+        const geom = buildBoltPoints(b.x1, b.y1, b.x2, b.y2);
+        b.pts = geom.pts;
+        b.forks = geom.forks;
+        b.refreshTimer = 0.045;
       }
-      pts.push({ x: b.x2, y: b.y2 });
+      const pts = b.pts;
+      const forks = b.forks || [];
+
+      const traceAll = () => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+        for (const fk of forks) {
+          ctx.moveTo(fk[0].x, fk[0].y);
+          for (let j = 1; j < fk.length; j++) ctx.lineTo(fk[j].x, fk[j].y);
+        }
+      };
 
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
       // Outer dark-ink backing for clarity on bright backgrounds
-      ctx.globalAlpha = ratio * 0.60;
+      ctx.globalAlpha = ratio * 0.62;
       ctx.strokeStyle = '#140B0C';
       ctx.lineWidth = 6.2;
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+      traceAll();
       ctx.stroke();
 
       // Additive pantheon electric aura
@@ -1621,20 +2060,31 @@ export class BattleCanvasRenderer {
       ctx.globalAlpha = ratio * 0.90;
       ctx.strokeStyle = b.color;
       ctx.lineWidth = 4.2;
+      traceAll();
       ctx.stroke();
 
       // Blazing white inner arc
       ctx.globalAlpha = ratio * 0.98;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.7;
+      ctx.lineWidth = 1.75;
+      traceAll();
       ctx.stroke();
+
+      // Endpoint flare_01 blooms
+      const flare = getTintedTexture('flare_01', b.secondary || b.color);
+      if (flare) {
+        const fs = 42 * (0.65 + 0.35 * ratio);
+        ctx.globalAlpha = ratio * 0.85;
+        ctx.drawImage(flare, b.x1 - fs * 0.38, b.y1 - fs * 0.38, fs * 0.76, fs * 0.76);
+        ctx.drawImage(flare, b.x2 - fs * 0.52, b.y2 - fs * 0.52, fs * 1.04, fs * 1.04);
+      }
       ctx.restore();
     }
 
     // 5. Foreground VFX Engine Layer (Hades Thick-Ink Slash Arcs + Kenney Impacts + Sparks + Flipbooks!)
     this.vfx.renderForeground(ctx);
 
-    // 6. Floating Combat Popups (staggered per target & synchronized with melee blade impact!)
+    // 6. Floating Combat Popups (staggered per target & synchronized with melee / ranged impact!)
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       if (pop.delay > 0) {
@@ -1648,14 +2098,28 @@ export class BattleCanvasRenderer {
       ctx.save();
       const age = 1 - (pop.life / pop.maxLife);
       const popScale = age < 0.14 ? (1.0 + (pop.isCrit ? 0.34 : 0.16) * Math.sin((age / 0.14) * Math.PI)) : 1.0;
-      ctx.globalAlpha = Math.min(1, pop.life / pop.maxLife * 1.45);
+      ctx.globalAlpha = pop.isCrit
+        ? Math.min(1, (pop.life / pop.maxLife) * 2.2)
+        : Math.min(1, (pop.life / pop.maxLife) * 1.45);
       ctx.translate(pop.x, pop.y);
       ctx.scale(popScale, popScale);
       const fs = pop.fontSize || (pop.isCrit ? 22 : pop.isDot ? 12 : 15);
+      if (pop.isCrit) {
+        // Subtle dark/gold radial halo behind crit numbers for instant readability
+        const hR = fs * 1.45;
+        const hg = ctx.createRadialGradient(0, -fs * 0.25, 2, 0, -fs * 0.25, hR);
+        hg.addColorStop(0, pop.color === '#DA77F2' ? 'rgba(218, 119, 242, 0.42)' : 'rgba(255, 212, 59, 0.44)');
+        hg.addColorStop(0.55, 'rgba(20, 11, 12, 0.36)');
+        hg.addColorStop(1, 'rgba(20, 11, 12, 0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(0, -fs * 0.25, hR, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.font = pop.isCrit ? `900 ${fs}px ${FONT_DISPLAY}` : `800 ${fs}px ${FONT_UI}`;
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#140B0C';
-      ctx.lineWidth = pop.isCrit ? 5 : (pop.isDot ? 2.8 : 4);
+      ctx.lineWidth = pop.isCrit ? 6.0 : (pop.isDot ? 2.8 : 4);
       ctx.strokeText(pop.text, 0, 0);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, 0, 0);
@@ -1663,6 +2127,32 @@ export class BattleCanvasRenderer {
     }
 
     ctx.restore();
+
+    // Pulsing Crimson Edge Vignette during Boss DreamCollapse Telegraph
+    if (engine.bossTelegraphTimer > 0 && engine.bossTelegraphMax > 0) {
+      const teleProg = Math.max(0, Math.min(1, 1 - engine.bossTelegraphTimer / engine.bossTelegraphMax));
+      const pulse = 0.22 + teleProg * 0.18 + Math.sin(engine.time * (7 + teleProg * 7)) * 0.09;
+      const edge = 56;
+      const outer = `rgba(224, 49, 49, ${pulse.toFixed(3)})`;
+      const inner = 'rgba(224, 49, 49, 0)';
+      ctx.save();
+      const gTop = ctx.createLinearGradient(0, 0, 0, edge);
+      gTop.addColorStop(0, outer); gTop.addColorStop(1, inner);
+      ctx.fillStyle = gTop; ctx.fillRect(0, 0, w, edge);
+
+      const gBot = ctx.createLinearGradient(0, h, 0, h - edge);
+      gBot.addColorStop(0, outer); gBot.addColorStop(1, inner);
+      ctx.fillStyle = gBot; ctx.fillRect(0, h - edge, w, edge);
+
+      const gLeft = ctx.createLinearGradient(0, 0, edge, 0);
+      gLeft.addColorStop(0, outer); gLeft.addColorStop(1, inner);
+      ctx.fillStyle = gLeft; ctx.fillRect(0, 0, edge, h);
+
+      const gRight = ctx.createLinearGradient(w, 0, w - edge, 0);
+      gRight.addColorStop(0, outer); gRight.addColorStop(1, inner);
+      ctx.fillStyle = gRight; ctx.fillRect(w - edge, 0, edge, h);
+      ctx.restore();
+    }
 
     // Soft 4-edge Madness vignette gradient (>=70% Corruption) — cleanly respects canvas border-radius: 16px!
     if (engine.corruption >= 70) {
