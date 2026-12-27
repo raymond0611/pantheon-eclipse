@@ -404,7 +404,7 @@ export class BattleCanvasRenderer {
 
     for (const fx of fxList) {
       if (fx.type === 'damageText' && !fx.isDot && (fx.isCrit || fx.isExecute)) {
-        critByTarget.set(fx.targetUid, true);
+        critByTarget.set(`${fx.attackerUid ?? ''}|${fx.targetUid}`, true);
       }
     }
 
@@ -461,6 +461,7 @@ export class BattleCanvasRenderer {
         this.screenFlashColor = '#FF6B6B';
         this.vfx.addShake(5.0, -1, 0);
         this.zodiacBanner = {
+          kind: 'reinforce',
           name: pick('增援來襲', 'REINFORCEMENTS'),
           effect: fx.banner || pick('敵方增援登陸戰場！', 'Enemy reinforcements have arrived!'),
           color: '#FF6B6B',
@@ -498,6 +499,7 @@ export class BattleCanvasRenderer {
         this.screenFlash = 0.16;
         this.screenFlashColor = col;
         this.zodiacBanner = {
+          kind: 'zodiac',
           name: fx.zodiac?.name || pick('星象輪轉', 'Zodiac Shift'),
           effect: fx.zodiac?.effect || '',
           color: col,
@@ -664,7 +666,7 @@ export class BattleCanvasRenderer {
         const profile = classifyUnitCombat(attacker);
         const el = fx.element || 'physical';
         const pal = resolvePalette(profile.palette || el, 'greek');
-        const isCrit = !!critByTarget.get(fx.to);
+        const isCrit = !!critByTarget.get(`${fx.from ?? ''}|${fx.to}`);
 
         if (profile.style === 'melee') {
           // TRUE MELEE 4-PHASE LUNGE-SLASH ANIMATION (ZERO FLOATING ORBS!)
@@ -726,7 +728,7 @@ export class BattleCanvasRenderer {
           });
 
           // Delay matching damage popup briefly so numbers pop right at blade impact!
-          meleeDelayByTarget.set(fx.to, (WINDUP_DUR + DASH_DUR * 0.88) / speedScale);
+          meleeDelayByTarget.set(`${fx.from ?? ''}|${fx.to}`, (WINDUP_DUR + DASH_DUR * 0.88) / speedScale);
         } else {
           // RANGED / CASTER ATTACK: Cast Rune + Glowing Additive Bolt / Lightning!
           const anim = this._getAnim(fx.from);
@@ -788,8 +790,9 @@ export class BattleCanvasRenderer {
       } else if (fx.type === 'damageText') {
         const p = this.unitBaseCoords.get(fx.targetUid) || this.unitCoords.get(fx.targetUid);
         if (p) {
-          const meleeDelay = !fx.isDot && !fx.isDodge && meleeDelayByTarget.has(fx.targetUid)
-            ? meleeDelayByTarget.get(fx.targetUid)
+          const delayKey = `${fx.attackerUid ?? ''}|${fx.targetUid}`;
+          const meleeDelay = !fx.isDot && !fx.isDodge && meleeDelayByTarget.has(delayKey)
+            ? meleeDelayByTarget.get(delayKey)
             : 0;
 
           const isBlocked = !fx.isDodge && !fx.isExecute && (fx.isBlocked || fx.amount <= 0);
@@ -1715,7 +1718,9 @@ export class BattleCanvasRenderer {
         const fadeOut = Math.min(1, zb.life / 0.32);
         const alpha = Math.min(fadeIn, fadeOut);
         const slideY = 14 - (1 - fadeIn) * 18;
-        const label = pick(`✦ ${zb.name}發動 · ${zb.effect}`, `✦ ${zb.name} · ${zb.effect}`);
+        const label = zb.kind === 'reinforce'
+          ? `⚠ ${zb.name} · ${zb.effect}`
+          : pick(`✦ ${zb.name}發動 · ${zb.effect}`, `✦ ${zb.name} · ${zb.effect}`);
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.font = `900 14.5px ${FONT_DISPLAY}`;

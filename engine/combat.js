@@ -139,10 +139,11 @@ export function computeBoardState(grid, {
   const domainTierMap = Object.fromEntries(activeDomains.map(d => [d.id, d.tier]));
   const domainValMap = Object.fromEntries(activeDomains.map(d => [d.id, d.value]));
 
-  // 2. Evaluate Spatial Conduit Links (with Rotation + Forge + Nexus Terrain Multiplier!)
+  // 2. Evaluate Spatial Conduit Links (with Rotation + Forge + Nexus + Multi-Link Resonance!)
   const links = [];
   const incomingMods = new Map();
   const incomingSources = new Map();
+  const incomingLinkSenders = new Map();
   const getMod = (key) => {
     if (!incomingMods.has(key)) {
       incomingMods.set(key, {
@@ -166,6 +167,7 @@ export function computeBoardState(grid, {
       const nr = p.r + dr;
       const nc = p.c + dc;
       if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+      if (nr === p.r && nc === p.c) continue;
       const targetSlot = grid[nr]?.[nc];
       if (!targetSlot) continue;
 
@@ -176,10 +178,22 @@ export function computeBoardState(grid, {
       for (const [k, v] of Object.entries(b)) {
         m[k] = (m[k] || 0) + v * mult;
       }
-      if (b.zodiacHaste) totalZodiacHaste += b.zodiacHaste * mult;
 
+      const sKey = `${p.r},${p.c}`;
+      if (!incomingLinkSenders.has(tKey)) incomingLinkSenders.set(tKey, new Set());
+      incomingLinkSenders.get(tKey).add(sKey);
+
+      const flowArrow = ({ up: '↑', down: '↓', left: '←', right: '→' })[dir] || '✦';
+      const senderSide = ({ up: '↓', down: '↑', left: '→', right: '←' })[dir] || '✦';
       if (!incomingSources.has(tKey)) incomingSources.set(tKey, []);
-      incomingSources.get(tKey).push({ fromName: locUnitName(p.def), desc: formatConduitDesc(p.def, p.slot.rot || 0), isRelic: !!p.def.isRelicTile });
+      incomingSources.get(tKey).push({
+        fromName: locUnitName(p.def),
+        desc: formatConduitDesc(p.def, p.slot.rot || 0),
+        isRelic: !!p.def.isRelicTile,
+        fromDir: dir,
+        arrow: flowArrow,
+        senderSide,
+      });
 
       links.push({
         from: [p.r, p.c],
@@ -188,6 +202,26 @@ export function computeBoardState(grid, {
         sourceName: locUnitName(p.def),
       });
     }
+  }
+
+  // Apply Multi-Link Conduit Resonance scaling (2 links -> 1.15x, 3+ links -> 1.30x)
+  const incomingLinkCounts = new Map();
+  const resonanceMults = new Map();
+  let maxIncomingLinks = 0;
+  let hubUnitCount = 0;
+  for (const [tKey, m] of incomingMods.entries()) {
+    const count = incomingLinkSenders.get(tKey)?.size || 0;
+    const resMult = count >= 3 ? 1.30 : count === 2 ? 1.15 : 1.0;
+    incomingLinkCounts.set(tKey, count);
+    resonanceMults.set(tKey, resMult);
+    if (count > maxIncomingLinks) maxIncomingLinks = count;
+    if (count >= 2) hubUnitCount++;
+    if (resMult > 1.0) {
+      for (const k of Object.keys(m)) {
+        m[k] = m[k] * resMult;
+      }
+    }
+    if (m.zodiacHaste) totalZodiacHaste += m.zodiacHaste;
   }
 
   // 3. Evaluate Mythic Fate Combos (Strictly Typed statMods!)
@@ -232,9 +266,12 @@ export function computeBoardState(grid, {
   const eldritchCritVal = domainTierMap.eldritch >= 1 ? [0, 0.12, 0.24, 0.38][domainTierMap.eldritch] : 0;
 
   const computedUnits = placed.map(p => {
+    const tKey = `${p.r},${p.c}`;
     const starScale = p.slot.star === 3 ? 2.15 : p.slot.star === 2 ? 1.55 : 1.0;
-    const mods = incomingMods.get(`${p.r},${p.c}`) || {};
-    const sources = incomingSources.get(`${p.r},${p.c}`) || [];
+    const mods = incomingMods.get(tKey) || {};
+    const sources = incomingSources.get(tKey) || [];
+    const incomingLinkCount = incomingLinkCounts.get(tKey) || 0;
+    const resonanceMult = resonanceMults.get(tKey) || 1.0;
 
     let atkPct = (mods.atkPct || 0) + eldritchAtkVal + (mods.corruptionScale || 0) * corrRatio;
     let atkSpeedPct = (mods.atkSpeedPct || 0);
@@ -381,18 +418,32 @@ export function computeBoardState(grid, {
       onKillResetCd: (mods.onKillResetCd || 0) > 0,
       dodgeChance: (domainTierMap.trickster >= 1 && p.def.domains.includes('trickster')) ? domainValMap.trickster : 0,
       damageDealt: 0,
-      // Task 007: Transparent Spatial Conduit Contribution Attribution (ZERO combat math impact!)
+      incomingLinkCount,
+      resonanceMult,
+      // Transparent Spatial Conduit Contribution Attribution across ALL buff categories (capped at 0.78)
       conduitShare: (() => {
         if (sources.length === 0 || p.def.isRelicTile) return 0;
+        const safeBaseHp = Math.max(1, baseStarHp);
+        const safeBaseAtk = Math.max(1, baseStarAtk);
         const boostFactor =
           Math.max(0, mods.atkPct || 0) +
           Math.max(0, mods.atkSpeedPct || 0) * 0.85 +
           Math.max(0, mods.critChance || 0) * 0.65 +
           Math.max(0, mods.executeBonusPct || 0) * 0.45 +
-          (mods.bonusChain || 0) * 0.22 +
-          (mods.bonusBurn || 0) * 0.012 +
-          (mods.bonusPoison || 0) * 0.010;
-        return boostFactor > 0 ? Math.min(0.72, boostFactor / (1 + boostFactor)) : 0;
+          Math.max(0, mods.bonusChain || 0) * 0.22 +
+          Math.max(0, mods.bonusBurn || 0) * 0.012 +
+          Math.max(0, mods.bonusPoison || 0) * 0.010 +
+          Math.max(0, mods.lifesteal || 0) * 0.70 +
+          (Math.max(0, mods.shield || 0) / safeBaseHp) * 0.60 +
+          (Math.max(0, mods.flatHp || 0) / safeBaseHp) * 0.65 +
+          Math.max(0, mods.frostSlow || 0) * 0.55 +
+          Math.max(0, mods.zodiacHaste || 0) * 0.80 +
+          Math.max(0, mods.onCritBurn || 0) * 0.014 +
+          (Math.max(0, mods.onCritTeamShield || 0) / safeBaseHp) * 1.10 +
+          (Math.max(0, mods.onKillAtk || 0) / safeBaseAtk) * 0.85 +
+          ((mods.onKillResetCd || 0) > 0 ? 0.14 : 0) +
+          Math.max(0, mods.corruptionScale || 0) * corrRatio * 0.90;
+        return boostFactor > 0 ? Math.min(0.78, boostFactor / (1 + boostFactor)) : 0;
       })(),
       conduitShieldGranted: Math.round(mods.shield || 0),
       conduitHpGranted: Math.round(mods.flatHp || 0),
@@ -402,6 +453,8 @@ export function computeBoardState(grid, {
         baseAtk: baseStarAtk,
         bonusAtk: Math.max(0, atk - baseStarAtk),
         conduitSources: sources,
+        incomingLinkCount,
+        resonanceMult,
         engravings: p.slot.engravings || [],
         tileType: p.tileType,
         shieldCapped: rawShield > maxShield,
@@ -418,6 +471,8 @@ export function computeBoardState(grid, {
     domainsById,
     activeFates,
     links,
+    maxIncomingLinks,
+    hubUnitCount,
     computedUnits,
     totalZodiacHaste,
     initialSnapEnergy,
@@ -430,7 +485,7 @@ export function computeBoardState(grid, {
  * Deterministic-ready 60fps / headless real-time autobattler engine (v0.4)
  */
 export class BattleEngine {
-  constructor({ boardState, waveDef, zodiacsDef, corruption = 20, avatarId = 'prometheus', banterOverride = null, tutorialSnapBoost = false }) {
+  constructor({ boardState, waveDef, zodiacsDef, corruption = 20, avatarId = 'prometheus', banterOverride = null, tutorialSnapBoost = false, zodiacEnabled = true }) {
     this.boardState = boardState;
     this.waveDef = waveDef;
     this.zodiacsDef = zodiacsDef;
@@ -445,7 +500,8 @@ export class BattleEngine {
     this.maxSingleHit = 0;
 
     // Zodiac & Chronos timers
-    this.zodiacIndex = 0;
+    this.zodiacEnabled = zodiacEnabled;
+    this.zodiacIndex = zodiacEnabled ? 0 : -1;
     this.zodiacTimer = 0;
     this.openingZodiacAnnounced = false;
     this.chronosTimer = 0;
@@ -717,30 +773,34 @@ export class BattleEngine {
     }
 
     // 1. Zodiac Wheel Rotation (visual opening reveal for Aries at t=0.9s so it never collides with battle intro!)
-    if (!this.openingZodiacAnnounced && this.time >= 0.9) {
-      this.openingZodiacAnnounced = true;
-      const z0 = this.getActiveZodiac();
-      if (z0) this.fxEvents.push({ type: 'zodiacShift', zodiac: locZodiac(z0) });
-    }
-    this.zodiacTimer += dt;
-    if (this.zodiacTimer >= this.zodiacInterval) {
-      this.zodiacTimer -= this.zodiacInterval;
-      this.zodiacIndex = (this.zodiacIndex + 1) % this.zodiacsDef.length;
-      const z = this.getActiveZodiac();
-      const lz = locZodiac(z);
-      this.fxEvents.push({ type: 'zodiacShift', zodiac: lz });
-      this.log.unshift(pick(`星象輪轉【${lz.name}】：${lz.effect}`, `Zodiac Shift [${lz.name}]: ${lz.effect}`));
-      if (z.id === 'taurus') {
-        for (const a of this.allies) {
-          if (a.alive && !a.def.isRelicTile) this.addShield(a, Math.round(a.maxHp * 0.14));
+    if (this.zodiacEnabled) {
+      if (!this.openingZodiacAnnounced && this.time >= 0.9) {
+        this.openingZodiacAnnounced = true;
+        const z0 = this.getActiveZodiac();
+        if (z0) this.fxEvents.push({ type: 'zodiacShift', zodiac: locZodiac(z0) });
+      }
+      this.zodiacTimer += dt;
+      if (this.zodiacTimer >= this.zodiacInterval) {
+        this.zodiacTimer -= this.zodiacInterval;
+        this.zodiacIndex = (this.zodiacIndex + 1) % this.zodiacsDef.length;
+        const z = this.getActiveZodiac();
+        if (z) {
+          const lz = locZodiac(z);
+          this.fxEvents.push({ type: 'zodiacShift', zodiac: lz });
+          this.log.unshift(pick(`星象輪轉【${lz.name}】：${lz.effect}`, `Zodiac Shift [${lz.name}]: ${lz.effect}`));
+          if (z.id === 'taurus') {
+            for (const a of this.allies) {
+              if (a.alive && !a.def.isRelicTile) this.addShield(a, Math.round(a.maxHp * 0.14));
+            }
+          } else if (z.id === 'libra') {
+            for (const a of this.allies) {
+              if (a.alive && !a.def.isRelicTile) this.healUnit(a, Math.round(a.maxHp * 0.10));
+            }
+          } else if (z.id === 'aquarius') {
+            this.snapEnergy = Math.min(100, this.snapEnergy + 35);
+            if (this.snapEnergy >= 100) this.snapReady = true;
+          }
         }
-      } else if (z.id === 'libra') {
-        for (const a of this.allies) {
-          if (a.alive && !a.def.isRelicTile) this.healUnit(a, Math.round(a.maxHp * 0.10));
-        }
-      } else if (z.id === 'aquarius') {
-        this.snapEnergy = Math.min(100, this.snapEnergy + 35);
-        if (this.snapEnergy >= 100) this.snapReady = true;
       }
     }
 
@@ -1162,6 +1222,7 @@ export class BattleEngine {
     element = 'physical',
     shieldBreakMult = 1.0,
     ignoreMitigation = false,
+    suppressText = false,
   } = {}) {
     if (!target.alive) return;
     let dmg = Math.round(rawDmg * (target.vulnerable || 1.0));
@@ -1218,19 +1279,22 @@ export class BattleEngine {
       }
     }
 
-    this.comboCount++;
-    this.fxEvents.push({
-      type: 'damageText',
-      targetUid: target.uid,
-      amount: dmg,
-      isBlocked: shieldAbsorbed > 0 && dmg === 0,
-      isCrit,
-      isDot,
-      isExecute: false,
-      isDodge: false,
-      element,
-      combo: this.comboCount,
-    });
+    if (!isDot && attacker?.side === 'player') this.comboCount++;
+    if (!suppressText) {
+      this.fxEvents.push({
+        type: 'damageText',
+        attackerUid: attacker?.uid ?? null,
+        targetUid: target.uid,
+        amount: dmg,
+        isBlocked: shieldAbsorbed > 0 && dmg === 0,
+        isCrit,
+        isDot,
+        isExecute: false,
+        isDodge: false,
+        element,
+        combo: this.comboCount,
+      });
+    }
     if (isCrit) this.fxEvents.push({ type: 'screenShake', power: 5 });
 
     // === CHECK DEATH FIRST (Fixed P0: Zero 0-HP HydraRegen resurrection or fake Execute!) ===
@@ -1260,7 +1324,7 @@ export class BattleEngine {
         if (!target.isBossUnit) {
           target.hp = 0;
           target.alive = false;
-          this.fxEvents.push({ type: 'damageText', targetUid: target.uid, amount: 0, isCrit: true, isDot: false, isExecute: true, isDodge: false, element: 'underworld' });
+          this.fxEvents.push({ type: 'damageText', attackerUid: attacker?.uid ?? null, targetUid: target.uid, amount: 0, isCrit: true, isDot: false, isExecute: true, isDodge: false, element: 'underworld' });
           // Underworld Domain heals ALL allies 10% on execute!
           if (this.boardState.domainTierMap?.underworld >= 1) {
             for (const a of this.allies) {
@@ -1276,8 +1340,8 @@ export class BattleEngine {
             `冥死裁決重創 ${target.name}，造成 ${bossBurst} 點處決真傷！`,
             `Underworld Verdict struck ${target.name} for ${bossBurst} Execute True DMG!`
           ));
-          this.fxEvents.push({ type: 'damageText', targetUid: target.uid, amount: bossBurst, isCrit: true, isDot: false, isExecute: true, isDodge: false, element: 'underworld' });
-          this.applyDamage(attacker, target, bossBurst, { isCrit: true, element: 'underworld', ignoreMitigation: true });
+          this.fxEvents.push({ type: 'damageText', attackerUid: attacker?.uid ?? null, targetUid: target.uid, amount: bossBurst, isCrit: true, isDot: false, isExecute: true, isDodge: false, element: 'underworld' });
+          this.applyDamage(attacker, target, bossBurst, { isCrit: true, element: 'underworld', ignoreMitigation: true, suppressText: true });
         }
       }
     }
@@ -1301,6 +1365,7 @@ export class BattleEngine {
       if (this.boardState.domainTierMap?.behemoth >= 1 && killer.def?.domains?.includes('behemoth')) {
         const hpGain = Math.round(killer.maxHp * 0.12);
         killer.maxHp += hpGain;
+        killer.maxShield = Math.round(killer.maxHp * 0.78);
         killer.hp += hpGain;
         killer.bonusBattleAtk += Math.round(killer.atk * 0.12);
       }
@@ -1340,22 +1405,28 @@ export class BattleEngine {
     const bonusDmg = Math.round(this.conduitBonusDamage);
     const bonusShield = Math.round(this.conduitBonusShield);
     const bonusHp = Math.round(this.conduitBonusHp);
+    const sharePct = totalAllyDmg > 0 ? Math.round((bonusDmg / totalAllyDmg) * 100) : 0;
+    const hubUnitCount = this.boardState.hubUnitCount ?? combatAllies.filter(a => (a.incomingLinkCount || 0) >= 2).length;
     const topHubSummary = topRec ? [
       Math.round(topRec.dmg || 0) > 0 ? pick(`額外增傷 +${Math.round(topRec.dmg)}`, `Bonus DMG +${Math.round(topRec.dmg)}`) : null,
       Math.round(topRec.shield || 0) > 0 ? pick(`賦予護盾 +${Math.round(topRec.shield)}`, `Shield +${Math.round(topRec.shield)}`) : null,
       Math.round(topRec.hp || 0) > 0 ? pick(`賦予生命 +${Math.round(topRec.hp)}`, `Max HP +${Math.round(topRec.hp)}`) : null,
     ].filter(Boolean).join(' · ') : '';
     return {
+      linkCount: this.boardState.links?.length || 0,
+      hubUnitCount,
       bonusDmg,
+      totalDmg: totalAllyDmg,
+      sharePct,
       bonusShield,
       bonusHp,
-      dmgSharePct: totalAllyDmg > 0 ? Math.round((bonusDmg / totalAllyDmg) * 100) : 0,
+      dmgSharePct: sharePct,
       shieldBoostPct: Math.round((bonusShield / totalBaseHp) * 100),
       hpBoostPct: Math.round((bonusHp / totalBaseHp) * 100),
       buffedAlliesCount,
       topHubName,
+      mvpName: topHubName,
       topHubSummary,
-      linkCount: this.boardState.links?.length || 0,
     };
   }
 

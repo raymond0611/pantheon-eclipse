@@ -128,6 +128,7 @@ const state = {
   battleEngine: null,
   battleFinishTimer: null,
   battleSpeed: 1,
+  battleHideZodiac: false,
   rafId: null,
   lastHudSnapshot: { zodiac: -1, logLen: -1, dpsKey: '' },
   // Task 002: Run 1 Progressive Unlock & 4-Step Guided Flow
@@ -360,6 +361,9 @@ function isTutorialCompleted() {
 function isTutRunActive() {
   return !isTutorialCompleted();
 }
+function isTutCtrlLocked() {
+  return isTutRunActive() && state.waveIndex === 0 && ['buy', 'place', 'rotate'].includes(state.tutStep);
+}
 function tutAllows(feature) {
   if (!isTutRunActive()) return true;
   const w = state.waveIndex; // 0 = Wave 1, 1 = Wave 2, 2 = Wave 3, 3 = Wave 4 Boss
@@ -458,17 +462,22 @@ function showStoryBeatModal(beatKey, onDone, { forceShow = false, rewardHtml = '
   const card = document.getElementById('modalCard');
   card.classList.remove('wide');
   const eyebrow = pick(beat.eyebrowZh, beat.eyebrowEn);
-  const linesHtml = beat.lines.map((ln, idx) => `
-    <div class="story-beat-line ${idx === beat.lines.length - 1 ? 'player' : ''}">
+  const linesHtml = beat.lines.map((ln, idx) => {
+    const isLatest = idx === beat.lines.length - 1;
+    const isPlayer = isLatest;
+    return `
+    <div class="story-beat-line ${isPlayer ? 'player' : ''} ${isLatest ? 'active-speaker' : 'prev-speaker'}" style="--ln-i:${idx};--ln-color:${ln.color};">
       <img class="story-beat-portrait" src="${getPortraitUrl(ln.portrait)}" style="border-color:${ln.color};" />
       <div style="flex:1;">
         <div class="story-beat-speaker" style="color:${ln.color};">${pick(ln.speakerZh, ln.speakerEn)}</div>
         <div class="story-beat-text">${pick(ln.zh, ln.en)}</div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
+  modal.style.setProperty('--beat-accent', beat.accent || '#FFD43B');
   card.innerHTML = `
-    <div class="story-beat-wrap">
+    <div class="story-beat-wrap" style="--beat-accent:${beat.accent || '#FFD43B'};">
       <div class="story-beat-eyebrow" style="color:${beat.accent};">${eyebrow}</div>
       ${linesHtml}
       ${rewardHtml ? `<div class="story-beat-reward">${rewardHtml}</div>` : ''}
@@ -478,11 +487,12 @@ function showStoryBeatModal(beatKey, onDone, { forceShow = false, rewardHtml = '
       </div>
     </div>
   `;
-  modal.classList.add('show');
+  modal.classList.add('show', 'story-mode');
   renderTutGuideBar();
   const finish = () => {
     window.removeEventListener('keydown', keyHandler, true);
-    modal.classList.remove('show');
+    modal.classList.remove('show', 'story-mode');
+    modal.style.removeProperty('--beat-accent');
     renderTutGuideBar();
     if (onDone) onDone();
   };
@@ -516,14 +526,14 @@ function onEnterWavePrep() {
   if (state.waveIndex === 1) {
     triggerUnlockHintOnce(
       'corr',
-      pick('深淵侵蝕解鎖', 'Corruption Unlocked'),
-      pick('侵蝕低＝清明護盾流，侵蝕高＝狂化玻璃大砲，你可以點上方淨化／獻祭主動調節。', 'Low Corruption = Clarity Crit/Shields; High = Madness Glass Cannon. Tune with Purify / Sacrifice above!')
+      pick('星象與侵蝕解鎖', 'Zodiac & Corruption'),
+      pick('Wave 2 起戰鬥啟用【黃道十二宮】每 5 秒輪轉！上方可調節侵蝕（低＝清明護盾／高＝狂化增傷）。', 'Zodiac Wheel activates at Wave 2 (5s cycle)! Tune Corruption above (Low = Clarity / High = Madness).')
     );
   } else if (state.waveIndex >= 2) {
     triggerUnlockHintOnce(
       'banish',
-      pick('控池工具解鎖', 'Shop Control Unlocked'),
-      pick('商店右上「封」可封印不玩的單位；「凍結」可鎖住本輪商店留到下回合。', 'Use "Ban" on shop cards to remove units from the pool, or "Freeze" [F] to keep this shop next wave!')
+      pick('控池工具解鎖', 'Banish & Freeze'),
+      pick('商店右上「封」可封印單位；「凍結 [F]」可鎖住本輪商店留到下回合。', 'Use "Ban" on shop cards to thin the pool, or "Freeze [F]" to hold this shop next wave.')
     );
   }
 }
@@ -543,7 +553,7 @@ function applyStaticI18n() {
   setTxt('titleMainHeading', t('titleMain', {}, '神蝕：逆弒拉萊耶'));
   setHtml('titleSubCopy', t('titleSub', {}, '身為被普羅米修斯殘火喚醒的克蘇魯叛逃容器，踏過奧林匹斯、阿斯加德與杜阿特——<br/>在可旋轉的 5×5 星界祭壇上嫁接諸神與神器，親手逆弒你的造物主！'));
   setTxt('btnTitleStart', t('btnTitleStart', {}, '✦ 開啟新遠征（選擇星使化身）'));
-  setTxt('btnTitleCodex', t('btnTitleCodex', {}, '❖ 萬神圖鑑（神明 / 遺物 / 裝備 / 祭壇神器格）'));
+  setTxt('btnTitleCodex', t('btnTitleCodex', {}, '❖ 萬神圖鑑（神明 · 遺物 · 宿命 · 黃道）'));
   setTxt('btnTitleSettings', t('btnTitleSettings', {}, '⚙ 音效、BGM 與遊戲設定'));
   setTxt('btnTitleFeedback', t('btnTitleFeedback', {}, '✎ 提供意見（試玩問卷）'));
   setTxt('btnTitleSkipTut', t('btnTitleSkipTut', {}, '⏭ 跳過新手教學（老手直接全系統開放）'));
@@ -573,6 +583,7 @@ function applyStaticI18n() {
   setTitle('btnAudio', pick('快速靜音 / 開啟聲音', 'Toggle Mute / Audio'));
   setTitle('btnSettings', pick('音效、BGM 與遊戲設定', 'Audio, BGM & Game Settings'));
   setTitle('btnSandbox', pick('開發者測試工具', 'Developer Sandbox Tools'));
+  setTitle('zodiacRibbon', pick('黃道十二宮每 5.0 秒輪轉（受奧術/星象加速影響），Wave 2 起啟用 — 點擊圖鑑查看「黃道十二宮」分頁', 'Zodiac Wheel shifts every 5.0s (accelerated by Arcane/Zodiac Haste) starting Wave 2 — see Codex → Zodiacs for details'));
 }
 
 function getUnitPowerScore(slot, def) {
@@ -920,6 +931,7 @@ function getMaxedUnitIds() {
 
 function rollShop(free = false) {
   if (!free) {
+    if (isTutCtrlLocked()) return;
     if (state.gold < 2) { sfx.playReject(); showToast(pick('神幣不足！刷新需要 2G', 'Not enough Gold! Rolling costs 2G.')); return; }
     state.gold -= 2;
     sfx.playCoin();
@@ -941,6 +953,7 @@ function rollShop(free = false) {
 }
 
 function upgradeAltar() {
+  if (isTutCtrlLocked()) return;
   if (state.altarLevel >= 5) return;
   const cost = getUpgradeCost();
   if (state.gold < cost) {
@@ -1116,7 +1129,7 @@ function handleTargetingClick(targetSlot) {
 
     state.duplicators--;
     state.targeting = null;
-    const autoRot = emptyCell ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
+    const autoRot = (emptyCell && state.waveIndex === 0) ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
     const copyObj = { unitId: def.id, star: 1, rot: autoRot, engravings: [] };
 
     if (canInstantMerge && !emptyCell && freeBenchIdx === -1) {
@@ -1176,11 +1189,47 @@ function formatShortConduitTag(def, mult = 1) {
   if (b.zodiacHaste) parts.push(pick('星象加速', 'ZODIAC+'));
   if (b.onCritTeamShield) parts.push(pick('暴擊全盾', 'CRIT SHD'));
   if (b.onCritBurn) parts.push(pick('暴擊灼燒', 'CRIT BURN'));
-  if (b.onKillAtk) parts.push(pick(`斬殺攻+${Math.round(b.onKillAtk * m)}`, `KILL ATK+`));
+  if (b.onKillAtk) parts.push(pick(`斬殺攻+${Math.round(b.onKillAtk * m)}`, `KILL+${Math.round(b.onKillAtk * m)}`));
   if (b.executeBonusPct) parts.push(pick(`斬殺+${Math.round(b.executeBonusPct * m * 100)}%`, `EXEC+${Math.round(b.executeBonusPct * m * 100)}%`));
   if (b.onKillResetCd) parts.push(pick('擊殺回能', 'KILL CD'));
   const base = parts.slice(0, 2).join(' ') || pick('導流', 'BUFF');
   return m > 1.01 ? `${base} (×${m.toFixed(1)})` : base;
+}
+
+// v0.8.0 Hub Resonance helpers (uses combat engine fields when present, safely falls back to boardState.links)
+function getUnitIncomingCount(compUnit, r, c, links) {
+  if (typeof compUnit?.incomingLinkCount === 'number' && Number.isFinite(compUnit.incomingLinkCount)) {
+    return compUnit.incomingLinkCount;
+  }
+  let cnt = 0;
+  for (const lk of (links || [])) {
+    if (lk.to && lk.to[0] === r && lk.to[1] === c) cnt++;
+  }
+  return cnt;
+}
+function getUnitResonanceMult(compUnit, incomingCnt) {
+  if (typeof compUnit?.resonanceMult === 'number' && Number.isFinite(compUnit.resonanceMult)) {
+    return compUnit.resonanceMult;
+  }
+  return incomingCnt >= 3 ? 1.30 : incomingCnt === 2 ? 1.15 : 1.0;
+}
+function countOutgoingAllyLinks(r, c, def, rot) {
+  let cnt = 0;
+  for (const dir of getRotatedDirs(def?.conduitDirs || [], rot || 0)) {
+    const [dr, dc] = DIR_OFFSETS[dir];
+    const nr = r + dr, nc = c + dc;
+    if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE && state.grid[nr][nc]) cnt++;
+  }
+  return cnt;
+}
+function renderZodiacIconSvg(id, color = '#FFD43B', size = 30) {
+  const s = `width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"`;
+  if (id === 'aries') return `<svg ${s}><path d="M16 26V13"/><path d="M16 13c0-5-5-8-8-5s-1 7 2 7"/><path d="M16 13c0-5 5-8 8-5s1 7-2 7"/></svg>`;
+  if (id === 'taurus') return `<svg ${s}><circle cx="16" cy="19" r="7.5"/><path d="M8 7c0 4 3 6.5 8 6.5S24 11 24 7"/></svg>`;
+  if (id === 'leo') return `<svg ${s}><circle cx="11.5" cy="18" r="4.5"/><path d="M14.5 14.5C15 8 22 6 23 13s-3 12 2 13"/></svg>`;
+  if (id === 'scorpio') return `<svg ${s}><path d="M6 10v13"/><path d="M6 13c0-4 6-4 6 0v10"/><path d="M12 13c0-4 6-4 6 0v8c0 3 2 5 5 5h3"/><path d="M23 23l3 3-3 3"/></svg>`;
+  if (id === 'libra') return `<svg ${s}><path d="M6 23h20"/><path d="M6 18h6a4 4 0 1 1 8 0h6"/></svg>`;
+  return `<svg ${s}><path d="M5 13l4-3 4 3 4-3 4 3 4-3 2 2"/><path d="M5 21l4-3 4 3 4-3 4 3 4-3 2 2"/></svg>`;
 }
 
 function pickBestAutoRotation(r, c, def) {
@@ -1287,10 +1336,13 @@ function buyShopSlot(idx) {
   sfx.playCoin();
   recordDiscoveredUnits([def.id]);
 
-  const autoRot = emptyCell ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
-  const newObj = { unitId: def.id, star: item.star || 1, rot: autoRot, engravings: [] };
-
   const isRun1FirstBuy = isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy';
+  // v0.8.0: Keep smart auto-facing strictly on Wave 1 for effortless onboarding; Wave 2+ defaults to rot 0 so players actively earn Conduit Hubs via [R]!
+  let autoRot = (emptyCell && state.waveIndex === 0) ? pickBestAutoRotation(emptyCell[0], emptyCell[1], def) : 0;
+  if (isRun1FirstBuy && emptyCell) {
+    autoRot = (autoRot + 3) % 4; // Exactly 1 clockwise [R] press away from optimal!
+  }
+  const newObj = { unitId: def.id, star: item.star || 1, rot: autoRot, engravings: [] };
   let placedOnAltar = null;
   if (canDirectMerge && !emptyCell && freeBenchIdx === -1) {
     // Strictly atomic merge — never overflows deployCap!
@@ -1303,7 +1355,12 @@ function buyShopSlot(idx) {
     if (!tryAutoMerge(def.id)) {
       // Suppress redundant toast during Run 1 Step 1 (Step 2 tutorial bar announces auto-deploy!)
       if (!isRun1FirstBuy) {
-        showToast(pick(`✦ ${locUnitName(def)} 已自動部署於祭壇！`, `✦ ${locUnitName(def)} auto-deployed onto the Altar!`), true);
+        const linkedCnt = countOutgoingAllyLinks(emptyCell[0], emptyCell[1], def, newObj.rot);
+        if (state.waveIndex >= 1 && linkedCnt === 0) {
+          showToast(pick(`✦ ${locUnitName(def)} 已部署 — 目前 0 連線，按 [R] 旋轉對準隊友！`, `✦ ${locUnitName(def)} deployed — 0 links yet, press [R] to aim!`), true);
+        } else {
+          showToast(pick(`✦ ${locUnitName(def)} 已自動部署於祭壇！`, `✦ ${locUnitName(def)} auto-deployed onto the Altar!`), true);
+        }
       }
     } else {
       placedOnAltar = state.selectedCell;
@@ -1338,6 +1395,11 @@ function rotateSelected() {
 
   const beforeBoard = getCurrentBoardState();
   const beforeMap = new Map(beforeBoard.computedUnits.map(u => [`${u.r},${u.c}`, u]));
+  const beforeInMap = new Map(beforeBoard.computedUnits.map(u => [`${u.r},${u.c}`, getUnitIncomingCount(u, u.r, u.c, beforeBoard.links)]));
+  const beforeResMap = new Map(beforeBoard.computedUnits.map(u => {
+    const k = `${u.r},${u.c}`;
+    return [k, getUnitResonanceMult(u, beforeInMap.get(k))];
+  }));
 
   slot.rot = ((slot.rot || 0) + 1) % 4;
   sfx.playRotate();
@@ -1346,7 +1408,7 @@ function rotateSelected() {
   const linksNow = afterBoard.links.length;
   if (linksNow > 0) sfx.playConnect(linksNow);
 
-  // Instant visual stat-delta feedback for buffed allies!
+  // Instant visual stat-delta & Hub Resonance feedback for buffed allies!
   const newDeltas = {};
   const deltaSummary = [];
   for (const au of afterBoard.computedUnits) {
@@ -1358,17 +1420,23 @@ function rotateSelected() {
     const dShd = au.shield - bu.shield;
     const dSpd = +(au.atkSpeed - bu.atkSpeed).toFixed(2);
     const dBuffs = (au.breakdown?.conduitSources?.length || 0) - (bu.breakdown?.conduitSources?.length || 0);
+    const afterIn = getUnitIncomingCount(au, au.r, au.c, afterBoard.links);
+    const beforeIn = beforeInMap.get(key) || 0;
+    const afterRes = getUnitResonanceMult(au, afterIn);
+    const beforeRes = beforeResMap.get(key) || 1;
+    const gainedHub = afterIn >= 2 && afterRes > beforeRes + 0.01;
     const parts = [];
+    if (gainedHub) parts.push(`×${afterRes.toFixed(2)}`);
     if (dAtk > 0) parts.push(pick(`攻+${dAtk}`, `ATK+${dAtk}`));
     if (dHp > 0) parts.push(pick(`血+${dHp}`, `HP+${dHp}`));
     if (dShd > 0) parts.push(pick(`盾+${dShd}`, `SHD+${dShd}`));
     if (dSpd > 0.01) parts.push(pick(`速+${dSpd}`, `SPD+${dSpd}`));
     if (parts.length > 0) {
-      newDeltas[key] = parts.join(' ');
+      newDeltas[key] = { text: parts.join(' '), isHub: gainedHub };
       deltaSummary.push(`${locUnitName(au.def)} ${parts.join(', ')}`);
-    } else if (dBuffs > 0) {
+    } else if (dBuffs > 0 || (afterIn > beforeIn && dBuffs >= 0)) {
       const shortTag = formatShortConduitTag(DATA.unitsById[slot.unitId]);
-      newDeltas[key] = shortTag;
+      newDeltas[key] = { text: shortTag, isHub: gainedHub };
       deltaSummary.push(`${locUnitName(au.def)} ${shortTag}`);
     }
   }
@@ -1378,8 +1446,10 @@ function rotateSelected() {
     cellDeltaTimer = setTimeout(() => { state.cellDeltas = {}; renderAll(); }, 2200);
   }
 
-  if (isTutRunActive() && state.waveIndex === 0 && (state.tutStep === 'rotate' || state.tutStep === 'place')) {
-    state.tutStep = 'fight';
+  // v0.8.0 Fix: Never skip Wave 1 Step 3 (rotate) when rotating during Step 2 (place)!
+  if (isTutRunActive() && state.waveIndex === 0) {
+    if (state.tutStep === 'place') state.tutStep = 'rotate';
+    else if (state.tutStep === 'rotate') state.tutStep = 'fight';
   }
   renderAll();
 }
@@ -1555,7 +1625,7 @@ function renderTutGuideBar() {
       },
       fight: {
         pill: pick('教學 4/4', 'STEP 4/4'),
-        text: pick('陣型完成！按右下角【開啟激戰】（戰鬥中充能滿可按 [SPACE] 施放干預技）！', 'Formation ready! Click [COMMENCE BATTLE] (press [SPACE] when charged in combat)!'),
+        text: pick('陣型完成！按右下角【開啟激戰】（戰鬥中充能滿可按 [SPACE] 施放干預技）！', 'Formation ready! Click [BATTLE!] (press [SPACE] when charged in combat)!'),
         nextLbl: pick('知道了', 'Got it'),
       },
     };
@@ -1762,23 +1832,25 @@ function renderAll() {
   document.getElementById('streakBadge').textContent = t('streakBadge', { n: state.winStreak }, `連勝 ${state.winStreak}`);
   const nextEnemyEl = document.getElementById('nextEnemyPreview');
   const nextEnemyTxt = t('nextEnemy', { title: curWave.title }, `下戰：${curWave.title}`);
-  nextEnemyEl.textContent = `👁 ${nextEnemyTxt}`;
-  nextEnemyEl.title = `${nextEnemyTxt} (${curWave.act || ''})`;
+  nextEnemyEl.textContent = `▸ ${curWave.title}`;
+  nextEnemyEl.title = `${nextEnemyTxt}${curWave.act ? ` (${curWave.act})` : ''}`;
 
-  // v0.7.1 Run 1 Wave 1 True Simple Start classes
+  // v0.7.1/v0.8.0 Run 1 Wave 1 True Simple Start & Step 1 Focus Spotlight classes
   const isW1Simple = isTutRunActive() && state.waveIndex === 0;
+  const tutCtrlLocked = isTutCtrlLocked();
   stageEl.classList.toggle('tut-w1-simple', isW1Simple);
-  stageEl.classList.toggle('tut-w1-locked-ctrl', isW1Simple && ['buy', 'place', 'rotate'].includes(state.tutStep));
+  stageEl.classList.toggle('tut-w1-step-buy', isW1Simple && state.tutStep === 'buy');
+  stageEl.classList.toggle('tut-w1-locked-ctrl', tutCtrlLocked);
 
   // Upgrade Altar Button
   const upBtn = document.getElementById('btnUpgradeAltar');
   const upCost = getUpgradeCost();
   if (state.altarLevel >= 5) {
     upBtn.textContent = t('upgradeMax', {}, '★ 祭壇滿級 Lv.5');
-    upBtn.style.opacity = '0.72';
+    upBtn.style.opacity = tutCtrlLocked ? '' : '0.72';
   } else {
     upBtn.textContent = t('upgradeBtn', { lv: state.altarLevel, next: state.altarLevel + 1, cost: upCost }, `升級 Lv.${state.altarLevel}→${state.altarLevel + 1} (${upCost}G) [U]`);
-    upBtn.style.opacity = state.gold >= upCost ? '1' : '0.65';
+    upBtn.style.opacity = tutCtrlLocked ? '' : (state.gold >= upCost ? '1' : '0.65');
   }
 
   // Left: Synergies (Task 010A UX Fix #3: Sort Active -> 1-Away -> Others + highlight 1-Away!)
@@ -1799,11 +1871,14 @@ function renderAll() {
     if (isNear1) nearDomainIds.add(d.id);
     const dName = locDomainName(d);
     const dDesc = locDomainDesc(d);
+    const totalMatchingUnits = boardState.computedUnits.filter(u => u.def.domains.includes(d.id)).length;
+    const hasDupes = totalMatchingUnits > d.count;
     const row = document.createElement('div');
     row.className = `syn-row ${d.tier > 0 ? 'active' : isNear1 ? 'near-active' : ''}`;
     row.innerHTML = `
       <span style="display:inline-flex;align-items:center;gap:6px;">${getDomainIcon(d.id, d.color, 17)}${dName}</span>
       <span style="display:inline-flex;align-items:center;">
+        ${hasDupes ? `<span class="syn-dupe-chip" title="${pick('同名神明不重複計算共鳴人數', 'Duplicate gods do not stack synergy count')}">${pick('同名不計', 'No dupes')}</span>` : ''}
         ${isNear1 ? `<span class="syn-near-chip">${pick('差1啟動', '1 more')}</span>` : ''}
         <span class="syn-badge" style="background:${d.tier > 0 ? d.color : '#6C5A55'}">${d.count}/${nextBp}</span>
       </span>
@@ -1864,7 +1939,6 @@ function renderAll() {
     const fp = document.createElement('div');
     fp.className = 'fate-pill inactive';
     fp.textContent = t('fateHint', { names, name: nearFate.name }, `宿命提示：湊齊【${names}】觸發「${nearFate.name}」`);
-    fp.addEventListener('mouseenter', () => triggerUnlockHintOnce('fate', pick('宿命彩蛋提示', 'Mythic Fate Hint'), pick('湊齊左下提示的跨神話組合上陣，可觸發隱藏金色強效被動！', 'Deploy the cross-pantheon gods shown bottom-left to trigger hidden golden Fate passives!')));
     fp.addEventListener('mousemove', (e) => showTooltip(`<div style="color:#FFD43B;font-weight:900;">${nearFate.name}</div><div style="margin-top:4px;">${nearFate.desc}</div>`, e));
     fp.addEventListener('mouseleave', hideTooltip);
     fateEl.appendChild(fp);
@@ -1900,9 +1974,15 @@ function renderAll() {
         (state.tutStep === 'place' && state.tutAutoDeployedCell && state.tutAutoDeployedCell[0] === r && state.tutAutoDeployedCell[1] === c) ||
         (state.tutStep === 'rotate' && isSel)
       );
-      const deltaPop = state.cellDeltas[`${r},${c}`] || '';
+      const deltaPopRaw = state.cellDeltas[`${r},${c}`] || '';
+      const deltaPopText = typeof deltaPopRaw === 'string' ? deltaPopRaw : (deltaPopRaw?.text || '');
+      const deltaPopIsHub = !!(typeof deltaPopRaw === 'object' && deltaPopRaw?.isHub);
+      const compForHub = slot ? statsMap.get(`${r},${c}`) : null;
+      const inLinkCnt = slot ? getUnitIncomingCount(compForHub, r, c, boardState.links) : 0;
+      const resMultVal = slot ? getUnitResonanceMult(compForHub, inLinkCnt) : 1;
+      const isHubResonant = !locked && slot && inLinkCnt >= 2 && resMultVal > 1.01;
 
-      cell.className = `cell ${locked ? 'locked' : ''} ${tileType ? `tile-${tileType}` : ''} ${slot ? 'occupied' : ''} ${isSel ? 'selected' : ''} ${targetCls} ${tModeCls} ${isTutCellHi ? 'tut-highlight' : ''}`;
+      cell.className = `cell ${locked ? 'locked' : ''} ${tileType ? `tile-${tileType}` : ''} ${slot ? 'occupied' : ''} ${isSel ? 'selected' : ''} ${isHubResonant ? 'hub-resonant' : ''} ${targetCls} ${tModeCls} ${isTutCellHi ? 'tut-highlight' : ''}`;
 
       const tileIco = tileType === 'nexus' ? UI_ICONS.terrainNexus(10) : tileType === 'abyss' ? UI_ICONS.terrainAbyss(10) : tileType === 'bastion' ? UI_ICONS.terrainBastion(10) : '';
       const tileLoc = tileType ? locTerrain(tileType, TERRAIN_META[tileType]) : null;
@@ -1913,7 +1993,7 @@ function renderAll() {
         cell.innerHTML = UI_ICONS.lock(24);
         cell.title = pick('升級祭壇解鎖此格', 'Upgrade Altar to unlock tile');
       } else if (slot) {
-        const comp = statsMap.get(`${r},${c}`);
+        const comp = compForHub;
         const buffCnt = comp?.breakdown?.conduitSources?.length || 0;
         const uName = locUnitName(def);
         cell.draggable = true;
@@ -1922,8 +2002,9 @@ function renderAll() {
           ${tileBadgeHtml}
           ${isSel && !tileType ? '<div class="sel-arrow-badge"></div>' : ''}
           ${buffCnt > 0 ? `<div class="buff-count-badge">${pick(`+${buffCnt}導`, `+${buffCnt}▲`)}</div>` : ''}
+          ${isHubResonant ? `<div class="hub-res-badge" title="${pick(`導流樞紐共鳴：${inLinkCnt} 條匯入導流，效果 ×${resMultVal.toFixed(2)}`, `Conduit Hub: ${inLinkCnt} incoming links, ×${resMultVal.toFixed(2)} resonance`)}">×${resMultVal.toFixed(2)}</div>` : ''}
           ${slot.star > 1 ? `<div class="star-tag">${'★'.repeat(slot.star)}</div>` : ''}
-          ${deltaPop ? `<div class="cell-delta-pop">${deltaPop}</div>` : ''}
+          ${deltaPopText ? `<div class="cell-delta-pop ${deltaPopIsHub ? 'hub-pop' : ''}">${deltaPopText}</div>` : ''}
           <img class="cell-art" src="${getPortraitUrl(def.id)}" alt="${uName}" />
           <div class="cell-scrim"></div>
           <div class="cell-label">
@@ -2028,8 +2109,15 @@ function renderAll() {
     const tMeta = TIER_META[def.tier || 1] || TIER_META[1];
     const tLbl = locTierLabel(def.tier || 1, tMeta.label);
     const bonusAtkHtml = comp.breakdown?.bonusAtk > 0 ? `<span style="color:#40C057;font-size:11px;">(+${comp.breakdown.bonusAtk})</span>` : '';
+    const selInCnt = (state.selectedBench === null && state.selectedCell)
+      ? getUnitIncomingCount(comp, state.selectedCell[0], state.selectedCell[1], boardState.links)
+      : 0;
+    const selResMult = getUnitResonanceMult(comp, selInCnt);
+    const hubResHtml = (selInCnt >= 2 && selResMult > 1.01)
+      ? `<div style="margin-top:4px;"><span class="conduit-hub-pill" style="margin-left:0;">★ ${pick(`共鳴樞紐 ×${selResMult.toFixed(2)}（${selInCnt} 條匯入）`, `Conduit Hub ×${selResMult.toFixed(2)} (${selInCnt} incoming)`)}</span></div>`
+      : '';
     const sourcesHtml = comp.breakdown?.conduitSources?.length
-      ? `<div style="margin-top:4px;color:#38D9A9;font-size:11px;"><b>${pick('正接收導流：', 'Buffed by: ')}</b>${comp.breakdown.conduitSources.map(s => `←${s.fromName}`).join(' ')}</div>`
+      ? `<div style="margin-top:4px;color:#38D9A9;font-size:11px;"><b>${pick('正接收導流：', 'Buffed by: ')}</b>${comp.breakdown.conduitSources.map(s => `${s.arrow || '✦'} ${s.fromName}`).join(' ')}</div>${hubResHtml}`
       : '';
     const engraveHtml = (selSlot.engravings?.length)
       ? `<div style="margin-top:4px;color:#FFD43B;font-size:11px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;"><b>${pick('已裝刻印：', 'Engravings: ')}</b>${selSlot.engravings.map(e => { const le = locSpoil(e); return `<span style="display:inline-flex;align-items:center;gap:2px;">${getItemIcon(le.id, le.color, 15)}${le.name}</span>`; }).join(' ')}</div>`
@@ -2041,7 +2129,7 @@ function renderAll() {
     const conduitMult = comp.conduitMult || (1 + (selSlot.star - 1) * 0.30);
     const shortConduit = formatShortConduitTag(def, conduitMult);
     const shieldCapNote = comp.breakdown?.shieldCapped
-      ? `<span style="font-size:10px;color:#A5D8FF;" title="${pick('開戰護盾上限為最大生命的 78%', 'Starting Shield is capped at 78% Max HP')}">(${pick('上限', 'cap')})</span>`
+      ? `<span style="font-size:10.5px;color:#A5D8FF;" title="${pick('開戰護盾上限為最大生命的 78%', 'Starting Shield is capped at 78% Max HP')}">(${pick('上限', 'cap')})</span>`
       : '';
     const loreText = pick(`「${locUnitLore(def)}」`, `"${locUnitLore(def)}"`);
     const showLoreCard = state.waveIndex >= 1;
@@ -2117,13 +2205,15 @@ function renderAll() {
 
     const dTags = def.domains.map(id => {
       const dd = DATA.domains.find(x => x.id === id);
-      return `<span class="syn-badge" style="background:${dd.color};font-size:9.5px;padding:1px 5px;">${locDomainName(dd)}</span>`;
+      return `<span class="syn-badge" style="background:${dd.color};font-size:10.5px;padding:1px 5px;">${locDomainName(dd)}</span>`;
     }).join(' ');
+    const isBenchBuy = altarFull && !item.sold && !item.banished && !cantAfford && !isMergeReady;
+    const buyBarTitle = isBenchBuy ? ` title="${pick('祭壇已滿，招募後將放入備戰席', 'Altar full — recruit to Bench')}"` : '';
     const buyLabel = item.banished ? pick('已封印', 'Banished')
       : item.sold ? pick('已招募', 'Owned')
       : cantAfford ? pick(`缺 ${price}G`, `Need ${price}G`)
       : isMergeReady ? pick(`升星 ${price}G`, `★ ${price}G`)
-      : altarFull ? pick(`入備戰 ${price}G`, `${price}G (B)`)
+      : altarFull ? pick(`<span>入備戰</span><span>${price}G</span>`, `<span>${price}G</span><span>Bench</span>`)
       : `${price}G [${idx + 1}]`;
 
     const badgeLoc = locShopBadge(item.badge);
@@ -2148,11 +2238,11 @@ function renderAll() {
     const headerRowHtml = (isEn() || isCompact5)
       ? `<div style="padding-right:${hasBanishBtn ? 22 : 0}px;">
            <div style="font-size:${nameFontPx}px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}</div>
-           <div style="font-size:9.5px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};margin-top:1px;">${uPan}</div>
+           <div style="font-size:10.5px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};margin-top:1px;">${uPan}</div>
          </div>`
       : `<div style="display:flex;align-items:center;gap:5px;padding-right:${hasBanishBtn ? 22 : 0}px;">
            <span style="font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${uName}</span>
-           <span style="font-size:10px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${uPan}</span>
+           <span style="font-size:10.5px;font-weight:900;color:${PANTHEON_COLORS[def.pantheon]};white-space:nowrap;">${uPan}</span>
          </div>`;
 
     card.innerHTML = `
@@ -2165,9 +2255,9 @@ function renderAll() {
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">${dTags}</div>
         </div>
         ${statRowHtml}
-        <div style="display:flex;align-items:center;gap:5px;">
+        <div style="display:flex;align-items:center;gap:4px;">
           ${renderDirCompassHtml(def.conduitDirs, def.isRelicTile, false)}
-          <div class="shop-buy-bar ${cantAfford && !item.sold ? 'cant-afford' : ''}" style="flex:1;">${buyLabel}</div>
+          <div class="shop-buy-bar ${cantAfford && !item.sold ? 'cant-afford' : ''} ${isBenchBuy ? 'bench-buy' : ''}"${buyBarTitle} style="flex:1;">${buyLabel}</div>
         </div>
       </div>
     `;
@@ -2216,8 +2306,8 @@ function renderAll() {
         <img class="cell-art" src="${getPortraitUrl(bDef.id)}" alt="${bName}" />
         <div class="cell-scrim"></div>
         ${isUpgradeSwap ? `<div class="bench-swap-badge">${t('benchSwapTag', {}, '▲上陣')}</div>` : ''}
-        ${bSlot.star > 1 ? `<div class="star-tag" style="font-size:9px;top:3px;right:3px;">${'★'.repeat(bSlot.star)}</div>` : ''}
-        <div class="cell-label"><div class="cell-name" style="font-size:9.5px;">${bName}${bSlot.engravings?.length ? '✦' : ''}</div></div>
+        ${bSlot.star > 1 ? `<div class="star-tag" style="font-size:10px;top:3px;right:3px;">${'★'.repeat(bSlot.star)}</div>` : ''}
+        <div class="cell-label"><div class="cell-name" style="font-size:10.5px;">${bName}${bSlot.engravings?.length ? '✦' : ''}</div></div>
       `;
       el.addEventListener('dragstart', () => { state.dragSource = { type: 'bench', i }; });
       el.addEventListener('dragend', () => { state.dragSource = null; state.hoverPreview = null; renderConduitSvg(); });
@@ -2385,19 +2475,24 @@ function renderConduitSvg() {
       const mult = compUnit?.conduitMult || (selSlotObj ? (1 + ((selSlotObj.star || 1) - 1) * 0.30) * (state.altarTiles[`${sr},${sc}`] === 'nexus' ? 1.5 : 1.0) : 1);
       const tag = formatShortConduitTag(def, mult);
       const uName = locUnitName(def);
+      const selInCnt = (!state.hoverPreview && selSlotObj)
+        ? getUnitIncomingCount(compUnit, sr, sc, boardSnap.links)
+        : 0;
+      const selResMult = getUnitResonanceMult(compUnit, selInCnt);
+      const hubChipHtml = (selInCnt >= 2 && selResMult > 1.01)
+        ? `<span class="conduit-hub-pill">★ ${pick(`樞紐 ×${selResMult.toFixed(2)}`, `HUB ×${selResMult.toFixed(2)}`)} (${selInCnt}→)</span>`
+        : '';
       if (linkedNames.length > 0) {
         bar.className = 'altar-conduit-bar linked';
         const targets = linkedNames.join('、');
         const targetsEn = linkedNames.join(', ');
-        bar.textContent = pick(
-          `✦ → ${targets}：${tag}`,
-          `✦ → ${targetsEn}: ${tag}`
-        );
+        bar.innerHTML = `${pick(`✦ → ${targets}：${tag}`, `✦ → ${targetsEn}: ${tag}`)}${hubChipHtml}`;
       } else {
         bar.className = 'altar-conduit-bar unlinked';
-        bar.textContent = wastedCnt > 0
+        const warnTxt = wastedCnt > 0
           ? pick(`⚠ 指向鎖定／空位 · 按 [R] 旋轉`, `⚠ Aimed at Locked/Empty · Press [R]`)
           : pick(`⚠ 未指向隊友 · 按 [R] 旋轉`, `⚠ No Ally Linked · Press [R]`);
+        bar.innerHTML = `${warnTxt}${hubChipHtml}`;
       }
     } else {
       bar.className = 'altar-conduit-bar idle';
@@ -2996,6 +3091,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
     ['equips', pick(`單位裝備與刻印 (${DATA.spoils.filter(s => s.kind === 'engrave').length})`, `Unit Engravings (${DATA.spoils.filter(s => s.kind === 'engrave').length})`)],
     ['altar_tiles', pick(`祭壇神器格 (${DATA.units.filter(u => u.isRelicTile).length})`, `Altar Relic Tiles (${DATA.units.filter(u => u.isRelicTile).length})`)],
     ['fates', pick(`跨神系宿命彩蛋 (${DATA.fates.length})`, `Mythic Fates (${DATA.fates.length})`)],
+    ['zodiacs', pick(`黃道十二宮 (${DATA.zodiacs.length})`, `Zodiacs (${DATA.zodiacs.length})`)],
   ];
 
   const explainMap = {
@@ -3008,8 +3104,8 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
       '<b>[Global Relics]</b> Take zero altar tiles and zero deploy cap! Permanent passive buffs for your entire team or economy.'
     ),
     equips: pick(
-      '<b>【單位裝備武器與格子刻印】不佔格子、不佔人口！</b>從戰利品取得後進入「待裝刻印背包」，點選單一戰鬥神明穿上強化（售出該神明時自動退還背包，永不浪費！）。',
-      '<b>[Unit Engravings]</b> Equip directly onto any combat god for huge power spikes (automatically refunded to your bag if you sell that god!).'
+      '<b>【單位裝備武器與格子刻印】不佔格子、不佔人口！</b>取得後會自動裝備給目前最強的出戰神明（售出該神明時自動退還，以便轉裝給其他主力，永不浪費！）。',
+      '<b>[Unit Engravings]</b> Take zero tiles and zero cap! Newly claimed engravings auto-equip to your strongest deployed combat god (and automatically refund when sold so you can transfer them!).'
     ),
     altar_tiles: pick(
       '<b>【神器祭壇格（發電機建築）】直接佔 1 格 5×5 祭壇！</b>本身 0 攻擊力、不吃裝備刻印，但擁有超強四向導流箭頭且吃「鍛造」神職倍增，是連通四周主力的核心樞紐！',
@@ -3018,6 +3114,10 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
     fates: pick(
       '<b>【跨神系宿命彩蛋】</b>將神話中有歷史淵源的跨陣營神明同時（或相鄰）擺上祭壇，立即解鎖隱藏金色強效被動！',
       '<b>[Mythic Fates]</b> Deploy iconic cross-pantheon pairings together (or adjacent) to trigger secret golden team passives!'
+    ),
+    zodiacs: pick(
+      '<b>【黃道十二宮】</b>Wave 2 起於戰鬥中啟動，基礎每 <b>5.0 秒</b>依序輪轉一次（可被「奧術」神職與星象加速導流縮短至最短 2.0 秒），賦予全隊即時戰場祝福！',
+      '<b>[Zodiac Wheel]</b> Activates in combat starting at <b>Wave 2</b>. Rotates every <b>5.0s base</b> (accelerated by Arcane & Zodiac Haste conduits, min 2.0s) to grant team-wide blessings!'
     ),
   };
 
@@ -3030,7 +3130,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
       const uPan = locUnitPantheon(u);
       const dStr = u.domains.map(id => {
         const dd = DATA.domains.find(x => x.id === id);
-        return `<span class="syn-badge" style="background:${dd.color};font-size:9.5px;padding:1px 5px;">${locDomainName(dd)}</span>`;
+        return `<span class="syn-badge" style="background:${dd.color};font-size:10.5px;padding:1px 5px;">${locDomainName(dd)}</span>`;
       }).join(' ');
       return `
         <div class="codex-item" style="border-color:${tm.color}">
@@ -3038,7 +3138,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
           <div style="flex:1;min-width:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <b style="color:#FFD43B;font-size:14px;">${uName}</b>
-              <span style="font-size:10px;font-weight:900;color:${tm.color};">${locTierLabel(u.tier || 1, tm.label)} · ${u.cost}G</span>
+              <span style="font-size:11px;font-weight:900;color:${tm.color};">${locTierLabel(u.tier || 1, tm.label)} · ${u.cost}G</span>
             </div>
             <div style="font-size:10.5px;color:${PANTHEON_COLORS[u.pantheon]};font-weight:800;margin:2px 0;">${uPan} ${dStr}</div>
             <div style="font-size:11px;color:#38D9A9;line-height:1.35;">${locUnitAbility(u)}</div>
@@ -3078,6 +3178,24 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
         </div>
       </div>
     `).join('')}</div>`;
+  } else if (activeTab === 'zodiacs') {
+    bodyHtml = `<div class="codex-grid">${DATA.zodiacs.map((zRaw, i) => {
+      const z = locZodiac(zRaw);
+      const col = zRaw.color || '#FFD43B';
+      return `
+        <div class="codex-item" style="border-color:${col};align-items:center;gap:12px;">
+          <div class="item-ico-badge" style="border-color:${col};background:radial-gradient(circle, ${col}24, #1F1213);">${renderZodiacIconSvg(zRaw.id, col, 28)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <b style="color:${col};font-size:15px;">${z.name}</b>
+              <span class="syn-badge" style="background:${col};">#${i + 1}/6</span>
+            </div>
+            <div style="font-size:12px;color:#FFF5EA;font-weight:800;line-height:1.45;margin-top:4px;">${z.effect}</div>
+            <div style="font-size:11px;color:#DFC9B8;margin-top:4px;">${pick('基礎輪轉 5.0s（奧術／星象加速可縮短）· Wave 2 起啟動', 'Base 5.0s cycle (Arcane/Zodiac Haste speeds up) · Wave 2+')}</div>
+          </div>
+        </div>
+      `;
+    }).join('')}</div>`;
   } else {
     bodyHtml = `<div class="codex-grid">${DATA.fates.map(fRaw => {
       const f = locFate(fRaw);
@@ -3094,7 +3212,7 @@ function showCodexModal(activeTab = 'gods', fromTitle = false) {
 
   card.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2 style="color:#FFD43B;margin:0;">${pick('❖ 萬神圖鑑（本體 100% 無鎖全收錄）', '❖ Pantheon Codex')}</h2>
+      <h2 style="color:#FFD43B;margin:0;">${pick('❖ 萬神圖鑑', '❖ Pantheon Codex')}</h2>
       <button class="btn-chunky" id="btnCloseCodex" style="background:#5C3A33;padding:7px 18px;">${t('closeEsc', {}, '關閉 [ESC]')}</button>
     </div>
     <div class="codex-tabs">
@@ -3207,7 +3325,9 @@ function showSpoilsChoiceModal(waveDef, goldSummaryText, conduitReport = null) {
         if (mapBanner) parts.push(mapBanner);
         if (isTutRunActive() && state.waveIndex >= 2 && !state.tutAnnounced.has('side_rift')) {
           state.tutAnnounced.add('side_rift');
-          parts.push(pick('支線裂隙已解鎖：可單擊紫色／金色裂隙額外拿遺物與援軍！', 'Side Rifts Unlocked! Click purple/gold Rifts for bonus relics & elite allies!'));
+          if (!mapBanner) {
+            parts.push(pick('支線裂隙已解鎖：可單擊紫色／金色裂隙額外拿遺物與援軍！', 'Side Rifts Unlocked! Click purple/gold Rifts for bonus relics & elite allies!'));
+          }
         }
         showCampaignMap(null, parts.join(' ｜ '));
       } else {
@@ -3348,6 +3468,7 @@ function triggerPlayerSnap() {
 
 function startBattle(customWave = null, onCustomWin = null, isSideBranch = false, skipPreStory = false) {
   if (state.battleEngine || state.battleFinishTimer) return; // Strict re-entry guard!
+  if (!customWave && isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy') return;
   const boardState = getCurrentBoardState();
   if (!boardState.computedUnits.some(u => !u.def.isRelicTile)) {
     sfx.playReject();
@@ -3391,6 +3512,7 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
   document.getElementById('sandboxBar').classList.remove('show');
   const waveDef = customWave || DATA.waves[state.waveIndex];
   const banterLine = buildReactiveBanter(waveDef, boardState);
+  const hideZodiac = (state.waveIndex === 0 && !isSideBranch);
   const engine = new BattleEngine({
     boardState,
     waveDef,
@@ -3399,15 +3521,20 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
     avatarId: state.avatarId,
     banterOverride: banterLine,
     tutorialSnapBoost: isTutorialWave1,
+    zodiacEnabled: !hideZodiac,
   });
 
   state.battleEngine = engine;
+  state.battleHideZodiac = hideZodiac;
   state.lastHudSnapshot = { zodiac: -2, logLen: -1, dpsKey: '' };
   renderer.reset();
   renderer.primeCoords(engine);
 
   document.getElementById('battleOverlay').classList.add('show');
-  document.getElementById('bossBanterBar').textContent = banterLine;
+  const lWaveTop = locWave(waveDef);
+  document.getElementById('bossBanterBar').textContent = (!waveDef.isBoss && skipPreStory)
+    ? pick(`${lWaveTop.act} · ${lWaveTop.title}`, `${lWaveTop.act} — Clear ${lWaveTop.title}`)
+    : banterLine;
   sfx.setBgmMode?.(waveDef.isBoss ? 'boss' : 'battle');
   updateBattleHud(engine, true);
 
@@ -3441,15 +3568,23 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
 function updateBattleHud(engine, force = false) {
   const snap = state.lastHudSnapshot;
 
-  if (force || snap.zodiac !== engine.zodiacIndex) {
-    snap.zodiac = engine.zodiacIndex;
-    document.getElementById('zodiacRibbon').innerHTML = DATA.zodiacs.map((zRaw, i) => {
-      const z = locZodiac(zRaw);
-      return `
-      <div class="zodiac-item ${i === engine.zodiacIndex ? 'active' : ''}">
-        ${z.name}${i === engine.zodiacIndex ? ` · ${z.effect}` : ''}
-      </div>`;
-    }).join('');
+  const zRibbon = document.getElementById('zodiacRibbon');
+  if (zRibbon) {
+    if (state.battleHideZodiac) {
+      zRibbon.style.display = 'none';
+    } else {
+      zRibbon.style.display = 'flex';
+      if (force || snap.zodiac !== engine.zodiacIndex) {
+        snap.zodiac = engine.zodiacIndex;
+        zRibbon.innerHTML = DATA.zodiacs.map((zRaw, i) => {
+          const z = locZodiac(zRaw);
+          return `
+          <div class="zodiac-item ${i === engine.zodiacIndex ? 'active' : ''}">
+            ${z.name}${i === engine.zodiacIndex ? ` · ${z.effect}` : ''}
+          </div>`;
+        }).join('');
+      }
+    }
   }
 
   const totalDmg = Math.max(1, engine.allies.reduce((s, a) => s + a.damageDealt, 0));
@@ -3459,7 +3594,7 @@ function updateBattleHud(engine, force = false) {
   if (force || snap.dpsKey !== dpsKey) {
     snap.dpsKey = dpsKey;
     const liveBits = [];
-    if (cRep.bonusDmg > 0) liveBits.push(`${pick('增傷', 'DMG')} <b style="color:#FFD43B;">+${cRep.bonusDmg}</b>${cRep.dmgSharePct > 0 ? ` (${cRep.dmgSharePct}%)` : ''}`);
+    if (cRep.bonusDmg > 0) liveBits.push(`${pick('增傷', 'DMG')} <b style="color:#FFD43B;">+${cRep.bonusDmg}</b>${cRep.dmgSharePct > 0 ? ` (+${cRep.dmgSharePct}%)` : ''}`);
     if (cRep.bonusShield > 0) liveBits.push(`${pick('護盾', 'SHD')} <b style="color:#74C0FC;">+${cRep.bonusShield}</b>${cRep.shieldBoostPct > 0 ? ` (+${cRep.shieldBoostPct}%)` : ''}`);
     if (cRep.bonusHp > 0) liveBits.push(`${pick('生命', 'HP')} <b style="color:#51CF66;">+${cRep.bonusHp}</b>${cRep.hpBoostPct > 0 ? ` (+${cRep.hpBoostPct}%)` : ''}`);
     const liveSummary = cRep.linkCount === 0 && liveBits.length === 0
@@ -3469,7 +3604,7 @@ function updateBattleHud(engine, force = false) {
       <div style="margin-top:4px;padding:6px 8px;background:#241515;border:2px solid #5C3A33;border-radius:8px;font-size:11px;line-height:1.45;">
         <div style="color:#FFD43B;font-weight:900;">★ ${pick(`空間導流（${cRep.linkCount} 條連線）`, `Conduits (${cRep.linkCount} links)`)}</div>
         ${liveSummary}
-        ${cRep.topHubName ? `<div style="color:#38D9A9;font-size:10.5px;">${pick('最佳樞紐：', 'Top Hub: ')}${cRep.topHubName}</div>` : ''}
+        ${cRep.topHubName ? `<div style="color:#38D9A9;font-size:11px;">${pick('最佳樞紐：', 'Top Hub: ')}${cRep.topHubName}</div>` : ''}
       </div>
     `;
     document.getElementById('dpsList').innerHTML = sorted.map(a => {
@@ -3922,11 +4057,11 @@ window.addEventListener('keydown', (e) => {
   if (modalOpen) return;
 
   if (e.code === 'KeyR') rotateSelected();
-  else if (e.code === 'KeyD') rollShop(false);
+  else if (e.code === 'KeyD') { if (!isTutCtrlLocked()) rollShop(false); }
   else if (e.code === 'KeyF') { if (tutAllows('freeze')) { state.shopFrozen = !state.shopFrozen; renderAll(); } }
-  else if (e.code === 'KeyU') upgradeAltar();
+  else if (e.code === 'KeyU') { if (!isTutCtrlLocked()) upgradeAltar(); }
   else if (e.code === 'KeyS' || e.code === 'Delete') sellSelected();
-  else if (e.code === 'Enter') startBattle();
+  else if (e.code === 'Enter') { if (!(isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy')) startBattle(); }
   else if (e.key >= '1' && e.key <= '5') buyShopSlot(Number(e.key) - 1);
 });
 

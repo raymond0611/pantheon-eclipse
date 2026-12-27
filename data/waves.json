@@ -35,9 +35,20 @@
     "isElite": false,
     "banter": "霜巨統領揮動冰晶重鎚震碎彩虹橋：「連阿薩神族都倒下了，憑你這具空殼也想北上？」",
     "enemies": [
-      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "hp": 2820, "atk": 56, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "hp": 2640, "atk": 53, "atkSpeed": 0.89, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "hp": 2000, "atk": 49, "atkSpeed": 0.93, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "hp": 2550, "atk": 28, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "hp": 2400, "atk": 27, "atkSpeed": 0.88, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "hp": 1950, "atk": 25, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+    ],
+    "reinforcements": [
+      {
+        "triggerAt": 10.0,
+        "banner": "彩虹橋霜霧再聚！約頓衛長率增援殺至！",
+        "enemies": [
+          { "id": "jotunn_cap",       "name": "約頓霜巨衛長", "sprite": "jotunn",  "hp": 2950, "atk": 32, "atkSpeed": 0.86, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "jotunn_r2",        "name": "冰原破盾巨魔", "sprite": "jotunn",  "hp": 2350, "atk": 28, "atkSpeed": 0.90, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "cultist_r2_norse", "name": "霜語喚潮祭司", "sprite": "cultist", "hp": 2000, "atk": 26, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+        ]
+      }
     ]
   },
   {
@@ -50,9 +61,19 @@
     "isElite": true,
     "banter": "吞心魔獸・阿米特發出巨顎咬合聲：「心臟沉重如深淵鉛塊——讓我連你的神明一併吞噬！」",
     "enemies": [
-      { "id": "ammit_elite", "name": "吞心魔獸・阿米特", "sprite": "ammit", "hp": 6800, "atk": 68, "atkSpeed": 0.96, "pos": [1, 0], "isBossUnit": true, "ability": { "type": "HydraRegen", "healPct": 0.22, "atkBuff": 20, "spdBuff": 0.25 }, "onDeath": null },
-      { "id": "cultist_3",   "name": "墮落冥河大祭司", "sprite": "cultist", "hp": 3200, "atk": 52, "atkSpeed": 0.92, "pos": [0, 1], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "deep_one_3",  "name": "砂海深潛護衛",   "sprite": "deep_one","hp": 3400, "atk": 50, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "ammit_elite", "name": "吞心魔獸・阿米特", "sprite": "ammit",   "hp": 13200, "atk": 54, "atkSpeed": 0.96, "pos": [1, 0], "isBossUnit": true, "ability": { "type": "HydraRegen", "healPct": 0.24, "atkBuff": 18, "spdBuff": 0.25 }, "onDeath": null },
+      { "id": "cultist_3",   "name": "墮落冥河大祭司",   "sprite": "cultist", "hp": 5200,  "atk": 38, "atkSpeed": 0.92, "pos": [0, 1], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "deep_one_3",  "name": "砂海深潛護衛",     "sprite": "deep_one","hp": 5600,  "atk": 36, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+    ],
+    "reinforcements": [
+      {
+        "triggerAt": 10.0,
+        "banner": "砂岩前哨響起號角！冥河死士增援抵達！",
+        "enemies": [
+          { "id": "deep_one_r3_egypt", "name": "杜阿特砂影衛兵", "sprite": "deep_one", "hp": 4800, "atk": 40, "atkSpeed": 0.93, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "cultist_r3_egypt",  "name": "審判廳喚靈祭司", "sprite": "cultist",  "hp": 4200, "atk": 38, "atkSpeed": 0.94, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+        ]
+      }
     ]
   },
   {
@@ -65,9 +86,9 @@
     "isElite": false,
     "banter": "「我賦予你吞噬眾神的空殼，你卻點燃凡世的盜火反噬造物主……回來吧，叛徒！」",
     "enemies": [
-      { "id": "cthulhu_main",  "name": "拉萊耶沉睡者・克蘇魯", "sprite": "cthulhu",  "hp": 26500, "atk": 108, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": true,  "ability": { "type": "DreamCollapse", "interval": 6.5, "telegraph": 2.2, "baseDmg": 110, "hpPctDmg": 0.14 }, "onDeath": null },
-      { "id": "tentacle_left", "name": "左深淵觸手",           "sprite": "tentacle", "hp": 6200,  "atk": 68,  "atkSpeed": 1.00, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": "WeakenBoss" },
-      { "id": "tentacle_right","name": "右深淵觸手",           "sprite": "tentacle", "hp": 6200,  "atk": 68,  "atkSpeed": 1.00, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": "RefillSnap" }
+      { "id": "cthulhu_main",  "name": "拉萊耶沉睡者・克蘇魯", "sprite": "cthulhu",  "hp": 62000, "atk": 98, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": true,  "ability": { "type": "DreamCollapse", "interval": 6.5, "telegraph": 2.2, "baseDmg": 105, "hpPctDmg": 0.13 }, "onDeath": null },
+      { "id": "tentacle_left", "name": "左深淵觸手",           "sprite": "tentacle", "hp": 11500, "atk": 64, "atkSpeed": 1.00, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": "WeakenBoss" },
+      { "id": "tentacle_right","name": "右深淵觸手",           "sprite": "tentacle", "hp": 11500, "atk": 64, "atkSpeed": 1.00, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": "RefillSnap" }
     ]
   }
 ]

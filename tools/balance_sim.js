@@ -254,6 +254,10 @@ const mid5 = computeBoardState(makeGrid([
   [2, 1, 'herald_vessel', 1], [1, 2, 'athena', 1], [2, 2, 'achilles', 1], [1, 1, 'artemis', 1], [2, 3, 'einherjar', 1],
 ]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25, globalRelics: [goldenFleece] });
 
+const mid5Strong = computeBoardState(makeGrid([
+  [2, 1, 'herald_vessel', 2], [1, 2, 'athena', 1], [2, 2, 'achilles', 2], [1, 1, 'artemis', 1], [2, 3, 'thor', 1],
+]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25, globalRelics: [goldenFleece] });
+
 const w3Pure1 = computeBoardState(makeGrid([
   [2, 1, 'herald_vessel', 1], [1, 2, 'athena', 1], [2, 2, 'achilles', 1], [1, 1, 'artemis', 1], [2, 3, 'einherjar', 1], [3, 2, 'heracles', 1],
 ]), { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25 });
@@ -287,16 +291,17 @@ const scenarios = [
   { label: 'W1 開局 3×1★ 盜火起手', wave: waves[0], board: starter3, corr: 18, avatar: 'prometheus', minWR: 85, maxWR: 100 },
   { label: 'W1 教學 4×1★ (買1單位・不按SPACE)', wave: waves[0], board: naked4, corr: 18, avatar: 'prometheus', minWR: 90, maxWR: 100, minAvgT: 25, maxAvgT: 35, tutSnapCheck: true },
   { label: 'W2 5×1★ 過渡陣容', wave: waves[1], board: mid5, corr: 25, avatar: 'thunder', minWR: 45, maxWR: 90 },
+  { label: 'W2 5×混2★ 老手成型陣容', wave: waves[1], board: mid5Strong, corr: 25, avatar: 'thunder', minWR: 85, maxWR: 100, minAvgT: 15, maxAvgT: 25 },
   { label: 'W3 埃及菁英 vs 6×純1★ (負面驗收)', wave: waves[2], board: w3Pure1, corr: 25, avatar: 'prometheus', minWR: 0, maxWR: 25 },
-  { label: 'W3 埃及菁英 vs 6×混2★', wave: waves[2], board: w3Mixed2, corr: 30, avatar: 'thunder', minWR: 60, maxWR: 100 },
+  { label: 'W3 埃及菁英 vs 6×混2★', wave: waves[2], board: w3Mixed2, corr: 30, avatar: 'thunder', minWR: 60, maxWR: 100, minAvgT: 12, maxAvgT: 19 },
   { label: 'W4 克蘇魯 vs 4×1★裸裝 (反碾壓負面驗收!)', wave: waves[3], board: naked4, corr: 20, avatar: 'thunder', minWR: 0, maxWR: 5 },
-  { label: 'W4 克蘇魯 vs 雷霆成型流 [斷招]', wave: waves[3], board: thunderEnd, corr: 25, avatar: 'thunder', minWR: 70, maxWR: 100 },
-  { label: 'W4 克蘇魯 vs 太陽引爆流 [斷招]', wave: waves[3], board: solarEnd, corr: 22, avatar: 'prometheus', minWR: 65, maxWR: 100 },
-  { label: 'W4 克蘇魯 vs 冥死霜寒流 [斷招]', wave: waves[3], board: underworldEnd, corr: 35, avatar: 'maat', minWR: 65, maxWR: 100 },
-  { label: 'W4 克蘇魯 vs 78%瘋狂深淵流 [斷招]', wave: waves[3], board: madnessEnd, corr: 78, avatar: 'maat', minWR: 60, maxWR: 100 },
+  { label: 'W4 克蘇魯 vs 雷霆成型流 [斷招]', wave: waves[3], board: thunderEnd, corr: 25, avatar: 'thunder', minWR: 70, maxWR: 100, minAvgT: 14, maxAvgT: 26 },
+  { label: 'W4 克蘇魯 vs 太陽引爆流 [斷招]', wave: waves[3], board: solarEnd, corr: 22, avatar: 'prometheus', minWR: 65, maxWR: 100, minAvgT: 13, maxAvgT: 26 },
+  { label: 'W4 克蘇魯 vs 冥死霜寒流 [斷招]', wave: waves[3], board: underworldEnd, corr: 35, avatar: 'maat', minWR: 65, maxWR: 100, minAvgT: 14, maxAvgT: 28 },
+  { label: 'W4 克蘇魯 vs 78%瘋狂深淵流 [斷招]', wave: waves[3], board: madnessEnd, corr: 78, avatar: 'maat', minWR: 60, maxWR: 100, minAvgT: 12, maxAvgT: 26 },
 ];
 
-console.log('\n⚔️ Running 1,000 Headless Monte Carlo Battles across 4 Archetypes, Task 003 W1 Pacing & Negative Gates...');
+console.log('\n⚔️ Running 1,100 Headless Monte Carlo Battles across 4 Archetypes, Task 003 W1 Pacing, v0.8.0 W2/W3/W4 Pacing & Negative Gates...');
 let failedGates = [];
 for (const sc of scenarios) {
   let wins = 0, totalTime = 0, totalAlive = 0, totalSnapAt = 0;
@@ -371,8 +376,84 @@ for (const sc of scenarios) {
   const rep = engConduit.getConduitReport();
   assert.ok(rep.bonusDmg > 0, `Task 007: Linked thunderEnd board must report conduit bonusDmg > 0 (got ${rep.bonusDmg})`);
   assert.ok(rep.dmgSharePct > 0 && rep.dmgSharePct <= 100, `Task 009B: dmgSharePct must be in (0, 100] (got ${rep.dmgSharePct})`);
+  assert.strictEqual(rep.sharePct, rep.dmgSharePct, 'v0.8.0: sharePct must match dmgSharePct');
+  assert.strictEqual(rep.mvpName, rep.topHubName, 'v0.8.0: mvpName must match topHubName');
+  assert.ok(rep.totalDmg >= rep.bonusDmg && rep.totalDmg > 0, 'v0.8.0: totalDmg must be populated and >= bonusDmg');
+  assert.ok(rep.hubUnitCount >= 1, `v0.8.0: thunderEnd must have >=1 multi-link hub unit (got ${rep.hubUnitCount})`);
   assert.ok(rep.topHubName && rep.topHubName.length > 0 && rep.topHubSummary.length > 0, 'Task 009B: Conduit report must identify topHubName & topHubSummary');
-  console.log(`✅ Task 006 (Wave 1 2-Phase Reinforcements: 3+3 enemies) & Task 007/009B (Conduit Telemetry: +${rep.bonusDmg} dmg (${rep.dmgSharePct}%), +${rep.bonusShield} shield (+${rep.shieldBoostPct}%), MVP=${rep.topHubName} [${rep.topHubSummary}]) PASSED!`);
+  console.log(`✅ Task 006 (Wave 1 2-Phase Reinforcements: 3+3 enemies) & Task 007/009B/v0.8.0 (Conduit Telemetry: +${rep.bonusDmg}/${rep.totalDmg} dmg (${rep.sharePct}%), hubs=${rep.hubUnitCount}, +${rep.bonusShield} shield (+${rep.shieldBoostPct}%), MVP=${rep.mvpName} [${rep.topHubSummary}]) PASSED!`);
+}
+
+// Verify v0.8.0: Wave 2–3 Pacing Curve (No 5.5x ATK cliff, W2 HP >= W1 HP, W2/W3 reinforcements) & Multi-Link Resonance + Attribution
+{
+  const waveTotalHp = (w) => w.enemies.reduce((s, e) => s + e.hp, 0) + (w.reinforcements || []).reduce((s, r) => s + r.enemies.reduce((rs, e) => rs + e.hp, 0), 0);
+  const waveMaxAtk = (w) => Math.max(...w.enemies.map(e => e.atk), ...(w.reinforcements || []).flatMap(r => r.enemies.map(e => e.atk)));
+  const w1Hp = waveTotalHp(waves[0]), w2Hp = waveTotalHp(waves[1]), w3Hp = waveTotalHp(waves[2]);
+  const w1Atk = waveMaxAtk(waves[0]), w2Atk = waveMaxAtk(waves[1]), w3Atk = waveMaxAtk(waves[2]);
+  const w2AtkRatio = w2Atk / w1Atk;
+  assert.ok(w2Hp >= w1Hp, `v0.8.0: W2 total HP (${w2Hp}) must be >= W1 total HP (${w1Hp}) (no HP drop cliff!)`);
+  assert.ok(w3Hp > w2Hp, `v0.8.0: W3 total HP (${w3Hp}) must exceed W2 total HP (${w2Hp})`);
+  assert.ok(w2AtkRatio <= 3.2, `v0.8.0: W2 max ATK / W1 max ATK (${w2AtkRatio.toFixed(2)}x) must be <= 3.2x (eliminates 5.5x cliff!)`);
+  assert.ok((waves[1].reinforcements?.length || 0) >= 1 && waves[1].reinforcements[0].triggerAt > 0, 'v0.8.0: W2 must include Phase 2 reinforcements');
+  assert.ok((waves[2].reinforcements?.length || 0) >= 1 && waves[2].reinforcements[0].triggerAt > 0, 'v0.8.0: W3 must include mid-fight reinforcements');
+  console.log(`✅ v0.8.0 Wave Curve Gate: W1(${w1Hp} HP, maxATK ${w1Atk}) -> W2(${w2Hp} HP, maxATK ${w2Atk}, ${w2AtkRatio.toFixed(2)}x) -> W3(${w3Hp} HP, maxATK ${w3Atk}) PASSED!`);
+
+  // Verify Multi-Link Resonance (1 link=1.0x, 2 links=1.15x, 3 links=1.30x) & defensive/utility attribution > 0
+  const defResGrid = makeGrid([
+    [2, 2, 'zeus', 1, 0],
+    [1, 2, 'athena', 1, 0],      // ['up','down','right'] -> points down -> shield
+    [2, 1, 'achilles', 1, 0],    // ['right'] -> points right -> lifesteal
+    [3, 2, 'heracles', 1, 0],    // ['up'] -> points up -> flatHp
+  ]);
+  const bsRes3 = computeBoardState(defResGrid, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 20 });
+  const center = bsRes3.computedUnits.find(u => u.r === 2 && u.c === 2);
+  assert.strictEqual(center.incomingLinkCount, 3, 'v0.8.0: Center unit must report 3 incoming links');
+  assert.strictEqual(center.resonanceMult, 1.30, 'v0.8.0: 3 incoming links must apply 1.30x resonanceMult');
+  assert.strictEqual(bsRes3.maxIncomingLinks, 3, 'v0.8.0: boardState.maxIncomingLinks must be 3');
+  assert.ok(bsRes3.hubUnitCount >= 1, 'v0.8.0: boardState.hubUnitCount must count converging hubs');
+  assert.ok(center.conduitShare > 0 && center.conduitShare <= 0.78, `v0.8.0: Defensive/utility links (shield+lifesteal+flatHp) must yield conduitShare in (0, 0.78] (got ${center.conduitShare})`);
+
+  const twoLinkGrid = makeGrid([
+    [2, 2, 'zeus', 1, 0],
+    [1, 2, 'athena', 1, 0],      // points down -> shield
+    [2, 1, 'achilles', 1, 0],    // points right -> lifesteal
+  ]);
+  const bsRes2 = computeBoardState(twoLinkGrid, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 20 });
+  const center2 = bsRes2.computedUnits.find(u => u.r === 2 && u.c === 2);
+  assert.strictEqual(center2.incomingLinkCount, 2, 'v0.8.0: Center unit must report 2 incoming links');
+  assert.strictEqual(center2.resonanceMult, 1.15, 'v0.8.0: 2 incoming links must apply 1.15x resonanceMult');
+
+  // Verify Conduit Impact A/B Benchmark (same 6 units: High-Conduit Converging Hub vs Unrotated/Isolated)
+  const hubGrid = makeGrid([[2,2,'zeus',2,0],[1,2,'odin',2,0],[2,1,'thor',2,0],[3,2,'heracles',2,0],[2,3,'athena',2,2],[1,3,'achilles',2,1]]);
+  const isoGrid = makeGrid([[0,0,'zeus',2,0],[0,4,'odin',2,0],[4,0,'thor',2,1],[4,4,'heracles',2,2],[0,2,'athena',2,0],[4,2,'achilles',2,2]]);
+  const bsHub = computeBoardState(hubGrid, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25 });
+  const bsIso = computeBoardState(isoGrid, { unitsById, domainsDef: domains, fatesDef: fates, corruption: 25 });
+  const runAB = (bs) => {
+    let totalDmg = 0, totalTime = 0, totalSurv = 0, sumShare = 0, mvp = '';
+    const runs = 60;
+    for (let i = 0; i < runs; i++) {
+      const e = new BattleEngine({ boardState: bs, waveDef: waves[2], zodiacsDef: zodiacs, corruption: 25, avatarId: 'thunder' });
+      let k = 0;
+      while (!e.finished && k++ < 2500) {
+        if (e.snapReady) e.triggerVesselSnap();
+        e.step(0.05);
+      }
+      const r = e.getConduitReport();
+      totalDmg += r.totalDmg; totalTime += e.time; sumShare += r.sharePct; mvp = r.mvpName;
+      totalSurv += e.allies.filter(a => a.alive && !a.def.isRelicTile).length;
+    }
+    return { dps: Math.round(totalDmg / totalTime), avgT: +(totalTime / runs).toFixed(1), surv: +(totalSurv / runs).toFixed(1), sharePct: Math.round(sumShare / runs), mvp };
+  };
+  const abHub = runAB(bsHub);
+  const abIso = runAB(bsIso);
+  assert.ok(bsHub.hubUnitCount >= 1, 'v0.8.0 A/B: Hub board must have >=1 converging hub (≥2 incoming links)');
+  assert.strictEqual(bsIso.links.length, 0, 'v0.8.0 A/B: Isolated board must have 0 links');
+  assert.ok(abHub.dps > abIso.dps, `v0.8.0 A/B: Hub DPS (${abHub.dps}) must beat Isolated DPS (${abIso.dps})`);
+  assert.ok(abHub.sharePct > 0 && abIso.sharePct === 0, `v0.8.0 A/B: Hub sharePct (${abHub.sharePct}%) must be >0 and Isolated (${abIso.sharePct}%) must be 0`);
+  const dpsLiftPct = Math.round(((abHub.dps - abIso.dps) / Math.max(1, abIso.dps)) * 100);
+  console.log(`\n🔗 v0.8.0 Conduit Impact A/B Benchmark (Identical 6 Units vs W3 Elite, 60 runs each):`);
+  console.log(`   ✅ High-Conduit Hub (${bsHub.links.length} links, ${bsHub.hubUnitCount} hubs, maxIn=${bsHub.maxIncomingLinks}): DPS=${abHub.dps} (+${dpsLiftPct}%) | Avg=${abHub.avgT}s | Surv=${abHub.surv} | conduitReport.sharePct=${abHub.sharePct}% | MVP=${abHub.mvp}`);
+  console.log(`   ✅ Unrotated / Isolated (0 links, 0 hubs): DPS=${abIso.dps} | Avg=${abIso.avgT}s | Surv=${abIso.surv} | conduitReport.sharePct=${abIso.sharePct}%`);
 }
 
 // Verify Task 010B (Complete English i18n Coverage: 26 units, 18 domains, 6 zodiacs, 8 spoils, 10 fates, 4 waves + enemies, 3 side branches)
@@ -398,9 +479,12 @@ for (const sc of scenarios) {
   }
   for (const w of waves) {
     assert.ok(i18nEn.waves[String(w.wave)]?.title && i18nEn.waves[String(w.wave)]?.act, `i18n_en missing wave ${w.wave}`);
+    if ((w.reinforcements || []).length > 0) {
+      assert.ok(i18nEn.waves[String(w.wave)]?.reinforceBanner && !hasCjk(i18nEn.waves[String(w.wave)].reinforceBanner), `i18n_en missing/CJK reinforceBanner for wave ${w.wave}`);
+    }
     for (const e of w.enemies) assert.ok(i18nEn.enemies[e.id], `i18n_en missing enemy ${e.id}`);
     for (const r of (w.reinforcements || [])) {
-      for (const e of r.enemies) assert.ok(i18nEn.enemies[e.id], `i18n_en missing reinforcement enemy ${e.id}`);
+      for (const e of r.enemies) assert.ok(i18nEn.enemies[e.id] && !hasCjk(i18nEn.enemies[e.id]), `i18n_en missing/CJK reinforcement enemy ${e.id}`);
     }
   }
   for (const b of sideBranches) {
@@ -420,4 +504,4 @@ if (failedGates.length > 0) {
   console.error('\n❌ Balance gates need tuning:\n - ' + failedGates.join('\n - '));
   process.exit(1);
 }
-console.log('\n🎉 ALL 1,000 battles & ALL Task 001–010 + 6-Agent acceptance balance gates PASSED!');
+console.log('\n🎉 ALL 1,100+ battles & ALL Task 001–010 + v0.8.0 + 6-Agent acceptance balance gates PASSED!');
