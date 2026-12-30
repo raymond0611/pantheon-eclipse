@@ -76,6 +76,65 @@ export function isCellLocked(r, c, altarLevel = 5) {
   return !isCellUnlockedAtLevel(r, c, altarLevel);
 }
 
+function remixFormationPos(list = []) {
+  // First mirror rows symmetrically across 0..2: r -> 2 - r
+  const mirrored = list.map(e => [2 - e.pos[0], e.pos[1]]);
+  const origSig = list.map(e => `${e.pos[0]},${e.pos[1]}`).sort().join('|');
+  const mirSig = mirrored.map(p => `${p[0]},${p[1]}`).sort().join('|');
+  if (mirSig !== origSig) return mirrored;
+  // Already vertically symmetric (e.g. W2 front pair or W4): shift non-Cthulhu units down 1 row (mod 3)
+  const used = new Set();
+  return list.map(e => {
+    let nr = (e.isBossUnit && e.sprite === 'cthulhu') ? e.pos[0] : (e.pos[0] + 1) % 3;
+    const nc = e.pos[1];
+    while (used.has(`${nr},${nc}`)) nr = (nr + 1) % 3;
+    used.add(`${nr},${nc}`);
+    return [nr, nc];
+  });
+}
+
+/**
+ * Pure helper for Eclipse +1 post-clear scaling.
+ * - When `eclipseLevel <= 0`, returns a deep-cloned `waveDef` untouched (Run 1 is 100% identical).
+ * - When `eclipseLevel >= 1`, scales enemy & reinforcement HP ×1.25 and ATK ×1.18 (rounded),
+ *   remixes enemy formation coordinates cleanly without overlaps, and tightens Cthulhu's
+ *   DreamCollapse interval from 6.5s → 5.6s.
+ * Callers should invoke this ONCE and pass the returned waveDef into `BattleEngine`.
+ */
+export function applyEclipseWaveModifier(waveDef, eclipseLevel = 0) {
+  const cloned = JSON.parse(JSON.stringify(waveDef));
+  if (!eclipseLevel || eclipseLevel <= 0) return cloned;
+
+  const hpMult = 1.25;
+  const atkMult = 1.18;
+
+  const scaleEnemyList = (list = []) => {
+    const remixedPos = remixFormationPos(list);
+    return list.map((e, idx) => {
+      const next = {
+        ...e,
+        hp: Math.round(e.hp * hpMult),
+        atk: Math.round(e.atk * atkMult),
+        pos: remixedPos[idx],
+      };
+      if (next.ability?.type === 'DreamCollapse') {
+        next.ability = { ...next.ability, interval: 5.6 };
+      }
+      return next;
+    });
+  };
+
+  cloned.eclipseLevel = eclipseLevel;
+  cloned.enemies = scaleEnemyList(cloned.enemies);
+  if (Array.isArray(cloned.reinforcements)) {
+    cloned.reinforcements = cloned.reinforcements.map(r => ({
+      ...r,
+      enemies: scaleEnemyList(r.enemies),
+    }));
+  }
+  return cloned;
+}
+
 function getTierVal(domainDef, tier) {
   if (!domainDef || tier <= 0) return 0;
   const arr = domainDef.tierValues || [];
@@ -485,9 +544,14 @@ export function computeBoardState(grid, {
  * Deterministic-ready 60fps / headless real-time autobattler engine (v0.4)
  */
 export class BattleEngine {
-  constructor({ boardState, waveDef, zodiacsDef, corruption = 20, avatarId = 'prometheus', banterOverride = null, tutorialSnapBoost = false, zodiacEnabled = true }) {
+  /**
+   * Callers should pass `applyEclipseWaveModifier(waveDef, eclipseLevel)` once
+   * prior to construction; `eclipseLevel` is stored on `this.eclipseLevel` without double-applying.
+   */
+  constructor({ boardState, waveDef, zodiacsDef, corruption = 20, avatarId = 'prometheus', banterOverride = null, tutorialSnapBoost = false, zodiacEnabled = true, eclipseLevel = 0 }) {
     this.boardState = boardState;
     this.waveDef = waveDef;
+    this.eclipseLevel = eclipseLevel;
     this.zodiacsDef = zodiacsDef;
     this.avatarId = avatarId;
     this.baseCorruption = boardState.effectiveStartCorr ?? corruption;
@@ -514,10 +578,11 @@ export class BattleEngine {
     this.snapEnergy = Math.min(100, boardState.initialSnapEnergy || 0);
     this.snapReady = this.snapEnergy >= 100;
 
-    // Boss DreamCollapse telegraph state
-    this.bossAbilityTimer = 6.5;
+    // Boss DreamCollapse telegraph state (honors waveDef ability.interval, e.g. 6.5s Run 1 / 5.6s Eclipse +1)
+    const dreamBoss = (waveDef.enemies || []).find(e => e.ability?.type === 'DreamCollapse');
+    this.bossAbilityTimer = dreamBoss?.ability?.interval ?? 6.5;
     this.bossTelegraphTimer = 0;
-    this.bossTelegraphMax = 2.2;
+    this.bossTelegraphMax = dreamBoss?.ability?.telegraph ?? 2.2;
     this.bossWarned = false;
 
     this.fxEvents = [];

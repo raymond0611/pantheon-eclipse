@@ -329,24 +329,28 @@
       "act": "Act I · Ruins of Olympus",
       "title": "Deep One Vanguard",
       "banter": "Deep One Vanguard hisses: \"Traitor vessel! R'lyeh calls back its defective spawn!\"",
+      "tactic": "Melee + cultist hit front; +3 @13s",
       "reinforceBanner": "Abyssal Reinforcements! The Deep Captain charges in!"
     },
     "2": {
       "act": "Act II · Shattered Bifrost",
       "title": "Asgard Frost Legion",
       "banter": "Jotunn Commander smashes the ice: \"Even the Aesir fell—what hope has an empty husk?\"",
+      "tactic": "Frost giants + acolyte hit front; +3 @10s",
       "reinforceBanner": "Bifrost frost surges! The Jotunn Guard Captain leads reinforcements!"
     },
     "3": {
       "act": "Act III · Duat Sandstone Outpost",
       "title": "Ammit & Stygian Zealots",
       "banter": "Ammit snaps her jaws: \"Your heart is heavy with abyssal lead—I shall devour you and your gods alike!\"",
+      "tactic": "Ammit regens <50% HP; +2 @10s",
       "reinforceBanner": "Sandstone horn blasts! Stygian Zealot reinforcements arrive!"
     },
     "4": {
       "act": "Act III · Sunken R'lyeh (Final Boss)",
       "title": "Cthulhu, Dreamer of R'lyeh",
-      "banter": "\"I shaped your husk to devour gods, yet you lit mortal fire against your maker... Return to the deep, traitor!\""
+      "banter": "\"I shaped your husk to devour gods, yet you lit mortal fire against your maker... Return to the deep, traitor!\"",
+      "tactic": "Cut tentacles (vuln/snap); [SPACE] Boss AoE"
     },
     "91": {
       "act": "Greek Rift · River Styx",
@@ -391,6 +395,28 @@
     "jotunn_el2": "Gleipnir Breaker",
     "ammit_duat": "Ammit, Soul Devourer",
     "duat_guard": "Duat Arbiter Priest"
+  },
+  "enemyTactics": {
+    "deep_one_1": { "role": "melee", "target": "Front" },
+    "deep_one_2": { "role": "melee", "target": "Front" },
+    "cultist_1": { "role": "ranged", "target": "Front" },
+    "deep_one_cap": { "role": "melee", "target": "Front" },
+    "deep_one_r2": { "role": "melee", "target": "Front" },
+    "cultist_r2": { "role": "ranged", "target": "Front" },
+    "jotunn_1": { "role": "melee", "target": "Front" },
+    "jotunn_2": { "role": "melee", "target": "Front" },
+    "cultist_2": { "role": "ranged", "target": "Front" },
+    "jotunn_cap": { "role": "melee", "target": "Front" },
+    "jotunn_r2": { "role": "melee", "target": "Front" },
+    "cultist_r2_norse": { "role": "ranged", "target": "Front" },
+    "ammit_elite": { "role": "boss", "target": "Front·Regen" },
+    "cultist_3": { "role": "ranged", "target": "Front" },
+    "deep_one_3": { "role": "melee", "target": "Front" },
+    "deep_one_r3_egypt": { "role": "melee", "target": "Front" },
+    "cultist_r3_egypt": { "role": "ranged", "target": "Front" },
+    "cthulhu_main": { "role": "boss", "target": "AoE Telegraph" },
+    "tentacle_left": { "role": "melee", "target": "Front·Vuln" },
+    "tentacle_right": { "role": "melee", "target": "Front·Snap" }
   },
   "sideBranches": {
     "greek_underworld": {

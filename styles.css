@@ -1129,7 +1129,7 @@ button, input, select, textarea {
 #tooltip {
   position: absolute; pointer-events: none; z-index: 200;
   background: #1B1011; border: 3px solid var(--gold); border-radius: 10px;
-  padding: 9px 11px; max-width: 300px; font-size: 12px; line-height: 1.45;
+  padding: 9px 11px; max-width: 348px; font-size: 12px; line-height: 1.45;
   box-shadow: 0 8px 24px rgba(0,0,0,0.75); display: none;
 }
 
@@ -1847,6 +1847,160 @@ button, input, select, textarea {
 #modalOverlay.story-mode #btnStoryContinue {
   animation: storyCtaPulse 1.15s ease-in-out infinite alternate;
 }
+
+/* ============================================================================
+   v0.8.2: Tactical Tags, Role/Target Pills, Eclipse +1 Toggle & HUD Badge
+   ============================================================================ */
+.map-tactic-line {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #FFD8A8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tactic-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  background: rgba(201, 42, 42, 0.28);
+  border: 1px solid #C92A2A;
+  color: #FFC9C9;
+}
+.enemy-tip-tactic {
+  margin-top: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(201, 42, 42, 0.16);
+  border-left: 3px solid #E03131;
+  color: #FFD8A8;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enemy-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 6px;
+  background: #1E1112;
+  border-radius: 6px;
+  border: 1px solid #4A322C;
+  white-space: nowrap;
+}
+.enemy-tip-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  color: #FFF5EA;
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.enemy-role-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  border: 1px solid #5C3A33;
+  background: #2D1B1A;
+  color: #DFC9B8;
+  white-space: nowrap;
+}
+.enemy-role-pill.role-melee {
+  background: rgba(232, 89, 12, 0.22);
+  border-color: #B86228;
+  color: #FFD8A8;
+}
+.enemy-role-pill.role-ranged {
+  background: rgba(51, 154, 240, 0.22);
+  border-color: #3B6D9C;
+  color: #A5D8FF;
+}
+.enemy-role-pill.role-boss {
+  background: rgba(201, 42, 42, 0.34);
+  border-color: #E03131;
+  color: #FFE066;
+}
+.eclipse-hud-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 5px;
+  padding: 0px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #FFE066;
+  background: linear-gradient(180deg, #8A1C1C, #521010);
+  border: 1.5px solid #FFD43B;
+  box-shadow: 0 0 8px rgba(224, 49, 49, 0.45);
+  vertical-align: middle;
+}
+.eclipse-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.eclipse-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid #5C3A33;
+  background: #221415;
+  color: #DFC9B8;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.eclipse-toggle-chip:hover {
+  border-color: #FFD43B;
+  transform: translateY(-1px);
+}
+.eclipse-toggle-chip.active {
+  background: linear-gradient(180deg, #6B1717, #3B0E11);
+  border-color: #FFD43B;
+  color: #FFE066;
+  box-shadow: 0 0 12px rgba(224, 49, 49, 0.5);
+}
+.eclipse-locked-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 1.5px dashed #5C3A33;
+  background: rgba(34, 20, 21, 0.72);
+  color: #9C837A;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 
 
 

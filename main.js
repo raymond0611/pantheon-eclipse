@@ -6,7 +6,9 @@
 // - Bidirectional 5-Slot Bench Drag/Drop, Live Conduit Preview, Stat Breakdown, Full PC Hotkeys
 // - Realm-Locked 2-Node Side Branches (Greek/Norse/Egypt) + Cross-Run Hades Progress + 3-Branch Corruption Endings
 
-import { GRID_SIZE, DIR_OFFSETS, getRotatedDirs, formatConduitDesc, isCellLocked, computeBoardState, BattleEngine } from './engine/combat.js';
+import * as Combat from './engine/combat.js';
+const { GRID_SIZE, DIR_OFFSETS, getRotatedDirs, formatConduitDesc, isCellLocked, computeBoardState, BattleEngine } = Combat;
+const applyEclipseWaveModifier = Combat.applyEclipseWaveModifier;
 import { GAME_VERSION_TAG } from './engine/version.js';
 import { IS_PLAYTEST_BUILD, FEEDBACK_FORM_URL } from './engine/config.js';
 import { configureAltarLevels, getAltarConfig, rollStructuredShop } from './engine/shopPool.js';
@@ -142,6 +144,9 @@ const state = {
   runStartTime: Date.now(),
   usedSpaceThisRun: false,
   tutorialSkippedThisRun: false,
+  // v0.8.2: Eclipse +1 difficulty modifier & per-run duplicate 2/3 hint tracker
+  eclipseLevel: 0,
+  dupHintShownIds: new Set(),
 };
 
 // Task 008b: Mid-Run Auto-Save / Resume & Default Battle Speed Preference
@@ -190,6 +195,8 @@ function saveActiveRun() {
       runStartTime: state.runStartTime,
       usedSpaceThisRun: state.usedSpaceThisRun,
       tutorialSkippedThisRun: state.tutorialSkippedThisRun,
+      eclipseLevel: state.eclipseLevel || 0,
+      dupHintShownIds: [...(state.dupHintShownIds || [])],
     };
     localStorage.setItem(RUN_SAVE_KEY, JSON.stringify(payload));
   } catch {}
@@ -234,6 +241,8 @@ function tryRestoreActiveRun() {
     state.runStartTime = d.runStartTime || Date.now();
     state.usedSpaceThisRun = !!d.usedSpaceThisRun;
     state.tutorialSkippedThisRun = !!d.tutorialSkippedThisRun;
+    state.eclipseLevel = Math.max(0, Number(d.eclipseLevel) || 0);
+    state.dupHintShownIds = new Set(Array.isArray(d.dupHintShownIds) ? d.dupHintShownIds : []);
     state.targeting = null;
     renderAll();
     return true;
@@ -663,11 +672,44 @@ function hideToast() {
   clearTimeout(toastTimer);
   toastEl.classList.remove('show');
 }
-function showToast(msg, ok = false) {
+function isEclipseUnlocked() {
+  const meta = loadMetaStats();
+  return (meta.wins || 0) > 0 || (meta.cthulhuSlain || 0) > 0 || (meta.cthulhuKills || 0) > 0;
+}
+
+const WAVE_TACTIC_FALLBACK_ZH = [
+  '雙近戰壓前排 · 後排祭司輸出 — 導流指向主坦/輸出',
+  '高攻霜巨破陣 · 冰霧增援 — 推薦壁壘格坦克或 ★★ 單位',
+  '首領吞心魔獸半血回血狂暴 — 備妥劇毒減療或高爆發',
+  '雙觸手掩護 · Boss 蓄力 2.2s 夢境坍縮 — 留 [SPACE] 打斷',
+];
+const WAVE_TACTIC_FALLBACK_EN = [
+  'Twin melee front + backline cultist — aim arrows at tank/carry',
+  'Hard-hitting Frost Giants + reinforcements — Bastion tank or ★★ helps',
+  'Boss heals & enrages below 50% HP — bring Poison anti-heal or burst',
+  'Twin tentacles + 2.2s Dream Collapse cast — hold [SPACE] to interrupt',
+];
+function getWaveTacticLine(rawWave, waveIdx = 0) {
+  const z = rawWave?.tacticZh || WAVE_TACTIC_FALLBACK_ZH[waveIdx] || WAVE_TACTIC_FALLBACK_ZH[0];
+  const e = rawWave?.tacticEn || WAVE_TACTIC_FALLBACK_EN[waveIdx] || WAVE_TACTIC_FALLBACK_EN[0];
+  return pick(z, e);
+}
+function getEnemyRoleMeta(en) {
+  if (en?.isBossUnit || en?.role === 'boss' || en?.role === 'Boss') {
+    return { cls: 'role-boss', label: 'Boss' };
+  }
+  const roleStr = String(en?.role || '').toLowerCase();
+  if (roleStr === 'ranged' || (!roleStr && (en?.sprite === 'cultist' || (en?.pos && en.pos[1] >= 1)))) {
+    return { cls: 'role-ranged', label: 'Ranged' };
+  }
+  return { cls: 'role-melee', label: 'Melee' };
+}
+
+function showToast(msg, ok = false, durationMs = 2400) {
   toastEl.textContent = msg;
   toastEl.className = `toast-banner show ${ok ? 'ok' : ''}`;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), durationMs);
 }
 
 function loadQuestProgress() {
@@ -800,14 +842,16 @@ function getCurrentBoardState() {
   });
 }
 
-function initNewRun(avatarId = state.avatarId) {
+function initNewRun(avatarId = state.avatarId, opts = { eclipseLevel: 0 }) {
   stopBattle();
   const av = AVATARS.find(a => a.id === avatarId) || AVATARS[0];
+  const ecl = Math.max(0, Math.min(1, Number(opts?.eclipseLevel ?? 0) || 0));
   state.avatarId = av.id;
+  state.eclipseLevel = ecl;
   state.waveIndex = 0;
   state.hp = 50;
   state.maxHp = 50;
-  state.gold = 16;
+  state.gold = 16 + (ecl >= 1 ? 4 : 0);
   state.winStreak = 0;
   state.corruption = av.startCorr;
   state.altarLevel = 1;
@@ -844,6 +888,7 @@ function initNewRun(avatarId = state.avatarId) {
   state.runStartTime = Date.now();
   state.usedSpaceThisRun = false;
   state.tutorialSkippedThisRun = false;
+  state.dupHintShownIds = new Set();
 
   rollShop(true);
   renderAll();
@@ -1019,7 +1064,29 @@ function findEmptyUnlockedCell() {
   return null;
 }
 
-function tryAutoMerge(unitId) {
+function hasNeighborAimingAtEmpty(freedCoords) {
+  if (!freedCoords || freedCoords.size === 0) return false;
+  for (let r = 0; r < GRID_SIZE; r++) {
+    for (let c = 0; c < GRID_SIZE; c++) {
+      const slot = state.grid[r]?.[c];
+      if (!slot) continue;
+      const def = DATA.unitsById[slot.unitId];
+      for (const dir of getRotatedDirs(def?.conduitDirs || [], slot.rot || 0)) {
+        const [dr, dc] = DIR_OFFSETS[dir];
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= GRID_SIZE || nc < 0 || nc >= GRID_SIZE) continue;
+        if (freedCoords.has(`${nr},${nc}`) && state.grid[nr][nc] === null) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function tryAutoMerge(unitId, _ctx = null) {
+  const ctx = _ctx || { freedCoords: new Set(), lastToast: '' };
+  let merged = false;
   for (let star = 1; star <= 2; star++) {
     const matches = [];
     for (let r = 0; r < GRID_SIZE; r++)
@@ -1047,16 +1114,31 @@ function tryAutoMerge(unitId) {
       }
       for (let k = 1; k <= 2; k++) {
         const m = matches[k];
-        if (m.type === 'grid') state.grid[m.r][m.c] = null;
-        else state.bench[m.i] = null;
+        if (m.type === 'grid') {
+          ctx.freedCoords.add(`${m.r},${m.c}`);
+          state.grid[m.r][m.c] = null;
+        } else {
+          state.bench[m.i] = null;
+        }
       }
       sfx.playMerge();
-      showToast(pick(`★ 三合一自動升星！${DATA.unitsById[unitId].name} 晉升 ${'★'.repeat(star + 1)}`, `★ Auto-Merged! ${locUnitName(DATA.unitsById[unitId])} promoted to ${'★'.repeat(star + 1)}!`), true);
-      tryAutoMerge(unitId);
-      return true;
+      ctx.lastToast = pick(`★ 三合一自動升星！${DATA.unitsById[unitId].name} 晉升 ${'★'.repeat(star + 1)}`, `★ Auto-Merged! ${locUnitName(DATA.unitsById[unitId])} promoted to ${'★'.repeat(star + 1)}!`);
+      merged = true;
+      tryAutoMerge(unitId, ctx);
+      break;
     }
   }
-  return false;
+  if (merged && !_ctx) {
+    if (hasNeighborAimingAtEmpty(ctx.freedCoords)) {
+      showToast(pick(
+        '★ 升星成功！空出鄰格，請按 [R] 重新對準導流！',
+        '★ Merged! Neighbor arrow hits an empty tile — press [R] to re-aim!'
+      ), true, 3400);
+    } else if (ctx.lastToast) {
+      showToast(ctx.lastToast, true);
+    }
+  }
+  return merged;
 }
 
 // Atomic direct merge when board+bench are full (NEVER exceeds deployCap!)
@@ -1344,9 +1426,10 @@ function buyShopSlot(idx) {
   }
   const newObj = { unitId: def.id, star: item.star || 1, rot: autoRot, engravings: [] };
   let placedOnAltar = null;
+  let didMerge = false;
   if (canDirectMerge && !emptyCell && freeBenchIdx === -1) {
     // Strictly atomic merge — never overflows deployCap!
-    atomicDirectMerge(def.id, newObj.star, newObj);
+    didMerge = atomicDirectMerge(def.id, newObj.star, newObj);
     placedOnAltar = state.selectedCell;
   } else if (emptyCell) {
     state.grid[emptyCell[0]][emptyCell[1]] = newObj;
@@ -1363,6 +1446,7 @@ function buyShopSlot(idx) {
         }
       }
     } else {
+      didMerge = true;
       placedOnAltar = state.selectedCell;
     }
   } else if (freeBenchIdx !== -1) {
@@ -1371,11 +1455,26 @@ function buyShopSlot(idx) {
     if (!tryAutoMerge(def.id)) {
       showToast(pick(`祭壇已達上限 (${deployCap}/${deployCap})，${locUnitName(def)} 已放入備戰席！`, `Altar full (${deployCap}/${deployCap})—${locUnitName(def)} moved to Bench!`), true);
     } else {
+      didMerge = true;
       placedOnAltar = state.selectedCell;
     }
   } else {
-    atomicDirectMerge(def.id, newObj.star, newObj);
+    didMerge = atomicDirectMerge(def.id, newObj.star, newObj);
     placedOnAltar = state.selectedCell;
+  }
+
+  // v0.8.2: Duplicate-Card 2/3 Merge & Unique-Domain Micro-Hint (once per unit per run, never during Run 1 Step 1!)
+  if (!didMerge && !isRun1FirstBuy) {
+    if (!state.dupHintShownIds) state.dupHintShownIds = new Set();
+    const ownedAfter = getOwnedCounts()[def.id] || { 1: 0, 2: 0, 3: 0 };
+    const totalOwned = (ownedAfter[1] || 0) + (ownedAfter[2] || 0) + (ownedAfter[3] || 0);
+    if ((ownedAfter[1] === 2 || totalOwned === 2) && !state.dupHintShownIds.has(def.id)) {
+      state.dupHintShownIds.add(def.id);
+      showToast(pick(
+        `已持有 2/3【${locUnitName(def)}】：再買 1 張自動升 ★★！（同名不重複計共鳴）`,
+        `2/3 [${locUnitName(def)}] owned — buy 1 more to merge ★★! (Dupes don't stack synergies)`
+      ), true, 3400);
+    }
   }
 
   if (isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy') {
@@ -1791,7 +1890,9 @@ function renderAll() {
   const showFate = tutAllows('fate');
   const showRift = tutAllows('side_rift');
 
-  document.getElementById('waveBadge').textContent = `Wave ${curWave.wave}/4 · ${curWave.title}`;
+  const waveBadgeEl = document.getElementById('waveBadge');
+  const eclBadgeHtml = (state.eclipseLevel || 0) >= 1 ? `<span class="eclipse-hud-badge">E+1</span>` : '';
+  waveBadgeEl.innerHTML = `${eclBadgeHtml}Wave ${curWave.wave}/4 · ${curWave.title}`;
   document.getElementById('hpBadge').innerHTML = `${UI_ICONS.hp(14)} ${state.hp}/${state.maxHp}`;
   document.getElementById('goldBadge').innerHTML = showInterest
     ? `${UI_ICONS.coin(14)} ${state.gold}G (+${getInterestPreview()})`
@@ -2257,11 +2358,29 @@ function renderAll() {
   const altarFull = countPlaced() >= cfg.deployCap;
   const ownedMap = getOwnedCounts();
 
-  const firstAffordableIdx = state.shop.findIndex(it => {
+  const isShopAfford = (it) => {
     if (!it || it.sold || it.banished) return false;
     const d = DATA.unitsById[it.unitId];
     return state.gold >= getShopPrice(it, d);
-  });
+  };
+  let firstAffordableIdx = -1;
+  if (isTutRunActive() && state.waveIndex === 0 && state.tutStep === 'buy') {
+    const deployedDomainIds = new Set();
+    for (const u of boardState.computedUnits) {
+      for (const domId of (u.def.domains || [])) deployedDomainIds.add(domId);
+    }
+    firstAffordableIdx = state.shop.findIndex(it => {
+      if (!isShopAfford(it) || deployedUnitIds.has(it.unitId)) return false;
+      const d = DATA.unitsById[it.unitId];
+      return (d?.domains || []).some(domId => deployedDomainIds.has(domId));
+    });
+    if (firstAffordableIdx === -1) {
+      firstAffordableIdx = state.shop.findIndex(it => isShopAfford(it) && !deployedUnitIds.has(it.unitId));
+    }
+  }
+  if (firstAffordableIdx === -1) {
+    firstAffordableIdx = state.shop.findIndex(isShopAfford);
+  }
 
   state.shop.forEach((item, idx) => {
     const def = DATA.unitsById[item.unitId];
@@ -2786,6 +2905,11 @@ function showStoryPrologue() {
   const card = document.getElementById('modalCard');
   card.classList.remove('wide');
   const pacts = countCompletedPacts();
+  const eclUnlocked = isEclipseUnlocked();
+  let selectedEclipse = eclUnlocked ? (state.eclipseLevel >= 1 ? 1 : 0) : 0;
+  const eclChipHtml = eclUnlocked
+    ? `<button type="button" class="eclipse-toggle-chip ${selectedEclipse >= 1 ? 'active' : ''}" id="btnEclipseToggle"></button>`
+    : `<span class="eclipse-locked-pill">${pick('🔒 日蝕 +1 — 通關第 4 波一次解鎖', '🔒 Eclipse +1 — Clear Wave 4 once to unlock')}</span>`;
   const skipTutBtnHtml = isTutRunActive()
     ? `<button class="btn-chunky" id="btnPrologueSkipTut" style="background:#3B251D;border-color:#FFD43B;color:#FFD43B;padding:5px 12px;font-size:12px;">${pick('⏭ 跳過教學（全開放）', '⏭ Skip Tutorial')}</button>`
     : '';
@@ -2806,7 +2930,10 @@ function showStoryPrologue() {
         )}
         ${pacts > 0 ? `<br/><span style="color:#38D9A9;font-weight:900;">${pick(`✦ 已繼承跨局星使秘契 ×${pacts}（全隊永久暴擊 +${pacts * 5}%）`, `✦ Inherited Meta Pacts ×${pacts} (Permanent Team Crit +${pacts * 5}%)`)}</span>` : ''}
       </p>
-      <div style="font-size:12px;font-weight:900;color:#FFD43B;margin-bottom:6px;">${pick('選擇本局星使化身（決定起始陣容與 [SPACE] 專屬干預技）：', 'Choose your Herald Vessel (determines starting lineup & [SPACE] active skill):')}</div>
+      <div class="eclipse-header-row">
+        <div style="font-size:12px;font-weight:900;color:#FFD43B;">${pick('選擇本局星使化身（決定起始陣容與 [SPACE] 專屬干預技）：', 'Choose your Herald Vessel (determines starting lineup & [SPACE] active skill):')}</div>
+        ${eclChipHtml}
+      </div>
       <div class="spoils-grid">
         ${AVATARS.map(avRaw => {
           const av = locAvatar(avRaw);
@@ -2839,12 +2966,28 @@ function showStoryPrologue() {
       showStoryPrologue();
     };
   }
+  const eclBtn = document.getElementById('btnEclipseToggle');
+  if (eclBtn) {
+    const syncEclChip = () => {
+      eclBtn.classList.toggle('active', selectedEclipse >= 1);
+      eclBtn.textContent = selectedEclipse >= 1
+        ? pick('✦ ECLIPSE +1 (敵HP×1.25 · 敵ATK×1.18 · 變陣 · +4G)', '✦ ECLIPSE +1 (Enemy HP×1.25 · ATK×1.18 · Mix · +4G)')
+        : pick('NORMAL ↔ ECLIPSE +1 (敵HP×1.25 · 敵ATK×1.18 · 變陣 · +4G)', 'NORMAL ↔ ECLIPSE +1 (HP×1.25 · ATK×1.18 · Mix · +4G)');
+    };
+    syncEclChip();
+    eclBtn.onclick = () => {
+      sfx.ensure();
+      sfx.playDrop();
+      selectedEclipse = selectedEclipse >= 1 ? 0 : 1;
+      syncEclChip();
+    };
+  }
   card.querySelectorAll('[data-av]').forEach(el => {
     el.onclick = () => {
       sfx.ensure();
       sfx.playMerge();
       state.runStarted = true;
-      initNewRun(el.dataset.av);
+      initNewRun(el.dataset.av, { eclipseLevel: selectedEclipse });
       if (isTutRunActive()) {
         // Task 006 UX: Run 1 enters Altar Prep directly (saves 1 click-tax layer in first 60s!);
         // World Map dramatically reveals after beating Wave 1!
@@ -3079,12 +3222,14 @@ function showCampaignMap(selectedKey = null, bannerNote = '') {
       const isCur = idx === state.waveIndex;
       const status = idx < state.waveIndex ? pick('已攻破', 'Cleared') : isCur ? pick('當前主線目標（單擊節點直接進祭壇備戰）', 'Current Target (click to enter Altar)') : pick('尚未抵達', 'Upcoming');
       const enemyList = wRaw.enemies.map(e => `${locEnemyName(e)} (${e.hp} HP)`).join(pick('、', ', '));
+      const tacticLine = getWaveTacticLine(wRaw, idx);
       return `
         <img src="${getPortraitUrl(wp.portrait)}" alt="${w.title}" />
-        <div style="flex:1;">
+        <div style="flex:1;min-width:0;">
           <div style="font-size:11px;font-weight:900;color:#FFD43B;">${w.act} · ${status}</div>
           <div style="font-size:16px;font-weight:900;color:#FFF;">${w.title} <span style="font-size:12px;color:#38D9A9;">${pick(`（獎金 +${w.rewardGold}G ＋ 神殿利息 ＋ 三選一戰利品）`, `(+${w.rewardGold}G + Interest + Spoils Choice)`)}</span></div>
-          <div style="font-size:12px;color:#DFC9B8;margin-top:2px;">${wp.lore} ｜ <b>${pick('敵陣：', 'Foes: ')}</b>${enemyList}</div>
+          <div style="font-size:12px;color:#DFC9B8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${wp.lore} ｜ <b>${pick('敵陣：', 'Foes: ')}</b>${enemyList}</div>
+          <div class="map-tactic-line"><span class="tactic-pill">${pick('戰術', 'TACTIC')}</span><span style="overflow:hidden;text-overflow:ellipsis;">${tacticLine}</span></div>
         </div>
         <button class="btn-chunky" id="btnMapAction" style="background:linear-gradient(180deg,#FFD43B,#E8590C);color:#140B0C;padding:10px 20px;font-size:14px;">${isCur ? pick('進祭壇整軍備戰 →', 'Enter Astral Altar →') : pick('返回星界祭壇', 'Back to Altar')}</button>
       `;
@@ -3622,7 +3767,11 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
 
   document.getElementById('tutGuideBar').classList.remove('show');
   document.getElementById('sandboxBar').classList.remove('show');
-  const waveDef = customWave || DATA.waves[state.waveIndex];
+  const rawWave = customWave || DATA.waves[state.waveIndex];
+  const effEclipseLevel = (!customWave && !isSideBranch) ? (state.eclipseLevel || 0) : 0;
+  const waveDef = (effEclipseLevel >= 1 && typeof applyEclipseWaveModifier === 'function')
+    ? applyEclipseWaveModifier(rawWave, effEclipseLevel)
+    : rawWave;
   const banterLine = buildReactiveBanter(waveDef, boardState);
   const hideZodiac = (state.waveIndex === 0 && !isSideBranch);
   const engine = new BattleEngine({
@@ -3634,6 +3783,7 @@ function startBattle(customWave = null, onCustomWin = null, isSideBranch = false
     banterOverride: banterLine,
     tutorialSnapBoost: isTutorialWave1,
     zodiacEnabled: !hideZodiac,
+    eclipseLevel: effEclipseLevel,
   });
 
   state.battleEngine = engine;
@@ -3837,9 +3987,10 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
             ),
           };
 
+      const eclVictoryBadge = (state.eclipseLevel || 0) >= 1 ? `<span class="eclipse-hud-badge" style="font-size:11px;padding:1px 7px;vertical-align:baseline;">E+1</span>` : '';
       card.innerHTML = `
         <div style="text-align:center;">
-          <div style="font-size:12px;font-weight:900;color:${ending.color};letter-spacing:2px;">${ending.tag} · VICTORY</div>
+          <div style="font-size:12px;font-weight:900;color:${ending.color};letter-spacing:2px;">${eclVictoryBadge}${ending.tag} · VICTORY</div>
           <h1 style="color:#FFD43B;margin:6px 0;">${pick('逆弒成功：拉萊耶已沉默！', 'VICTORY: R\'LYEH FALLS SILENT!')}</h1>
           <p style="color:#FFF5EA;font-size:13.5px;line-height:1.65;max-width:640px;margin:0 auto 14px;">${ending.text}</p>
           ${tutJustFinished ? `<div style="color:#38D9A9;font-weight:900;font-size:13px;margin-bottom:10px;">${pick('★ 全部系統已解鎖，下一局自由構築！', '★ All systems unlocked—full freedom on your next run!')}</div>` : ''}
@@ -3860,7 +4011,7 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
         </div>
       `;
       modal.classList.add('show');
-      document.getElementById('btnQuickRetry').onclick = () => { modal.classList.remove('show'); initNewRun(state.avatarId); };
+      document.getElementById('btnQuickRetry').onclick = () => { modal.classList.remove('show'); initNewRun(state.avatarId, { eclipseLevel: state.eclipseLevel || 0 }); };
       document.getElementById('btnOk').onclick = () => { modal.classList.remove('show'); showStoryPrologue(); };
       const oneLineBtn = document.getElementById('btnCopyOneLiner');
       if (oneLineBtn) oneLineBtn.onclick = () => copyRunOneLiner('victory', oneLineBtn);
@@ -3913,9 +4064,10 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
         );
     const coachTip = buildDefeatCoachingTip(getCurrentBoardState());
 
+    const eclDefeatBadge = (state.eclipseLevel || 0) >= 1 ? `<span class="eclipse-hud-badge" style="font-size:11px;padding:1px 7px;vertical-align:middle;">E+1</span>` : '';
     card.innerHTML = `
       <div style="text-align:center;">
-        <h2 style="color:#FF8787;margin:8px 0;">${dead ? pick('星使容器碎裂', 'Herald Vessel Shattered') : pick('陣線潰敗 (-15 生命)', 'Formation Broken (-15 HP)')}</h2>
+        <h2 style="color:#FF8787;margin:8px 0;">${eclDefeatBadge}${dead ? pick('星使容器碎裂', 'Herald Vessel Shattered') : pick('陣線潰敗 (-15 生命)', 'Formation Broken (-15 HP)')}</h2>
         <p style="color:#FFF5EA;font-size:13.5px;line-height:1.6;">${taunt}</p>
         <div style="background:#221415;border:2px solid #FFD43B;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:640px;color:#FFD43B;font-size:12.5px;font-weight:800;">★ ${coachTip}</div>
         ${formatConduitSummaryHtml(engine.getConduitReport())}
@@ -3932,7 +4084,7 @@ function finishBattle(engine, waveDef, onCustomWin = null, isSideBranch = false)
     `;
     modal.classList.add('show');
     const qrBtn = document.getElementById('btnQuickRetry');
-    if (qrBtn) qrBtn.onclick = () => { modal.classList.remove('show'); initNewRun(state.avatarId); };
+    if (qrBtn) qrBtn.onclick = () => { modal.classList.remove('show'); initNewRun(state.avatarId, { eclipseLevel: state.eclipseLevel || 0 }); };
     document.getElementById('btnOk').onclick = () => {
       modal.classList.remove('show');
       if (dead) showStoryPrologue();
@@ -3976,19 +4128,25 @@ if (nextEnemyPreviewEl) {
     const rawW = DATA.waves[Math.min(DATA.waves.length - 1, state.waveIndex)];
     if (!rawW) return;
     const lw = locWave(rawW);
+    const tacticLine = getWaveTacticLine(rawW, Math.min(DATA.waves.length - 1, state.waveIndex));
     const rows = (rawW.enemies || []).map(en => {
       const eName = locEnemyName(en);
-      return `<div style="display:flex;align-items:center;gap:7px;margin-top:4px;padding:3px 6px;background:#1E1112;border-radius:6px;border:1px solid #4A322C;">
-        <img src="${getPortraitUrl(en.sprite)}" style="width:26px;height:26px;border-radius:5px;object-fit:cover;border:1.5px solid #140B0C;" />
-        <span style="flex:1;font-weight:800;color:#FFF5EA;font-size:11.5px;">${eName}</span>
-        <span style="color:#FFD43B;font-size:10.5px;font-weight:900;">⚔ ${en.atk}</span>
-        <span style="color:#FF8787;font-size:10.5px;font-weight:900;">♥ ${en.hp}</span>
+      const role = getEnemyRoleMeta(en);
+      const targetTxt = pick(en.targetZh || '', en.targetEn || '');
+      const pillLabel = targetTxt ? `${role.label} · ${targetTxt}` : role.label;
+      return `<div class="enemy-tip-row">
+        <img src="${getPortraitUrl(en.sprite)}" style="width:26px;height:26px;border-radius:5px;object-fit:cover;border:1.5px solid #140B0C;flex-shrink:0;" />
+        <span class="enemy-tip-name">${eName}</span>
+        <span class="enemy-role-pill ${role.cls}">${pillLabel}</span>
+        <span style="color:#FFD43B;font-size:10.5px;font-weight:900;flex-shrink:0;">⚔${en.atk}</span>
+        <span style="color:#FF8787;font-size:10.5px;font-weight:900;flex-shrink:0;">♥${en.hp}</span>
       </div>`;
     }).join('');
     const hasReinf = Array.isArray(rawW.reinforcements) && rawW.reinforcements.length > 0;
     const tip = pick(WAVE_TIPS_ZH[state.waveIndex] || WAVE_TIPS_ZH[0], WAVE_TIPS_EN[state.waveIndex] || WAVE_TIPS_EN[0]);
     showTooltip(
       `<div style="color:#FFA8A8;font-weight:900;font-size:12.5px;">${pick('下戰敵軍情報', 'Upcoming Enemies')} · ${lw.title}</div>
+       <div class="enemy-tip-tactic">${tacticLine}</div>
        ${rows}
        ${hasReinf ? `<div style="margin-top:4px;color:#FFD8A8;font-size:10.5px;font-weight:800;">+ ${pick('戰鬥中盤將有 1 波增援登陸', '1 reinforcement wave arrives mid-battle')}</div>` : ''}
        <div style="margin-top:6px;padding-top:5px;border-top:1px solid #4A322C;color:#38D9A9;font-size:11px;font-weight:800;">${tip}</div>`,

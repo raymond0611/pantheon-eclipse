@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { GRID_SIZE, rotateDir, formatConduitDesc, computeBoardState, BattleEngine } from '../engine/combat.js';
+import { GRID_SIZE, rotateDir, formatConduitDesc, computeBoardState, applyEclipseWaveModifier, BattleEngine } from '../engine/combat.js';
 import { GAME_VERSION, GAME_VERSION_TAG } from '../engine/version.js';
 import { configureAltarLevels, ALTAR_LEVELS, isCellUnlockedAtLevel, getMaxAllowedTier, rollStructuredShop } from '../engine/shopPool.js';
 import { PORTRAIT_FILES, getPortraitUrl } from '../assets/portraits.js';
@@ -454,6 +454,109 @@ for (const sc of scenarios) {
   console.log(`\n🔗 v0.8.0 Conduit Impact A/B Benchmark (Identical 6 Units vs W3 Elite, 60 runs each):`);
   console.log(`   ✅ High-Conduit Hub (${bsHub.links.length} links, ${bsHub.hubUnitCount} hubs, maxIn=${bsHub.maxIncomingLinks}): DPS=${abHub.dps} (+${dpsLiftPct}%) | Avg=${abHub.avgT}s | Surv=${abHub.surv} | conduitReport.sharePct=${abHub.sharePct}% | MVP=${abHub.mvp}`);
   console.log(`   ✅ Unrotated / Isolated (0 links, 0 hubs): DPS=${abIso.dps} | Avg=${abIso.avgT}s | Surv=${abIso.surv} | conduitReport.sharePct=${abIso.sharePct}%`);
+}
+
+// ============================================================================
+// 4B. v0.8.2 ECLIPSE +1 & ENEMY TACTICAL METADATA GATE
+// ============================================================================
+{
+  const hasCjk = (s) => /[\u4e00-\u9fff]/.test(String(s || ''));
+  const i18nEnCheck = JSON.parse(fs.readFileSync(path.join(rootDir, 'data', 'i18n_en.json'), 'utf8'));
+
+  // A. Run 1 untouched (deep-equal, no mutation) + tactical metadata presence & CJK-free EN
+  for (const w of waves) {
+    const untouched = applyEclipseWaveModifier(w, 0);
+    assert.deepStrictEqual(untouched, w, `v0.8.2: applyEclipseWaveModifier(w${w.wave}, 0) must deep-equal base wave`);
+    assert.notStrictEqual(untouched, w, `v0.8.2: applyEclipseWaveModifier(w${w.wave}, 0) must return a clone`);
+    assert.ok(w.tacticZh && w.tacticZh.length <= 24, `v0.8.2: Wave ${w.wave} tacticZh missing or >24 chars (${w.tacticZh?.length})`);
+    assert.ok(w.tacticEn && w.tacticEn.length <= 46 && !hasCjk(w.tacticEn), `v0.8.2: Wave ${w.wave} tacticEn missing, >46 chars, or contains CJK: ${w.tacticEn}`);
+    assert.ok(i18nEnCheck.waves[String(w.wave)]?.tactic && !hasCjk(i18nEnCheck.waves[String(w.wave)].tactic), `v0.8.2: i18n_en wave ${w.wave} missing/CJK tactic`);
+    const allWaveEnemies = [...w.enemies, ...(w.reinforcements || []).flatMap(r => r.enemies)];
+    for (const e of allWaveEnemies) {
+      assert.ok(['melee', 'ranged', 'boss'].includes(e.role), `v0.8.2: Enemy ${e.id} invalid role ${e.role}`);
+      assert.ok(e.targetZh && e.targetEn && !hasCjk(e.targetEn), `v0.8.2: Enemy ${e.id} missing/CJK targetZh/targetEn`);
+      const enTac = i18nEnCheck.enemyTactics?.[e.id];
+      assert.ok(enTac && enTac.role === e.role && enTac.target && !hasCjk(enTac.target), `v0.8.2: i18n_en.enemyTactics missing/invalid for ${e.id}`);
+    }
+
+    // B. Eclipse +1 scaling, non-overlapping remixed positions & Cthulhu interval tightening
+    const ec = applyEclipseWaveModifier(w, 1);
+    assert.strictEqual(ec.eclipseLevel, 1);
+    assert.strictEqual(ec.enemies.length, w.enemies.length);
+    const checkGroup = (origList, ecList, label) => {
+      const coords = new Set();
+      for (let i = 0; i < origList.length; i++) {
+        assert.strictEqual(ecList[i].hp, Math.round(origList[i].hp * 1.25), `${label}: HP must scale ×1.25`);
+        assert.strictEqual(ecList[i].atk, Math.round(origList[i].atk * 1.18), `${label}: ATK must scale ×1.18`);
+        const [pr, pc] = ecList[i].pos;
+        assert.ok(pr >= 0 && pr <= 2 && pc >= 0 && pc <= 1, `${label}: pos out of bounds [${pr},${pc}]`);
+        const key = `${pr},${pc}`;
+        assert.ok(!coords.has(key), `${label}: overlapping remixed coordinate ${key}`);
+        coords.add(key);
+        if (ecList[i].ability?.type === 'DreamCollapse') {
+          assert.strictEqual(ecList[i].ability.interval, 5.6, `${label}: Cthulhu DreamCollapse interval must tighten 6.5 -> 5.6s`);
+        }
+      }
+    };
+    checkGroup(w.enemies, ec.enemies, `Eclipse W${w.wave}`);
+    (w.reinforcements || []).forEach((r, ri) => checkGroup(r.enemies, ec.reinforcements[ri].enemies, `Eclipse W${w.wave} R${ri}`));
+  }
+
+  // Confirm BattleEngine stores eclipseLevel without double-applying & initializes Boss interval to 5.6s
+  const ecW4 = applyEclipseWaveModifier(waves[3], 1);
+  const ecEngW4 = new BattleEngine({ boardState: thunderEnd, waveDef: ecW4, zodiacsDef: zodiacs, corruption: 25, avatarId: 'thunder', eclipseLevel: 1 });
+  assert.strictEqual(ecEngW4.eclipseLevel, 1, 'v0.8.2: BattleEngine must store eclipseLevel');
+  assert.strictEqual(ecEngW4.bossAbilityTimer, 5.6, 'v0.8.2: Eclipse +1 Boss initial DreamCollapse timer must be 5.6s');
+  assert.strictEqual(ecEngW4.enemies[0].maxHp, Math.round(waves[3].enemies[0].hp * 1.25), 'v0.8.2: BattleEngine must NOT double-apply Eclipse scaling');
+
+  // C. Eclipse +1 Monte Carlo Gate
+  const runBatch = (waveDef, board, corr, avatar, eclipseLevel = 0, runs = 100) => {
+    let wins = 0, totalTime = 0, totalAlive = 0;
+    for (let i = 0; i < runs; i++) {
+      const e = new BattleEngine({ boardState: board, waveDef, zodiacsDef: zodiacs, corruption: corr, avatarId: avatar, eclipseLevel });
+      let k = 0;
+      while (!e.finished && k++ < 2500) {
+        if (e.snapReady && (!waveDef.isBoss || e.bossTelegraphTimer > 0 || e.time > 9)) e.triggerVesselSnap();
+        e.step(0.05);
+      }
+      if (e.winner === 'player') wins++;
+      totalTime += e.time;
+      totalAlive += e.allies.filter(a => a.alive && !a.def.isRelicTile).length;
+    }
+    return { wr: Math.round((wins / runs) * 100), avgT: +(totalTime / runs).toFixed(1), surv: +(totalAlive / runs).toFixed(1) };
+  };
+
+  const w2BaseTrans = runBatch(waves[1], mid5, 25, 'thunder', 0);
+  const w2EcTrans = runBatch(applyEclipseWaveModifier(waves[1], 1), mid5, 25, 'thunder', 1);
+  const w2EcStrong = runBatch(applyEclipseWaveModifier(waves[1], 1), mid5Strong, 25, 'thunder', 1);
+  const w3EcMixed = runBatch(applyEclipseWaveModifier(waves[2], 1), w3Mixed2, 30, 'thunder', 1);
+  const w4EcThunder = runBatch(ecW4, thunderEnd, 25, 'thunder', 1);
+  const w4EcSolar = runBatch(ecW4, solarEnd, 22, 'prometheus', 1);
+  const w4EcUnder = runBatch(ecW4, underworldEnd, 35, 'maat', 1);
+  const w4EcMad = runBatch(ecW4, madnessEnd, 78, 'maat', 1);
+
+  console.log('\n🌑 v0.8.2 Eclipse +1 Gate (HP ×1.25 · ATK ×1.18 · Remixed Formations · Boss 5.6s):');
+  console.log(`   W2 5×1★ 過渡陣容: Base WR=${w2BaseTrans.wr}% Surv=${w2BaseTrans.surv} → Eclipse+1 WR=${w2EcTrans.wr}% Surv=${w2EcTrans.surv} Avg=${w2EcTrans.avgT}s`);
+  console.log(`   W2 5×混2★ 成型陣容: Eclipse+1 WR=${w2EcStrong.wr}% Avg=${w2EcStrong.avgT}s Surv=${w2EcStrong.surv}`);
+  console.log(`   W3 6×混2★ 埃及菁英: Eclipse+1 WR=${w3EcMixed.wr}% Avg=${w3EcMixed.avgT}s Surv=${w3EcMixed.surv}`);
+  console.log(`   W4 克蘇魯 vs 雷霆成型: Eclipse+1 WR=${w4EcThunder.wr}% Avg=${w4EcThunder.avgT}s Surv=${w4EcThunder.surv}`);
+  console.log(`   W4 克蘇魯 vs 太陽引爆: Eclipse+1 WR=${w4EcSolar.wr}% Avg=${w4EcSolar.avgT}s Surv=${w4EcSolar.surv}`);
+  console.log(`   W4 克蘇魯 vs 冥死霜寒: Eclipse+1 WR=${w4EcUnder.wr}% Avg=${w4EcUnder.avgT}s Surv=${w4EcUnder.surv}`);
+  console.log(`   W4 克蘇魯 vs 78%瘋狂: Eclipse+1 WR=${w4EcMad.wr}% Avg=${w4EcMad.avgT}s Surv=${w4EcMad.surv}`);
+
+  if (!(w2EcTrans.wr < w2BaseTrans.wr || w2EcTrans.surv < w2BaseTrans.surv)) {
+    failedGates.push(`Eclipse+1 W2 5×1★ must be noticeably harder (Base WR=${w2BaseTrans.wr}%/Surv=${w2BaseTrans.surv} vs Ec WR=${w2EcTrans.wr}%/Surv=${w2EcTrans.surv})`);
+  }
+  for (const [name, res] of [
+    ['Eclipse+1 W2 5×混2★', w2EcStrong],
+    ['Eclipse+1 W3 6×混2★', w3EcMixed],
+    ['Eclipse+1 W4 雷霆成型', w4EcThunder],
+    ['Eclipse+1 W4 太陽引爆', w4EcSolar],
+    ['Eclipse+1 W4 冥死霜寒', w4EcUnder],
+    ['Eclipse+1 W4 78%瘋狂', w4EcMad],
+  ]) {
+    if (res.wr < 60) failedGates.push(`${name}: WR=${res.wr}% < 60%`);
+  }
 }
 
 // Verify Task 010B (Complete English i18n Coverage: 26 units, 18 domains, 6 zodiacs, 8 spoils, 10 fates, 4 waves + enemies, 3 side branches)

@@ -8,19 +8,21 @@
     "isBoss": false,
     "isElite": false,
     "banter": "深潛者先鋒舉起鏽蝕三叉戟嘶吼：「叛逃的星之容器！拉萊耶正在召回殘次品！」",
+    "tacticZh": "近戰+邪教徒集火前排；@13s 增援",
+    "tacticEn": "Melee + cultist hit front; +3 @13s",
     "enemies": [
-      { "id": "deep_one_1", "name": "深潛者先鋒", "sprite": "deep_one", "hp": 2050, "atk": 9,  "atkSpeed": 0.85, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "deep_one_2", "name": "深潛者斥候", "sprite": "deep_one", "hp": 1900, "atk": 9,  "atkSpeed": 0.90, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "cultist_1",  "name": "拉萊耶邪教徒", "sprite": "cultist",  "hp": 1700, "atk": 10, "atkSpeed": 0.82, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "deep_one_1", "name": "深潛者先鋒", "sprite": "deep_one", "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 2050, "atk": 9,  "atkSpeed": 0.85, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "deep_one_2", "name": "深潛者斥候", "sprite": "deep_one", "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 1900, "atk": 9,  "atkSpeed": 0.90, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_1",  "name": "拉萊耶邪教徒", "sprite": "cultist", "role": "ranged", "targetZh": "前排", "targetEn": "Front", "hp": 1700, "atk": 10, "atkSpeed": 0.82, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
     ],
     "reinforcements": [
       {
         "triggerAt": 13.0,
         "banner": "深海增援登陸！先鋒統領率隊殺出！",
         "enemies": [
-          { "id": "deep_one_cap", "name": "深海先鋒統領", "sprite": "deep_one", "hp": 3100, "atk": 11, "atkSpeed": 0.88, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-          { "id": "deep_one_r2",  "name": "潮汐突擊者",   "sprite": "deep_one", "hp": 2200, "atk": 9,  "atkSpeed": 0.92, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-          { "id": "cultist_r2",   "name": "深海喚潮祭司", "sprite": "cultist",  "hp": 1950, "atk": 10, "atkSpeed": 0.85, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+          { "id": "deep_one_cap", "name": "深海先鋒統領", "sprite": "deep_one", "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 3100, "atk": 11, "atkSpeed": 0.88, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "deep_one_r2",  "name": "潮汐突擊者",   "sprite": "deep_one", "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 2200, "atk": 9,  "atkSpeed": 0.92, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "cultist_r2",   "name": "深海喚潮祭司", "sprite": "cultist",  "role": "ranged", "targetZh": "前排", "targetEn": "Front", "hp": 1950, "atk": 10, "atkSpeed": 0.85, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
         ]
       }
     ]
@@ -34,19 +36,21 @@
     "isBoss": false,
     "isElite": false,
     "banter": "霜巨統領揮動冰晶重鎚震碎彩虹橋：「連阿薩神族都倒下了，憑你這具空殼也想北上？」",
+    "tacticZh": "雙霜巨+祭司集火前排；@10s 增援",
+    "tacticEn": "Frost giants + acolyte hit front; +3 @10s",
     "enemies": [
-      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "hp": 2550, "atk": 28, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "hp": 2400, "atk": 27, "atkSpeed": 0.88, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "hp": 1950, "atk": 25, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "jotunn_1", "name": "冰霜巨魔先鋒", "sprite": "jotunn",  "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 2550, "atk": 28, "atkSpeed": 0.84, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "jotunn_2", "name": "約頓破冰戰士", "sprite": "jotunn",  "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 2400, "atk": 27, "atkSpeed": 0.88, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "cultist_2","name": "霜霧深淵祭司", "sprite": "cultist", "role": "ranged", "targetZh": "前排", "targetEn": "Front", "hp": 1950, "atk": 25, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": false, "ability": null, "onDeath": null }
     ],
     "reinforcements": [
       {
         "triggerAt": 10.0,
         "banner": "彩虹橋霜霧再聚！約頓衛長率增援殺至！",
         "enemies": [
-          { "id": "jotunn_cap",       "name": "約頓霜巨衛長", "sprite": "jotunn",  "hp": 2950, "atk": 32, "atkSpeed": 0.86, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-          { "id": "jotunn_r2",        "name": "冰原破盾巨魔", "sprite": "jotunn",  "hp": 2350, "atk": 28, "atkSpeed": 0.90, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-          { "id": "cultist_r2_norse", "name": "霜語喚潮祭司", "sprite": "cultist", "hp": 2000, "atk": 26, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+          { "id": "jotunn_cap",       "name": "約頓霜巨衛長", "sprite": "jotunn",  "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 2950, "atk": 32, "atkSpeed": 0.86, "pos": [1, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "jotunn_r2",        "name": "冰原破盾巨魔", "sprite": "jotunn",  "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 2350, "atk": 28, "atkSpeed": 0.90, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "cultist_r2_norse", "name": "霜語喚潮祭司", "sprite": "cultist", "role": "ranged", "targetZh": "前排", "targetEn": "Front", "hp": 2000, "atk": 26, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
         ]
       }
     ]
@@ -60,18 +64,20 @@
     "isBoss": false,
     "isElite": true,
     "banter": "吞心魔獸・阿米特發出巨顎咬合聲：「心臟沉重如深淵鉛塊——讓我連你的神明一併吞噬！」",
+    "tacticZh": "阿米特半血狂暴再生；@10s 雙援",
+    "tacticEn": "Ammit regens <50% HP; +2 @10s",
     "enemies": [
-      { "id": "ammit_elite", "name": "吞心魔獸・阿米特", "sprite": "ammit",   "hp": 13200, "atk": 54, "atkSpeed": 0.96, "pos": [1, 0], "isBossUnit": true, "ability": { "type": "HydraRegen", "healPct": 0.24, "atkBuff": 18, "spdBuff": 0.25 }, "onDeath": null },
-      { "id": "cultist_3",   "name": "墮落冥河大祭司",   "sprite": "cultist", "hp": 5200,  "atk": 38, "atkSpeed": 0.92, "pos": [0, 1], "isBossUnit": false, "ability": null, "onDeath": null },
-      { "id": "deep_one_3",  "name": "砂海深潛護衛",     "sprite": "deep_one","hp": 5600,  "atk": 36, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+      { "id": "ammit_elite", "name": "吞心魔獸・阿米特", "sprite": "ammit",   "role": "boss", "targetZh": "前排·再生", "targetEn": "Front·Regen", "hp": 13200, "atk": 54, "atkSpeed": 0.96, "pos": [1, 0], "isBossUnit": true, "ability": { "type": "HydraRegen", "healPct": 0.24, "atkBuff": 18, "spdBuff": 0.25 }, "onDeath": null },
+      { "id": "cultist_3",   "name": "墮落冥河大祭司",   "sprite": "cultist", "role": "ranged", "targetZh": "前排", "targetEn": "Front", "hp": 5200,  "atk": 38, "atkSpeed": 0.92, "pos": [0, 1], "isBossUnit": false, "ability": null, "onDeath": null },
+      { "id": "deep_one_3",  "name": "砂海深潛護衛",     "sprite": "deep_one","role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 5600,  "atk": 36, "atkSpeed": 0.92, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
     ],
     "reinforcements": [
       {
         "triggerAt": 10.0,
         "banner": "砂岩前哨響起號角！冥河死士增援抵達！",
         "enemies": [
-          { "id": "deep_one_r3_egypt", "name": "杜阿特砂影衛兵", "sprite": "deep_one", "hp": 4800, "atk": 40, "atkSpeed": 0.93, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
-          { "id": "cultist_r3_egypt",  "name": "審判廳喚靈祭司", "sprite": "cultist",  "hp": 4200, "atk": 38, "atkSpeed": 0.94, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
+          { "id": "deep_one_r3_egypt", "name": "杜阿特砂影衛兵", "sprite": "deep_one", "role": "melee", "targetZh": "前排", "targetEn": "Front", "hp": 4800, "atk": 40, "atkSpeed": 0.93, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": null },
+          { "id": "cultist_r3_egypt",  "name": "審判廳喚靈祭司", "sprite": "cultist",  "role": "ranged", "targetZh": "前排", "targetEn": "Front", "hp": 4200, "atk": 38, "atkSpeed": 0.94, "pos": [2, 1], "isBossUnit": false, "ability": null, "onDeath": null }
         ]
       }
     ]
@@ -85,10 +91,12 @@
     "isBoss": true,
     "isElite": false,
     "banter": "「我賦予你吞噬眾神的空殼，你卻點燃凡世的盜火反噬造物主……回來吧，叛徒！」",
+    "tacticZh": "先斬觸手(易傷/充能)；[SPACE]斷大招",
+    "tacticEn": "Cut tentacles (vuln/snap); [SPACE] Boss AoE",
     "enemies": [
-      { "id": "cthulhu_main",  "name": "拉萊耶沉睡者・克蘇魯", "sprite": "cthulhu",  "hp": 62000, "atk": 98, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": true,  "ability": { "type": "DreamCollapse", "interval": 6.5, "telegraph": 2.2, "baseDmg": 105, "hpPctDmg": 0.13 }, "onDeath": null },
-      { "id": "tentacle_left", "name": "左深淵觸手",           "sprite": "tentacle", "hp": 11500, "atk": 64, "atkSpeed": 1.00, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": "WeakenBoss" },
-      { "id": "tentacle_right","name": "右深淵觸手",           "sprite": "tentacle", "hp": 11500, "atk": 64, "atkSpeed": 1.00, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": "RefillSnap" }
+      { "id": "cthulhu_main",  "name": "拉萊耶沉睡者・克蘇魯", "sprite": "cthulhu",  "role": "boss", "targetZh": "全隊預警", "targetEn": "AoE Telegraph", "hp": 62000, "atk": 98, "atkSpeed": 0.90, "pos": [1, 1], "isBossUnit": true,  "ability": { "type": "DreamCollapse", "interval": 6.5, "telegraph": 2.2, "baseDmg": 105, "hpPctDmg": 0.13 }, "onDeath": null },
+      { "id": "tentacle_left", "name": "左深淵觸手",           "sprite": "tentacle", "role": "melee", "targetZh": "前排·易傷", "targetEn": "Front·Vuln", "hp": 11500, "atk": 64, "atkSpeed": 1.00, "pos": [0, 0], "isBossUnit": false, "ability": null, "onDeath": "WeakenBoss" },
+      { "id": "tentacle_right","name": "右深淵觸手",           "sprite": "tentacle", "role": "melee", "targetZh": "前排·充能", "targetEn": "Front·Snap", "hp": 11500, "atk": 64, "atkSpeed": 1.00, "pos": [2, 0], "isBossUnit": false, "ability": null, "onDeath": "RefillSnap" }
     ]
   }
 ]
